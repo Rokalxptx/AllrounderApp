@@ -26,7 +26,7 @@ export const PRESETS = {
   meer: { label: 'Meer', theme: 'ozean', font: 'rounded', radius: 'round', bg: 'gradient' },
 };
 
-export const designDefaults = { theme: 'standard', font: 'inter', textSize: 'm', radius: 'round', bg: 'plain', density: 'normal', motion: true, particles: true, glass: true, glassT: 42, glassBlur: 22, glassGlow: 100 };
+export const designDefaults = { theme: 'standard', font: 'inter', textSize: 'm', radius: 'round', bg: 'plain', density: 'normal', motion: true, particles: true, glass: true, glassT: 42, glassBlur: 22, glassGlow: 100, customColor: '#4f5bd5' };
 export const GLASS_DEFAULTS = { glassT: 42, glassBlur: 22, glassGlow: 100 };
 export const GLASS_STYLES = {
   standard: { label: 'Standard', ...GLASS_DEFAULTS },
@@ -41,6 +41,11 @@ export function applyDesign() {
   const d = { ...designDefaults, ...(s.design || {}) };
   const set = (k, v, def) => { if (v === def) delete r.dataset[k]; else r.dataset[k] = v; };
   set('theme', d.theme, 'standard');
+  // Eigene Farbe: Akzent, zweite Farbe (Farbton verschoben), dunkler Kopf
+  const custom = d.theme === 'custom' && /^#[0-9a-f]{6}$/i.test(d.customColor || '');
+  for (const [k, v] of Object.entries(custom ? customVars(d.customColor) : { '--accent': '', '--accent-2': '', '--accent-soft': '', '--hero': '' })) {
+    if (v) r.style.setProperty(k, v); else r.style.removeProperty(k);
+  }
   set('font', d.font, 'inter');
   set('text', d.textSize, 'm');
   set('radius', d.radius, 'round');
@@ -55,4 +60,23 @@ export function applyDesign() {
   r.style.setProperty('--g-op2', Math.min(96, op + 22) + '%');
   r.style.setProperty('--g-blur', num(d.glassBlur, 0, 40, 22) + 'px');
   r.style.setProperty('--g-glow', String(num(d.glassGlow, 0, 200, 100) / 100));
+}
+
+// #rrggbb → Farbvariablen für das eigene Farbthema
+export function customVars(hex) {
+  const n = parseInt(hex.slice(1), 16), R = (n >> 16) / 255, G = ((n >> 8) & 255) / 255, B = (n & 255) / 255;
+  const mx = Math.max(R, G, B), mn = Math.min(R, G, B), l = (mx + mn) / 2, dd = mx - mn;
+  let h = 0, s = 0;
+  if (dd) {
+    s = dd / (1 - Math.abs(2 * l - 1));
+    h = mx === R ? ((G - B) / dd) % 6 : mx === G ? (B - R) / dd + 2 : (R - G) / dd + 4;
+    h = Math.round(h * 60 + 360) % 360;
+  }
+  const S = Math.round(s * 100), L = Math.round(Math.min(58, Math.max(34, l * 100)));
+  return {
+    '--accent': `hsl(${h} ${S}% ${L}%)`,
+    '--accent-2': `hsl(${(h + 35) % 360} ${Math.min(90, S + 5)}% ${Math.min(62, L + 8)}%)`,
+    '--accent-soft': `hsl(${h} ${S}% ${L}% / .12)`,
+    '--hero': `hsl(${h} ${Math.min(40, S)}% 9%)`,
+  };
 }

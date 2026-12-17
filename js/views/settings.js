@@ -122,6 +122,7 @@ function designHtml() {
         <div class="preset-row">${Object.entries(PRESETS).map(([k, p]) => `<button data-preset="${k}" style="font-family:${FONTS[p.font][1].replace(/"/g, "'")}"><span class="sws">${THEMES[p.theme].c.map(c => `<i style="background:${c}"></i>`).join('')}</span><b>${esc(p.label)}</b><span class="small muted">${esc(FONTS[p.font][0])} · ${esc(RADII[p.radius])}</span></button>`).join('')}</div>
         <div class="meta" style="margin-bottom:6px">Farbe</div>
         <div class="theme-grid">${Object.entries(THEMES).map(([k, t]) => `<button data-dz="theme" data-v="${k}" class="${d.theme === k ? 'on' : ''}"><span class="sw" style="background:linear-gradient(135deg, ${t.c[0]}, ${t.c[1]})"></span>${esc(t.label)}</button>`).join('')}</div>
+        <label class="custom-color ${d.theme === 'custom' ? 'on' : ''}"><input type="color" value="${esc(d.customColor || '#4f5bd5')}" data-ccolor aria-label="Eigene Farbe wählen"><span><b>Eigene Farbe</b><span class="small muted">${d.theme === 'custom' ? 'Aktiv. Tippen zum Ändern.' : 'Jede Farbe, die du magst.'}</span></span></label>
         <div class="field"><span>Hell oder dunkel</span><div class="seg wrap">${[['auto', 'Automatisch'], ['time', 'Nach Uhrzeit'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button data-mode="${k}" class="${s.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
         ${s.mode === 'time' ? `<div class="row nowrap" style="gap:10px;margin:-4px 0 12px"><label class="field" style="flex:1;margin:0"><span>Dunkel ab</span><select data-darkh="darkFrom">${[...Array(24).keys()].map(h => `<option value="${h}" ${(s.darkFrom ?? 20) === h ? 'selected' : ''}>${h}:00 Uhr</option>`).join('')}</select></label><label class="field" style="flex:1;margin:0"><span>Hell ab</span><select data-darkh="darkTo">${[...Array(24).keys()].map(h => `<option value="${h}" ${(s.darkTo ?? 7) === h ? 'selected' : ''}>${h}:00 Uhr</option>`).join('')}</select></label></div>` : ''}
       </div>
@@ -203,6 +204,8 @@ function bind(el) {
   on(el, 'change', '[data-tabbadges]', (e, t) => { state.settings.tabBadges = t.checked; save(); refresh(); });
   on(el, 'change', '[data-darkh]', (e, t) => { s[t.dataset.darkh] = Number(t.value); save(); refresh(); });
   on(el, 'click', '[data-mode]', (e, t) => { s.mode = t.dataset.mode; save(); refresh(); });
+  on(el, 'input', '[data-ccolor]', (e, t) => { const st = state.settings; st.design = { ...designDefaults, ...(st.design || {}), theme: 'custom', customColor: t.value }; applyDesign(); });
+  on(el, 'change', '[data-ccolor]', (e, t) => setDesign({ theme: 'custom', customColor: t.value }));
   on(el, 'click', '[data-dz]', (e, t) => { e.preventDefault(); setDesign({ [t.dataset.dz]: t.dataset.v }); });
   // Glas-Regler: beim Ziehen live, beim Loslassen speichern
   on(el, 'input', '[data-gr]', (e, t) => {

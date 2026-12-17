@@ -199,3 +199,24 @@ document.addEventListener('touchend', () => {
   if (!h) return;
   if (dx > 80) h.right?.(id); else if (dx < -80) h.left?.(id);
 });
+
+// Lange drücken (Touch) oder Rechtsklick auf ein Element → fn(element)
+export function longPress(root, selector, fn) {
+  let t = null, xy = null, fired = false;
+  root.addEventListener('touchstart', e => {
+    const it = e.target.closest(selector); fired = false;
+    if (!it || e.target.closest('input, button:not([data-ev])') || e.touches.length > 1) return;
+    xy = [e.touches[0].clientX, e.touches[0].clientY];
+    t = setTimeout(() => { fired = true; navigator.vibrate?.(10); fn(it); }, 480);
+  }, { passive: true });
+  root.addEventListener('touchmove', e => { if (t && Math.hypot(e.touches[0].clientX - xy[0], e.touches[0].clientY - xy[1]) > 10) { clearTimeout(t); t = null; } }, { passive: true });
+  root.addEventListener('touchend', e => { clearTimeout(t); t = null; if (fired && e.cancelable) e.preventDefault(); });
+  root.addEventListener('click', e => { if (fired) { e.stopPropagation(); e.preventDefault(); fired = false; } }, true);
+  root.addEventListener('contextmenu', e => { const it = e.target.closest(selector); if (!it || e.target.closest('input')) return; e.preventDefault(); fn(it); });
+}
+
+// Einfaches Aktionsmenü als Fenster: acts = [[key, icon-svg, label, danger?]]
+export function actionMenu(title, acts, onPick) {
+  const { el, close } = openSheet(title.length > 40 ? title.slice(0, 39) + '…' : title, `<div class="menu-list">${acts.map(([k, ic, l, danger]) => `<button type="button" data-act="${k}" class="${danger ? 'danger' : ''}">${ic}<span>${esc(l)}</span></button>`).join('')}</div>`);
+  el.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; close(); onPick(b.dataset.act); });
+}

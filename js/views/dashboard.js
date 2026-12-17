@@ -6,11 +6,11 @@ import { getWeather, peekWeather, wxIcon, wxText, fromToday, usingDefault } from
 import { todaysMeals, dayBalance, isEaten, toggleEaten } from '../services/meals.js';
 import { senderName } from '../services/gmail.js';
 import { refresh, quickAddType } from '../app.js';
-import { openSheet } from '../ui.js';
+import { openSheet, longPress } from '../ui.js';
 import { briefingHtml } from './briefingCard.js';
 import { icon, badge } from '../icons.js';
 import { openRecipe } from './meals.js';
-import { editEvent } from './calendar.js';
+import { editEvent, eventMenu } from './calendar.js';
 import { toggleTodo, snoozeTodo } from './todos.js';
 import { habitIcon } from './habits.js';
 import { buildBriefing } from '../services/briefing.js';
@@ -435,6 +435,7 @@ function bind(el) {
   on(el, 'click', '[data-qa]', (e, t) => quickAddType(t.dataset.qa));
   on(el, 'click', '[data-customize]', customize);
   on(el, 'click', '[data-day]', daySheet);
+  longPress(el, '[data-ev]', it => eventMenu(it.dataset.ev));
   on(el, 'click', '[data-later]', (e, t) => { e.stopPropagation(); snoozeTodo(t.dataset.later); });
   on(el, 'change', '[data-todo]', (e, t) => { toggleTodo(t.dataset.todo); setTimeout(refresh, 250); });
   on(el, 'change', '[data-habit]', (e, t) => {

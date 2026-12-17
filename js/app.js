@@ -343,8 +343,10 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17o';
+const APP_VERSION = '2026.12.17p';
 const WHATS_NEW = [
+  ['sparkle', 'pink', 'Deine eigene Farbe', 'Unter Einstellungen → Design → „Eigene Farbe“ jede beliebige Farbe wählen. Die ganze App passt sich an.'],
+  ['calendar', 'blue', 'Schnellmenü für Termine', 'Einen Termin lange drücken (am PC: Rechtsklick): verschieben, duplizieren, teilen oder löschen.'],
   ['sparkle', 'violet', 'Glas-Stile', 'Unter Einstellungen → Design: Klar, Milchglas, Kristall oder Neon mit einem Tipp.'],
   ['moon', 'blue', 'Dunkel nach Uhrzeit', 'Hell oder dunkel → „Nach Uhrzeit“: z. B. ab 20 Uhr dunkel, ab 7 Uhr hell.'],
   ['check', 'green', 'Zähler an der Leiste', 'Aufgaben und Einkauf zeigen unten, wie viel noch offen ist.'],

@@ -1,6 +1,6 @@
 import { state, save, uid } from '../store.js';
 import { esc, today, dkey, parseKey, addDays, startOfWeek, occursOn, DOW, MONTHS, REPEAT_LABELS, fmtDate, relDay, on } from '../util.js';
-import { formSheet, toast, openSheet, tip } from '../ui.js';
+import { formSheet, toast, openSheet, tip, longPress, actionMenu, withUndo } from '../ui.js';
 import { holidayOn } from '../services/holidays.js';
 import { bdaysOn } from '../services/birthdays.js';
 import { examsOn } from '../services/study.js';
@@ -125,6 +125,7 @@ function bind(el) {
     if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) sw.card.querySelector(`[data-nav="${dx < 0 ? 1 : -1}"]`)?.click();
     sw = null;
   }, { passive: true });
+  longPress(el, '[data-ev]', it => eventMenu(it.dataset.ev));
   on(el, 'click', '[data-today]', () => { cursor = new Date(); sel = today(); refresh(); });
   on(el, 'click', '[data-day]', (e, t) => { sel = t.dataset.day; refresh(); });
   on(el, 'click', '[data-add]', (e, t) => editEvent(null, t.dataset.add || sel));
@@ -132,6 +133,30 @@ function bind(el) {
   on(el, 'click', '[data-ev]', (e, t) => editEvent(state.events.find(x => x.id === t.dataset.ev)));
   on(el, 'change', '[data-todo]', (e, t) => { toggleTodo(t.dataset.todo); refresh(); });
   on(el, 'click', '[data-edittodo]', (e, t) => editTodo(state.todos.find(x => x.id === t.dataset.edittodo)));
+}
+
+// Schnellmenü für Termine (lange drücken / Rechtsklick)
+export function eventMenu(id) {
+  const e = state.events.find(x => x.id === id);
+  if (!e) return;
+  const when = `${relDay(e.date)}${e.allDay || !e.time ? '' : ', ' + e.time + ' Uhr'}`;
+  actionMenu(e.title, [
+    ['tomorrow', icon('sunrise', 18), 'Einen Tag später'], ['week', icon('right', 18), 'Eine Woche später'],
+    ['dup', icon('repeat', 18), 'Duplizieren'], ['share', icon('share', 18), 'Teilen'], ['edit', icon('note', 18), 'Bearbeiten'], ['del', icon('trash', 18), 'Löschen', true],
+  ], a => {
+    const prev = e.date;
+    const shift = n => { e.date = dkey(addDays(parseKey(e.date), n)); save(); refresh(); toast(`Verschoben auf ${relDay(e.date)}`, { action: 'Rückgängig', onAction: () => { e.date = prev; save(); refresh(); } }); };
+    if (a === 'tomorrow') shift(1);
+    else if (a === 'week') shift(7);
+    else if (a === 'dup') { state.events.push({ ...e, id: uid(), countdown: false }); save(); refresh(); toast('Termin dupliziert'); }
+    else if (a === 'share') {
+      const text = `${e.title} – ${fmtDate(e.date)}${e.allDay || !e.time ? '' : ', ' + e.time + (e.endTime ? '–' + e.endTime : '') + ' Uhr'}${e.note ? '\n' + e.note : ''}`;
+      if (navigator.share) navigator.share({ title: e.title, text }).catch(() => {});
+      else navigator.clipboard?.writeText(text).then(() => toast('In die Zwischenablage kopiert'), () => toast(when));
+    }
+    else if (a === 'edit') editEvent(e);
+    else if (a === 'del') { withUndo('Termin gelöscht', () => { state.events = state.events.filter(x => x.id !== id); }); refresh(); }
+  });
 }
 
 export function editEvent(ev, date = today(), preset = {}) {
