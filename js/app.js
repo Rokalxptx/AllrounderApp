@@ -260,8 +260,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17d';
+const APP_VERSION = '2026.12.17e';
 const WHATS_NEW = [
+  ['utensils', 'amber', '36 neue Rezepte', 'Jetzt 62 High-Protein-Gerichte, z. B. Burrito-Bowl, Protein-Pizza, Zucchini-Lasagne. Mit Filtern für vegetarisch, schnell, 40 g+ Protein und unter 450 kcal.'],
   ['wallet', 'green', 'Finanzen', 'Unter Mehr → Finanzen: Ausgaben in Sekunden erfassen („12,50 Döner“), Monatsbudget mit Betrag pro Tag und Kategorien. Geht auch direkt über das Plus mit „12 € …“.'],
   ['repeat', 'violet', 'Abos & Verträge', 'Netflix, Handy, Gym: Kosten pro Monat und Jahr, nächste Abbuchung, zählt automatisch ins Budget.'],
   ['cake', 'pink', 'Geburtstage', 'Mit Alter, Countdown, Kalender-Eintrag, Erinnerung am Vortag und einer Geschenk-Aufgabe per Tipp.'],

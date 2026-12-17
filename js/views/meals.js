@@ -11,6 +11,8 @@ import { openCookMode } from './cookmode.js';
 let offset = 0;   // Wochen-Versatz
 let tab = 'today';
 let rq = '';      // Rezeptsuche
+let rf = 'all';   // Rezeptfilter
+const RFILTERS = { all: ['Alle', () => true], veg: ['Vegetarisch', r => r.veg], quick: ['Schnell (bis 15 Min.)', r => r.time <= 15], high: ['40 g+ Protein', r => r.protein >= 40], light: ['Unter 450 kcal', r => r.kcal < 450], fav: ['Favoriten', r => state.meals.favorites.includes(r.id)] };
 
 const slotBadge = s => badge(s.icon, s.tone).replace('class="ib', 'class="ib lg');
 
@@ -108,12 +110,14 @@ function recipesView() {
   const q = rq.trim().toLowerCase();
   const list = allRecipes()
     .filter(r => !q || r.name.toLowerCase().includes(q) || r.ingredients.some(i => i.name.toLowerCase().includes(q)))
+    .filter(RFILTERS[rf][1])
     .sort((a, b) => (favs.includes(b.id) - favs.includes(a.id)) || b.protein - a.protein);
   return `
     <div class="row nowrap" style="margin-bottom:12px">
       <div class="searchbox" style="flex:1;margin:0">${icon('search', 17)}<input id="recipe-q" type="search" placeholder="Rezept oder Zutat suchen …" value="${esc(rq)}" autocomplete="off"></div>
       <button class="btn" data-newrecipe>${icon('plus', 17)} Eigenes</button>
     </div>
+    <div class="chips">${Object.entries(RFILTERS).map(([k, [l, f]]) => `<button class="chip ${rf === k ? 'on' : ''}" data-rf="${k}">${l} <span style="opacity:.7">${allRecipes().filter(f).length}</span></button>`).join('')}</div>
     ${MEAL_SLOTS.map(s => { const rs = list.filter(r => r.type === s.key); return rs.length ? `<div class="group-label">${s.label}</div>
     <div class="grid cols-2" style="margin-bottom:8px">${rs.map(r => `
       <div class="meal card" data-open="${r.id}" style="padding:10px">
@@ -143,6 +147,7 @@ function bind(el) {
     { type: 'row', fields: [{ name: 'protein', label: 'Protein (g)', type: 'number', value: '' }, { name: 'kcal', label: 'Kalorien', type: 'number', value: '' }] },
   ], d => { if (!d.name) return false; addExtra(today(), { name: d.name, protein: d.protein || 0, kcal: d.kcal || 0 }); refresh(); }, { submitLabel: 'Hinzufügen' }));
   on(el, 'input', '#recipe-q', (e, t) => { rq = t.value; refresh(); });
+  on(el, 'click', '[data-rf]', (e, t) => { rf = t.dataset.rf; refresh(); });
   on(el, 'click', '[data-newrecipe]', () => editRecipe(null));
 }
 
@@ -155,7 +160,7 @@ export function openRecipe(id) {
   openSheet(r.name, `
     <div class="row" style="margin-bottom:12px">
       <span class="chip green">${r.protein} g Protein</span><span class="chip">${r.kcal} kcal</span>
-      <span class="chip">${r.carbs} g KH</span><span class="chip">${r.fat} g Fett</span><span class="chip">${r.time} Min.</span>
+      <span class="chip">${r.carbs} g KH</span><span class="chip">${r.fat} g Fett</span><span class="chip">${r.time} Min.</span>${r.veg ? '<span class="chip green">Vegetarisch</span>' : ''}
     </div>
     <div class="group-label">Zutaten für ${sv} Portion${sv > 1 ? 'en' : ''}</div>
     <ul class="list">${r.ingredients.map(i => `<li><span class="grow">${esc(i.name)}</span><span class="muted">${esc(fmtQty(Math.round(i.qty * sv * 100) / 100, i.unit))}</span></li>`).join('')}</ul>
