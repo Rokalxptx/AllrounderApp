@@ -1,6 +1,6 @@
 import { state, save, uid } from '../store.js';
 import { esc, today, addDays, DOW_LONG, fmtDate, on } from '../util.js';
-import { openSheet, formSheet, toast, withUndo } from '../ui.js';
+import { openSheet, formSheet, toast, withUndo, tip } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { allRecipes, MEAL_SLOTS, recipeById, slotOf } from '../data/recipes.js';
@@ -16,6 +16,7 @@ const slotBadge = s => badge(s.icon, s.tone).replace('class="ib', 'class="ib lg'
 export function render(el) {
   el.innerHTML = `
     <div class="page-head"><div><h1>Essen</h1><p class="sub">Proteinreich · Ziel ${state.meals.goalProtein} g Protein am Tag</p></div></div>
+    ${tip('meals', '<b>Heute</b>: abhaken, was du gegessen hast. <b>Wochenplan</b>: mit dem Misch-Symbol ein Gericht tauschen, mit einem Tipp alle Zutaten auf die Einkaufsliste. <b>Rezepte</b>: eigene Rezepte anlegen.')}
     <div class="seg" style="margin-bottom:14px">${[['today', 'Heute'], ['plan', 'Wochenplan'], ['recipes', 'Rezepte']].map(([t, l]) => `<button data-tab="${t}" class="${tab === t ? 'on' : ''}">${l}</button>`).join('')}</div>
     ${tab === 'today' ? todayView() : tab === 'plan' ? planView() : recipesView()}`;
   bind(el);

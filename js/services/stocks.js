@@ -16,7 +16,7 @@ async function get(path, params) {
 }
 
 // Kurse & News aus data/markets.json (wird auf GitHub alle 2 Std. automatisch aktualisiert, kein Schlüssel nötig)
-export const INDICES = ['SPY', 'QQQ', 'BTC-USD'];
+export const INDICES = ['^GDAXI', 'SPY', 'QQQ', 'BTC-USD'];
 let feed = null;
 export const feedInfo = () => feed;
 export async function loadFeed() {

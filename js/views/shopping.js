@@ -1,6 +1,6 @@
 import { state, save } from '../store.js';
 import { esc, on } from '../util.js';
-import { formSheet, toast, withUndo } from '../ui.js';
+import { formSheet, toast, withUndo, tip, registerSwipe } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { CATEGORIES, CAT_ICON, addItem, parseItem, fmtQty } from '../services/shopping.js';
@@ -15,6 +15,7 @@ export function render(el) {
   el.innerHTML = `
     <div class="page-head"><div><h1>Einkaufsliste</h1><p class="sub">${open.length} Artikel offen</p></div>
       <div class="row"><button class="btn ghost sm" data-share>${icon('share', 15)} Teilen</button></div></div>
+    ${tip('shopping', 'Mehrere Artikel auf einmal mit Komma: <b>„Milch, 2 kg Kartoffeln, Brot“</b>. Die Liste sortiert sich selbst nach Supermarkt-Bereichen. Abhaken legt den Artikel „in den Wagen“.')}
     <form class="quick-add" data-quick><input id="shop-quick" type="text" placeholder="z. B. „2 kg Kartoffeln“ oder „Milch“" autocomplete="off" list="shop-suggest"><button class="btn" aria-label="Hinzufügen">${icon('plus', 18)}</button></form>
     <datalist id="shop-suggest">${[...new Set(state.shopping.map(i => i.name))].slice(0, 80).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
     ${open.length ? cats.map(c => `<section class="card" style="margin-bottom:12px">
@@ -28,7 +29,7 @@ export function render(el) {
 }
 
 function itemHtml(i) {
-  return `<li class="${i.done ? 'done' : ''}">
+  return `<li class="${i.done ? 'done' : ''}" data-swipe="shop:${i.id}">
     <input type="checkbox" class="check" data-toggle="${i.id}" ${i.done ? 'checked' : ''}>
     <div class="grow" data-edit="${i.id}" style="cursor:pointer"><span class="title">${esc(i.name)}</span></div>
     ${i.qty != null ? `<span class="muted small">${esc(fmtQty(i.qty, i.unit))}</span>` : ''}
@@ -76,3 +77,8 @@ function editItem(i) {
   ], data => { Object.assign(i, data); save(); refresh(); },
   { onDelete: () => { state.shopping = state.shopping.filter(x => x !== i); save(); refresh(); } });
 }
+
+registerSwipe('shop', {
+  right: id => { const i = state.shopping.find(x => x.id === id); if (i) { i.done = !i.done; save(); refresh(); } },
+  left: id => { withUndo('Artikel entfernt', () => { state.shopping = state.shopping.filter(x => x.id !== id); }); refresh(); },
+});

@@ -106,3 +106,50 @@ function fieldHtml(f) {
 export function flatFields(fields) {
   return fields.flatMap(f => f.type === 'row' ? f.fields : [f]);
 }
+
+// ---------- Tipps (einmalig, wegklickbar) ----------
+const TIP_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg>';
+const CLOSE_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+export function tip(id, html) {
+  const seen = state.settings.tipsSeen || [];
+  if (seen.includes(id) || state.settings.tipsOff) return '';
+  return `<div class="tip" data-tip="${esc(id)}"><span class="tip-i">${TIP_ICON}</span><div class="grow small">${html}</div><button type="button" class="icon-btn" data-tip-close="${esc(id)}" aria-label="Tipp schließen">${CLOSE_ICON}</button></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-tip-close]');
+  if (!b) return;
+  (state.settings.tipsSeen ||= []).push(b.dataset.tipClose);
+  save();
+  b.closest('.tip')?.remove();
+});
+
+// ---------- Wischgesten auf Listeneinträgen ----------
+// <li data-swipe="typ:id"> ; registerSwipe('typ', { right: id => …, left: id => …, rightLabel, leftLabel })
+const swipeHandlers = {};
+export const registerSwipe = (type, h) => { swipeHandlers[type] = h; };
+let sw = null;
+document.addEventListener('touchstart', e => {
+  const li = e.target.closest('[data-swipe]');
+  if (!li || e.target.closest('input,button,select,textarea,a')) return;
+  sw = { li, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, locked: null };
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!sw) return;
+  const dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;
+  if (sw.locked == null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) sw.locked = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+  if (sw.locked !== 'x') return;
+  sw.dx = Math.max(-140, Math.min(140, dx));
+  sw.li.style.transform = `translateX(${sw.dx}px)`;
+  sw.li.classList.toggle('sw-right', sw.dx > 60);
+  sw.li.classList.toggle('sw-left', sw.dx < -60);
+}, { passive: true });
+document.addEventListener('touchend', () => {
+  if (!sw) return;
+  const { li, dx } = sw; sw = null;
+  li.style.transition = 'transform .18s'; li.style.transform = '';
+  setTimeout(() => { li.style.transition = ''; li.classList.remove('sw-right', 'sw-left'); }, 200);
+  const [type, id] = li.dataset.swipe.split(':');
+  const h = swipeHandlers[type];
+  if (!h) return;
+  if (dx > 80) h.right?.(id); else if (dx < -80) h.left?.(id);
+});

@@ -5,7 +5,9 @@ import { currentSeason, SEASONS } from '../seasons.js';
 import { getWeather, wxIcon, wxText, fromToday, usingDefault } from '../services/weather.js';
 import { todaysMeals, dayBalance, isEaten, toggleEaten } from '../services/meals.js';
 import { senderName } from '../services/gmail.js';
-import { refresh } from '../app.js';
+import { refresh, quickAddType } from '../app.js';
+import { openSheet } from '../ui.js';
+import { briefingHtml } from './briefingCard.js';
 import { icon, badge } from '../icons.js';
 import { openRecipe } from './meals.js';
 import { editEvent } from './calendar.js';
@@ -63,8 +65,9 @@ export function render(el) {
       ${season.deco ? `<div class="deco">${icon(season.deco, 130)}</div>` : ''}
     </section>
 
-    <div class="grid cols-2">
-      <section class="card">
+    <div class="quick-actions">${[['todo', 'check', 'Aufgabe'], ['event', 'calendar', 'Termin'], ['shop', 'cart', 'Einkauf'], ['note', 'note', 'Notiz']].map(([k, ic, l]) => `<button type="button" data-qa="${k}">${badge(ic, k === 'todo' ? 'green' : k === 'shop' ? 'blue' : k === 'note' ? 'amber' : '')}${l}</button>`).join('')}</div>
+    <div class="grid cols-2" id="dash-grid">
+      <section class="card" data-card="today">
         <div class="card-head"><h2>${badge('calendar')}Heute</h2><a href="#/calendar">Kalender</a></div>
         ${hol ? `<div class="chip green" style="margin-bottom:8px">${esc(hol.name)}</div>` : ''}
         ${events.length ? `<ul class="list">${events.map(e => `
@@ -76,7 +79,7 @@ export function render(el) {
             <div class="grow"><div class="title">${esc(e.title)}</div><div class="meta">${esc(relDay(dk))}${e.allDay || !e.time ? '' : ' · ' + esc(e.time) + ' Uhr'}</div></div></li>`).join('')}</ul>` : ''}
       </section>
 
-      <section class="card">
+      <section class="card" data-card="todos">
         <div class="card-head"><h2>${badge('check', 'green')}Aufgaben</h2><a href="#/todos">Alle</a></div>
         ${openTodos.length ? `<ul class="list">${openTodos.map(t => `
           <li><input type="checkbox" class="check" data-todo="${t.id}">
@@ -85,7 +88,7 @@ export function render(el) {
           : '<div class="empty">Alles erledigt.</div>'}
       </section>
 
-      <section class="card">
+      <section class="card" data-card="meals">
         <div class="card-head"><h2>${badge('utensils', 'amber')}Essen heute</h2><a href="#/meals">Öffnen</a></div>
         <ul class="list">${meals.map(m => `
           <li data-recipe="${m.recipe.id}" style="cursor:pointer">${badge(m.slot.icon, m.slot.tone)}
@@ -96,27 +99,21 @@ export function render(el) {
         <div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, bal.protein / state.meals.goalProtein * 100)}%"></i></div>
       </section>
 
-      <section class="card">
+      <section class="card" data-card="shopping">
         <div class="card-head"><h2>${badge('cart', 'blue')}Einkaufsliste</h2><a href="#/shopping">${shopOpen.length} offen</a></div>
         ${shopOpen.length ? `<div class="row" style="gap:6px">${shopOpen.slice(0, 14).map(i => `<span class="chip">${esc(i.name)}</span>`).join('')}${shopOpen.length > 14 ? `<span class="chip">+${shopOpen.length - 14}</span>` : ''}</div>`
           : '<div class="empty">Liste ist leer</div>'}
       </section>
 
-      <section class="card">
-        <div class="card-head"><h2>${badge('trend', 'green')}Märkte</h2><a href="#/stocks">${state.stocks.lastUpdate ? 'Stand ' + timeAgo(state.stocks.lastUpdate) : 'Öffnen'}</a></div>
-          <div class="ticker">${[...state.stocks.watchlist.slice(0, 3), 'SPY'].map(sym => { const q = state.stocks.quotes[sym]; return `
-            <div class="tick"><div class="sym">${esc(sym === 'SPY' ? 'S&P 500' : sym)}</div><div class="px">${q ? fmtNum(q.price) : '<span class="fc-d skel" style="display:block;height:22px;width:70%"></span>'}</div>
-            <div class="small ${q && q.pct >= 0 ? 'up' : 'down'}">${q ? (q.pct >= 0 ? '▲ ' : '▼ ') + fmtNum(Math.abs(q.pct)) + ' %' : '&nbsp;'}</div></div>`; }).join('')}</div>
-          ${state.stocks.news.length ? state.stocks.news.slice(0, 3).map(n => `<a class="news-item" href="${esc(n.url)}" target="_blank" rel="noopener"><div><div class="h">${esc(n.headline)}</div><div class="meta small muted">${n.sym ? esc(n.sym) + ' · ' : ''}${esc(n.source || '')} · ${timeAgo(n.datetime)}</div></div></a>`).join('') : '<div class="empty">News werden geladen …</div>'}
-      </section>
+      ${briefingHtml({ compact: true }).replace('<section class="card', '<section data-card="stocks" class="card')}
 
-      <section class="card">
+      <section class="card" data-card="mail">
         <div class="card-head"><h2>${badge('mail', 'violet')}Wichtige E-Mails</h2><a href="#/mail">Postfach</a></div>
         ${mails.length ? `<ul class="list">${mails.map(m => `<li><div class="grow"><div class="title"><b>${esc(senderName(m.from))}</b></div><div class="meta title">${esc(m.subject)}</div></div>${m.unread ? '<span class="badge">neu</span>' : ''}</li>`).join('')}</ul>`
           : `<div class="empty">${state.mail.clientId ? 'Keine wichtigen Mails. Im Postfach aktualisieren.' : 'Noch nicht verbunden. <a href="#/mail">Einrichten</a>'}</div>`}
       </section>
 
-      ${countdowns.length ? `<section class="card">
+      ${countdowns.length ? `<section class="card" data-card="countdown">
         <div class="card-head"><h2>${badge('clock', 'pink')}Countdowns</h2></div>
         <div class="cd-grid">${countdowns.slice(0, 4).map(c => { const n = daysUntil(c.date); return `
           <div class="cd"><div class="cd-n">${n === 0 ? 'Heute' : n}</div><div class="cd-u">${n === 0 ? '' : n === 1 ? 'Tag' : 'Tage'}</div>
@@ -124,20 +121,22 @@ export function render(el) {
         <p class="small muted" style="margin:10px 0 0">Eigene Countdowns: beim Termin „Countdown auf der Startseite zeigen“ anhaken.</p>
       </section>` : ''}
 
-      <section class="card" id="wx-card"><div class="card-head"><h2>${badge('cloudsun', 'blue')}Wetter</h2></div><div class="fc">${[...Array(5)].map(() => '<div class="fc-d skel"></div>').join('')}</div></section>
+      <section class="card" id="wx-card" data-card="weather"><div class="card-head"><h2>${badge('cloudsun', 'blue')}Wetter</h2></div><div class="fc">${[...Array(5)].map(() => '<div class="fc-d skel"></div>').join('')}</div></section>
 
-      <section class="card">
+      <section class="card" data-card="water">
         <div class="card-head"><h2>${badge('drop', 'blue')}Wasser</h2><span class="muted small">${water} / ${state.water.goal} Gläser</span></div>
         <div class="water">${[...Array(state.water.goal)].map((_, i) => `<button data-water="${i + 1}" class="${i < water ? 'on' : ''}" aria-label="${i + 1} Gläser"></button>`).join('')}</div>
       </section>
 
-      ${state.habits.length ? `<section class="card">
+      ${state.habits.length ? `<section class="card" data-card="habits">
         <div class="card-head"><h2>${badge('target', 'pink')}Gewohnheiten</h2><a href="#/habits">Alle</a></div>
         <ul class="list">${state.habits.map(h => `<li>${badge(habitIcon(h), 'gray')}<div class="grow title">${esc(h.name)}</div>
           <input type="checkbox" class="check" data-habit="${h.id}" ${h.log[k] ? 'checked' : ''}></li>`).join('')}</ul>
       </section>` : ''}
-    </div>`;
+    </div>
+    <div class="row" style="justify-content:center;margin-top:16px"><button class="btn plain sm" data-customize>${icon('settings', 15)} Startseite anpassen</button></div>`;
 
+  arrange(el);
   loadWeather(el);
   bind(el);
 }
@@ -166,9 +165,48 @@ async function loadWeather(el) {
     <div class="small" style="opacity:.8;white-space:nowrap">${esc(wxText(code))} · ${esc(w.city)}</div></a>`;
 }
 
+export const CARDS = { today: 'Heute & Demnächst', todos: 'Aufgaben', meals: 'Essen heute', shopping: 'Einkaufsliste', stocks: 'Börsen-Briefing', weather: 'Wetter', mail: 'Wichtige E-Mails', countdown: 'Countdowns', water: 'Wasser', habits: 'Gewohnheiten' };
+const DEFAULT_ORDER = ['today', 'todos', 'weather', 'meals', 'shopping', 'stocks', 'countdown', 'mail', 'water', 'habits'];
+const order = () => { const o = (state.settings.dashOrder || []).filter(k => CARDS[k]); return [...o, ...DEFAULT_ORDER.filter(k => !o.includes(k))]; };
+
+function arrange(el) {
+  const grid = el.querySelector('#dash-grid'); if (!grid) return;
+  const hidden = state.settings.dashHidden || [];
+  for (const k of order()) {
+    const c = grid.querySelector(`[data-card="${k}"]`);
+    if (!c) continue;
+    if (hidden.includes(k)) c.remove(); else grid.appendChild(c);
+  }
+}
+
+function customize() {
+  let o = order(); const hidden = new Set(state.settings.dashHidden || []);
+  const body = () => `<p class="small muted" style="margin-top:0">Wähle, was auf der Startseite erscheint, und ändere die Reihenfolge mit den Pfeilen.</p>
+    <ul class="list">${o.map((k, i) => `<li><input type="checkbox" class="check" data-show="${k}" ${hidden.has(k) ? '' : 'checked'}><span class="grow">${CARDS[k]}</span>
+      <button type="button" class="icon-btn" data-mv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Nach oben">${icon('left', 16).replace('<svg', '<svg style="transform:rotate(90deg)"')}</button>
+      <button type="button" class="icon-btn" data-mv="${i}:1" ${i === o.length - 1 ? 'disabled' : ''} aria-label="Nach unten">${icon('right', 16).replace('<svg', '<svg style="transform:rotate(90deg)"')}</button></li>`).join('')}</ul>
+    <div class="actions"><button type="button" class="btn plain" data-resetdash>Standard</button><span class="spacer"></span><button type="button" class="btn" data-close>Fertig</button></div>`;
+  openSheet('Startseite anpassen', '<div id="cust"></div>', {
+    onMount(sh) {
+      const box = sh.querySelector('#cust');
+      const draw = () => { box.innerHTML = body(); box.querySelector('[data-close]').onclick = () => sh.closest('.sheet-backdrop').click(); };
+      draw();
+      box.addEventListener('click', e => {
+        const mv = e.target.closest('[data-mv]');
+        if (mv) { const [i, d] = mv.dataset.mv.split(':').map(Number); [o[i], o[i + d]] = [o[i + d], o[i]]; draw(); }
+        if (e.target.closest('[data-resetdash]')) { o = [...DEFAULT_ORDER]; hidden.clear(); draw(); }
+      });
+      box.addEventListener('change', e => { const c = e.target.closest('[data-show]'); if (c) { if (c.checked) hidden.delete(c.dataset.show); else hidden.add(c.dataset.show); } });
+    },
+    onClose: () => { state.settings.dashOrder = o; state.settings.dashHidden = [...hidden]; save(); refresh(); },
+  });
+}
+
 function bind(el) {
   if (el.dataset.bound) return;
   el.dataset.bound = '1';
+  on(el, 'click', '[data-qa]', (e, t) => quickAddType(t.dataset.qa));
+  on(el, 'click', '[data-customize]', customize);
   on(el, 'change', '[data-todo]', (e, t) => { toggleTodo(t.dataset.todo); setTimeout(refresh, 250); });
   on(el, 'change', '[data-habit]', (e, t) => {
     const h = state.habits.find(x => x.id === t.dataset.habit); const k = today();

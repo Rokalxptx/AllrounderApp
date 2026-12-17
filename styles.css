@@ -380,3 +380,26 @@ input[list]::-webkit-calendar-picker-indicator { display: none !important; }
 .ticker.idx .px { font-size: 18px; }
 details.card > summary { list-style: none; }
 .fc-d.skel { height: 108px; animation: pulse 1.2s ease-in-out infinite alternate; } @keyframes pulse { to { opacity: .5; } }
+.brief-h { font-size: 20px; font-weight: 700; letter-spacing: -.02em; margin: 2px 0 10px; }
+.brief-h.up { color: var(--good); } .brief-h.down { color: var(--bad); }
+.brief-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.brief-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; line-height: 1.45; }
+.brief-list li > .i { margin-top: 2px; color: var(--muted); }
+.brief-list a { color: inherit; text-decoration: none; }
+.brief-list a:hover { color: var(--accent); }
+.briefing.brief-up { background: linear-gradient(180deg, color-mix(in srgb, var(--good) 7%, var(--card)), var(--card) 60%); }
+.briefing.brief-down { background: linear-gradient(180deg, color-mix(in srgb, var(--bad) 7%, var(--card)), var(--card) 60%); }
+.ticker.idx { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 700px) { .ticker.idx { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tip { display: flex; gap: 10px; align-items: flex-start; padding: 12px 12px 12px 14px; border-radius: 14px; margin-bottom: 14px;
+  background: var(--accent-soft); color: var(--text); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
+.tip-i { color: var(--accent); line-height: 0; margin-top: 1px; }
+.tip .icon-btn { margin: -4px -4px 0 0; }
+[data-swipe] { position: relative; background: var(--card); touch-action: pan-y; }
+[data-swipe].sw-right { box-shadow: inset 4px 0 0 var(--good); }
+[data-swipe].sw-left { box-shadow: inset -4px 0 0 var(--bad); }
+.back { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); text-decoration: none; font-weight: 600; font-size: 15px; margin: -4px 0 6px -4px; }
+.quick-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.quick-actions button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.quick-actions button:active { transform: scale(.97); }
+.empty-cta { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }

@@ -1,6 +1,6 @@
 import { state, save, uid } from '../store.js';
 import { esc, today, dkey, parseKey, addDays, startOfWeek, occursOn, DOW, MONTHS, REPEAT_LABELS, fmtDate, relDay, on } from '../util.js';
-import { formSheet, toast, openSheet } from '../ui.js';
+import { formSheet, toast, openSheet, tip } from '../ui.js';
 import { holidayOn } from '../services/holidays.js';
 import { importIcs, exportIcs, download } from '../services/ics.js';
 import { refresh } from '../app.js';
@@ -21,7 +21,7 @@ export function render(el) {
     <div class="row"><div class="seg">${[['month', 'Monat'], ['week', 'Woche']].map(([k, l]) => `<button data-mode="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <button class="btn ghost" data-ics aria-label="Import und Export">${icon('download', 17)}</button>
     <button class="btn" data-add>${icon('plus', 17)} Termin</button></div></div>`;
-  el.innerHTML = head + (mode === 'month' ? monthView() : weekView());
+  el.innerHTML = head + tip('calendar', 'Tippe auf einen Tag, um seine Termine zu sehen, und auf <b>+</b>, um dort etwas einzutragen. Aufgaben mit Datum erscheinen automatisch. Termine aus Google oder Apple importierst du über das Download-Symbol.') + (mode === 'month' ? monthView() : weekView());
   bind(el);
 }
 
@@ -63,7 +63,7 @@ function dayAgenda(k, compact = false) {
   const title = compact ? `${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'short' })}` : `${relDay(k)}${relDay(k) !== fmtDate(k) ? ' · ' + fmtDate(k) : ''}`;
   return `<div class="card-head"><h2 style="${k === today() ? 'color:var(--accent)' : ''}">${esc(title)}</h2><button class="icon-btn" data-add="${k}" aria-label="Termin hinzufügen">${icon('plus', 18)}</button></div>
     ${hol ? `<div class="chip ${hol.informal ? '' : 'green'}" style="margin-bottom:6px">${esc(hol.name)}</div>` : ''}
-    ${!evs.length && !tds.length ? '<div class="empty">Nichts geplant</div>' : ''}
+    ${!evs.length && !tds.length ? `<div class="empty">Nichts geplant. <a href="#" data-add="${k}" onclick="return false">Termin eintragen</a></div>` : ''}
     <ul class="list">
       ${evs.map(e => `<li data-ev="${e.id}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')}"></span>
         <div class="grow"><div class="title">${esc(e.title)}</div>

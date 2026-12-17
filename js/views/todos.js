@@ -1,6 +1,6 @@
 import { state, save, uid } from '../store.js';
 import { esc, today, dkey, addDays, relDay, nextDate, REPEAT_LABELS, on } from '../util.js';
-import { formSheet, toast, withUndo } from '../ui.js';
+import { formSheet, toast, withUndo, tip, registerSwipe } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 
@@ -77,13 +77,14 @@ export function render(el) {
   el.innerHTML = `
     <div class="page-head"><div><h1>Aufgaben</h1><p class="sub">${state.todos.filter(t => !t.done).length} offen</p></div>
       <button class="btn" data-new>${icon('plus', 17)} Neu</button></div>
+    ${tip('todos', 'Schnell eingeben: <b>„morgen“</b> oder <b>„24.12.“</b> setzt das Datum, <b>!!</b> die Priorität, <b>#Kategorie</b> die Kategorie. Auf dem iPhone: nach rechts wischen = erledigt, nach links = löschen.')}
     <form class="quick-add" data-quick><input id="todo-quick" type="text" placeholder="Schnell hinzufügen … z. B. „Steuer machen morgen !! #Finanzen“" autocomplete="off"><button class="btn" aria-label="Hinzufügen">${icon('plus', 18)}</button></form>
     <div class="chips">${[['today', 'Heute'], ['upcoming', 'Geplant'], ['all', 'Alle offenen'], ['done', 'Erledigt']].map(([k2, l]) => `<button class="chip ${filter === k2 ? 'on' : ''}" data-filter="${k2}">${l}</button>`).join('')}</div>
     ${cats.length ? `<div class="chips"><button class="chip ${!cat ? 'on' : ''}" data-cat="">Alle Kategorien</button>${cats.map(c => `<button class="chip ${cat === c ? 'on' : ''}" data-cat="${esc(c)}">#${esc(c)}</button>`).join('')}</div>` : ''}
     <section class="card">
       ${items.length ? gk.map(g => `<div class="group-label" style="${g === 'Überfällig' ? 'color:var(--bad)' : ''}">${esc(g)}</div>
         <ul class="list">${groups[g].map(itemHtml).join('')}</ul>`).join('')
-        : `<div class="empty">${filter === 'done' ? 'Noch nichts erledigt.' : 'Keine Aufgaben hier.'}</div>`}
+        : filter === 'done' ? '<div class="empty">Noch nichts erledigt.</div>' : `<div class="empty empty-cta">${filter === 'today' ? 'Für heute ist nichts offen.' : 'Keine Aufgaben hier.'}<button class="btn ghost sm" data-new>${icon('plus', 15)} Aufgabe anlegen</button></div>`}
     </section>
     ${filter === 'done' && items.length ? '<div class="row" style="margin-top:12px"><button class="btn danger sm" data-clear>Erledigte löschen</button></div>' : ''}`;
   bind(el);
@@ -92,7 +93,7 @@ export function render(el) {
 function itemHtml(t) {
   const subs = t.subtasks || [];
   const sd = subs.filter(s => s.done).length;
-  return `<li class="${t.done ? 'done' : ''}" style="align-items:flex-start">
+  return `<li class="${t.done ? 'done' : ''}" style="align-items:flex-start" data-swipe="todo:${t.id}">
     <input type="checkbox" class="check" data-toggle="${t.id}" ${t.done ? 'checked' : ''} style="margin-top:2px">
     <div class="grow" data-edit="${t.id}" style="cursor:pointer">
       <div class="title">${esc(t.title)}</div>
@@ -168,3 +169,8 @@ export function editTodo(todo, preset = {}) {
     save(); refresh();
   }, { onDelete: isNew ? null : () => { state.todos = state.todos.filter(x => x !== todo); save(); refresh(); } });
 }
+
+registerSwipe('todo', {
+  right: id => { toggleTodo(id); refresh(); },
+  left: id => { withUndo('Aufgabe gelöscht', () => { state.todos = state.todos.filter(t => t.id !== id); }); refresh(); },
+});

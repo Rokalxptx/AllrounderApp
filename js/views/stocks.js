@@ -1,12 +1,14 @@
 import { state, save } from '../store.js';
 import { esc, fmtNum, timeAgo, on } from '../util.js';
-import { toast, formSheet } from '../ui.js';
+import { toast, formSheet, tip } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { refreshStocks, nextUpdateIn, INDICES, loadFeed } from '../services/stocks.js';
+import { briefingHtml } from './briefingCard.js';
 
 let symFilter = '';
 let loading = false;
+let newsN = 8;
 
 export function render(el) {
   const s = state.stocks;
@@ -22,11 +24,14 @@ export function render(el) {
   const pl = total - cost, plPct = cost ? pl / cost * 100 : 0;
   el.innerHTML = `
     <div class="page-head"><div><h1>Aktien & News</h1>
-      <p class="sub">${s.lastUpdate ? `Stand ${timeAgo(s.lastUpdate)}` : 'Lädt …'} · aktualisiert sich automatisch alle 2 Std. (12× am Tag)</p></div>
+      <p class="sub">${s.lastUpdate ? `Stand ${timeAgo(s.lastUpdate)}` : 'Lädt …'} · neue Daten alle 2 Std.</p></div>
       <button class="btn" data-refresh ${loading ? 'disabled' : ''}>${loading ? 'Lädt …' : `${icon('refresh', 17)} Aktualisieren`}</button></div>
-    <div class="ticker idx" style="margin-bottom:14px">${INDICES.map(sym => { const q = s.quotes[sym]; const up = q && q.pct >= 0; return `
+    ${tip('stocks', 'Tippe auf eine Aktie in der Watchlist, um Anzahl und Kaufkurs einzutragen. Dann siehst du oben dein Depot mit Gewinn und Verlust.')}
+    <div style="margin-bottom:14px">${briefingHtml()}</div>
+    <div class="ticker idx" style="margin-bottom:14px">${INDICES.filter(sym => s.quotes[sym]).map(sym => { const q = s.quotes[sym]; const up = q && q.pct >= 0; return `
       <div class="tick card"><div class="meta">${esc(q?.name || sym)}</div><div class="px">${q ? fmtNum(q.price, q.price > 1000 ? 0 : 2) : '–'}</div>
-      <div class="small ${up ? 'up' : 'down'}">${q ? `${up ? '▲' : '▼'} ${fmtNum(Math.abs(q.pct))} %` : '&nbsp;'}</div></div>`; }).join('')}</div>
+      <div class="small ${up ? 'up' : 'down'}">${q ? `${up ? '▲' : '▼'} ${fmtNum(Math.abs(q.pct))} %` : '&nbsp;'}</div>
+      ${q?.weekPct != null ? `<div class="meta">Woche ${q.weekPct >= 0 ? '+' : '−'}${fmtNum(Math.abs(q.weekPct))} %</div>` : ''}</div>`; }).join('')}</div>
     ${pos.length ? `<section class="card" style="margin-bottom:14px">
       <div class="card-head"><h2>${badge('chart', 'green')}Mein Depot</h2><span class="muted small">in US-Dollar</span></div>
       <div class="kpis">
@@ -54,12 +59,13 @@ export function render(el) {
     <section class="card">
       <div class="card-head"><h2>${badge('note', 'blue')}News</h2><span class="muted small">${news.length} Meldungen</span></div>
       <div class="chips"><button class="chip ${!symFilter ? 'on' : ''}" data-sym="">Alle</button>${s.watchlist.map(x => `<button class="chip ${symFilter === x ? 'on' : ''}" data-sym="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-      ${news.length ? news.slice(0, 40).map(n => `
+      ${news.length ? news.slice(0, newsN).map(n => `
         <a class="news-item" href="${esc(n.url)}" target="_blank" rel="noopener">
           ${n.image ? `<img src="${esc(n.image)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
           <div style="min-width:0"><div class="h">${esc(n.headline)}</div>
           <div class="small muted">${n.sym ? `<span class="chip" style="padding:1px 7px">${esc(n.sym)}</span> ` : ''}${esc(n.source || '')} · ${timeAgo(n.datetime)}</div></div>
         </a>`).join('') : `<div class="empty">${symFilter ? 'Zu diesem Symbol gibt es gerade keine Meldungen.' : 'News werden geladen …'}</div>`}
+      ${news.length > newsN ? `<div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost sm" data-morenews>Weitere ${Math.min(10, news.length - newsN)} Meldungen</button></div>` : ''}
     </section>
     <details class="card" style="margin-top:14px"><summary class="small muted" style="cursor:pointer">Eigene Datenquelle (optional)</summary>
       <p class="muted small">Ohne Einrichtung kommen Kurse und News automatisch alle 2 Stunden. Wer Kurse für beliebige eigene Symbole sofort möchte, kann zusätzlich einen kostenlosen <a href="https://finnhub.io/register" target="_blank" rel="noopener">Finnhub</a>-Schlüssel eintragen.</p>
@@ -112,5 +118,6 @@ function bind(el) {
     delete state.stocks.quotes[t.dataset.remove];
     save(); refresh();
   });
-  on(el, 'click', '[data-sym]', (e, t) => { symFilter = t.dataset.sym; refresh(); });
+  on(el, 'click', '[data-sym]', (e, t) => { symFilter = t.dataset.sym; newsN = 8; refresh(); });
+  on(el, 'click', '[data-morenews]', () => { newsN += 10; refresh(); });
 }

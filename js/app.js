@@ -62,11 +62,20 @@ function renderNav() {
     `<a href="#/${k}" class="${k === name ? 'active' : ''}">${icon(r.ico, 19)}${esc(r.label)}</a>`).join('');
 }
 
+// Unterseiten (aus „Mehr“) bekommen auf dem Handy einen Zurück-Knopf
+function renderView() {
+  current.mod.render(view);
+  const name = routeName();
+  if (!current.tab && name !== 'more' && matchMedia('(max-width: 899px)').matches) {
+    view.insertAdjacentHTML('afterbegin', `<a class="back" href="#/more">${icon('left', 20)} Mehr</a>`);
+  }
+}
+
 export function refresh() {
   const active = document.activeElement;
   const keepId = active && active.id && view.contains(active) ? active.id : null;
   const scroll = window.scrollY;
-  current.mod.render(view);
+  renderView();
   if (keepId) {
     const n = document.getElementById(keepId);
     n?.focus();
@@ -84,7 +93,7 @@ function navigate() {
   delete fresh.dataset.bound;
   view.replaceWith(fresh);
   view = fresh;
-  current.mod.render(view);
+  renderView();
   window.scrollTo(0, 0);
   document.title = name ? `${current.label} · Hub` : 'Hub';
 }
@@ -101,7 +110,13 @@ function quickAdd() {
     onMount(el, close) {
       el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
         close();
-        const k = b.dataset.q;
+        quickAddType(b.dataset.q);
+      });
+    },
+  });
+}
+
+export function quickAddType(k) {
         if (k === 'todo') editTodo(null);
         else if (k === 'event') editEvent(null);
         else if (k === 'note') editNote(null);
@@ -110,9 +125,6 @@ function quickAdd() {
           parts.forEach(p => addItem(parseItem(p)));
           save(); refresh(); if (parts.length) toast(`${parts.length} Artikel hinzugefügt`);
         }, { submitLabel: 'Hinzufügen' });
-      });
-    },
-  });
 }
 $('#fab').innerHTML = icon('plus', 26);
 $('#fab').addEventListener('click', quickAdd);

@@ -23,6 +23,7 @@ export function render(el) {
         <h2 style="margin-bottom:14px">${badge('settings')}Allgemein</h2>
         <label class="field"><span>Dein Name</span><input type="text" id="set-name" value="${esc(s.name)}"></label>
         <label class="field"><span>Erscheinungsbild</span><div class="seg">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button data-mode="${k}" class="${s.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div></label>
+        <label class="field row nowrap"><input type="checkbox" id="set-tips" ${s.tipsOff ? '' : 'checked'}> <span style="margin:0">Tipps anzeigen</span></label>
         <label class="field row nowrap"><input type="checkbox" id="set-seasonal" ${s.seasonal ? 'checked' : ''}> <span style="margin:0">Saison- und Feiertags-Designs</span></label>
         <label class="field"><span>Design</span><select id="set-season" ${s.seasonal ? '' : 'disabled'}>
           <option value="auto" ${s.seasonOverride === 'auto' ? 'selected' : ''}>Automatisch (gerade: ${esc(auto)})</option>
@@ -121,6 +122,7 @@ function bind(el) {
   on(el, 'change', '#set-kcal', (e, t) => { state.meals.goalKcal = Math.max(800, Number(t.value) || 2400); save(); });
   el.dataset.bound = '1';
   const s = state.settings;
+  on(el, 'change', '#set-tips', (e, t) => { state.settings.tipsOff = !t.checked; if (t.checked) state.settings.tipsSeen = []; save(); });
   on(el, 'change', '#set-name', (e, t) => { s.name = t.value.trim(); save(); });
   on(el, 'click', '[data-mode]', (e, t) => { s.mode = t.dataset.mode; save(); refresh(); });
   on(el, 'change', '#set-seasonal', (e, t) => { s.seasonal = t.checked; save(); applySeason(); refresh(); });
