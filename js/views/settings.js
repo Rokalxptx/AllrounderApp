@@ -197,6 +197,7 @@ function bind(el) {
     a.href = URL.createObjectURL(blob);
     a.download = `hub-backup-${dkey()}.json`;
     a.click();
+    state.settings.lastBackup = Date.now(); save({ touch: false });
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
   on(el, 'change', '[data-import]', async (e, t) => {

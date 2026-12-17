@@ -29,6 +29,18 @@ export function eventsOn(k) {
   return state.events.filter(e => occursOn(e, k)).sort((a, b) => (a.allDay ? '' : a.time || '').localeCompare(b.allDay ? '' : b.time || ''));
 }
 
+// Erinnerung, die Daten zu sichern (nur ohne Sync und wenn schon etwas drin ist)
+function backupHint() {
+  const s = state.settings, DAY = 864e5;
+  if (localStorage.getItem('hub.sync')?.includes('gistId')) return '';
+  const items = state.todos.length + state.events.length + state.notes.length + state.shopping.length;
+  if (items < 8) return '';
+  const last = Math.max(s.lastBackup || 0, s.backupHintSnooze || 0);
+  if (Date.now() - last < 30 * DAY) return '';
+  return `<section class="card hint-card" style="margin-bottom:14px">${badge('download', 'violet')}<div class="grow"><b>Sichere deine Daten</b><div class="small muted">Alles liegt nur auf diesem Gerät. Ein Backup oder der Sync schützt vor Verlust, z. B. bei einem neuen Handy.</div>
+    <div class="row" style="margin-top:8px"><a class="btn sm" href="#/settings">Jetzt sichern</a><button class="btn plain sm" data-snooze>Später</button></div></div></section>`;
+}
+
 export function render(el) {
   const k = today();
   const s = state.settings;
@@ -71,6 +83,7 @@ export function render(el) {
     </section>
 
     <div class="quick-actions">${[['todo', 'check', 'Aufgabe'], ['event', 'calendar', 'Termin'], ['shop', 'cart', 'Einkauf'], ['note', 'note', 'Notiz']].map(([k, ic, l]) => `<button type="button" data-qa="${k}">${badge(ic, k === 'todo' ? 'green' : k === 'shop' ? 'blue' : k === 'note' ? 'amber' : '')}${l}</button>`).join('')}</div>
+    ${backupHint()}
     <div class="grid cols-2" id="dash-grid">
       <section class="card" data-card="today">
         <div class="card-head"><h2>${badge('calendar')}Heute</h2><a href="#/calendar">Kalender</a></div>
@@ -223,5 +236,6 @@ function bind(el) {
   });
   on(el, 'click', '[data-recipe]', (e, t) => { if (!e.target.closest('[data-eat]')) openRecipe(t.dataset.recipe); });
   on(el, 'change', '[data-eat]', (e, t) => { toggleEaten(today(), t.dataset.eat); refresh(); });
+  on(el, 'click', '[data-snooze]', () => { state.settings.backupHintSnooze = Date.now(); save({ touch: false }); refresh(); });
   on(el, 'click', '[data-ev]', (e, t) => { editEvent(state.events.find(x => x.id === t.dataset.ev)); });
 }

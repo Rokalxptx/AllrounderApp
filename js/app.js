@@ -21,6 +21,7 @@ import * as notes from './views/notes.js';
 import * as habits from './views/habits.js';
 import * as settings from './views/settings.js';
 import * as more from './views/more.js';
+import * as review from './views/review.js';
 import * as search from './views/search.js';
 import * as focus from './views/focus.js';
 import { startStockScheduler, setAlertHook, checkAlerts } from './services/stocks.js';
@@ -44,6 +45,7 @@ const ROUTES = {
   notes: { mod: notes, label: 'Notizen', ico: 'note' },
   habits: { mod: habits, label: 'Gewohnheiten', ico: 'target' },
   focus: { mod: focus, label: 'Fokus', ico: 'clock' },
+  review: { mod: review, label: 'Rückblick', ico: 'chart' },
   search: { mod: search, label: 'Suche', ico: 'search' },
   settings: { mod: settings, label: 'Einstellungen', ico: 'settings' },
   more: { mod: more, label: 'Mehr', ico: 'grid', tabOnly: true },
@@ -160,7 +162,15 @@ document.addEventListener('keydown', e => {
   if (e.key === '/') { e.preventDefault(); location.hash = '#/search'; }
   else if (e.key === 'n') { e.preventDefault(); quickAdd(); }
   else if (/^[1-6]$/.test(e.key)) { location.hash = '#/' + ['', 'calendar', 'todos', 'shopping', 'meals', 'stocks'][Number(e.key) - 1]; }
+  else if (e.key === ',') { location.hash = '#/settings'; }
+  else if (e.key === '?') { if (!document.querySelector('.sheet-backdrop')) shortcuts(); }
 });
+
+// Übersicht der Tastenkürzel (für Mac und PC)
+function shortcuts() {
+  const rows = [['N', 'Neu hinzufügen (Aufgabe, Termin …)'], ['/', 'Suche'], ['1 – 6', 'Start, Kalender, Aufgaben, Einkauf, Essen, Aktien'], [',', 'Einstellungen'], ['Esc', 'Fenster schließen'], ['?', 'Diese Übersicht']];
+  openSheet('Tastenkürzel', `<ul class="list">${rows.map(([k, d]) => `<li><kbd>${k}</kbd><span class="grow">${d}</span></li>`).join('')}</ul>`);
+}
 
 // Startseite: gewählte oder zuletzt geöffnete Seite
 if (!location.hash || location.hash === '#/' || location.hash === '#') {
@@ -220,14 +230,14 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17';
+const APP_VERSION = '2026.12.17b';
 const WHATS_NEW = [
-  ['sparkle', 'violet', 'Dein Design', 'Unter Einstellungen → Design: 8 Farben, fertige Stile, Schrift, Textgröße, Ecken und Hintergrund.'],
-  ['plus', 'green', 'Einfach eintippen', 'Plus-Taste: „Zahnarzt Freitag 15 Uhr“ wird automatisch ein Termin, „Steuer morgen !!“ eine Aufgabe.'],
-  ['trend', 'green', 'Aktien unten in der Leiste', 'Neue Watchlist mit Suche, Kursverlauf, Details und Kursalarmen.'],
-  ['cart', 'blue', 'Oft gekauft', 'Häufige Artikel mit einem Tipp wieder auf die Einkaufsliste.'],
-  ['note', 'amber', 'Checklisten in Notizen', 'Mit „Liste“ anlegen und direkt abhaken. Notizen sind jetzt durchsuchbar.'],
-  ['refresh', '', 'Nach unten ziehen', 'Ganz oben nach unten ziehen lädt Kurse, Wetter und Sync neu.'],
+  ['utensils', 'amber', 'Kochmodus', 'Im Rezept „Kochmodus starten“: Schritt für Schritt in großer Schrift, der Bildschirm bleibt an.'],
+  ['chart', 'green', 'Wochenrückblick', 'Unter Mehr → Rückblick: erledigte Aufgaben, Protein, Wasser und Gewohnheiten der Woche.'],
+  ['calendar', '', 'Kalender als Liste', 'Neue Ansicht „Liste“ zeigt alles der nächsten 60 Tage. Die gewählte Ansicht bleibt gespeichert.'],
+  ['sparkle', 'violet', 'Dein Design', 'Unter Einstellungen → Design: Farben, fertige Stile, Schrift, Textgröße und mehr.'],
+  ['plus', 'green', 'Einfach eintippen', 'Plus-Taste: „Zahnarzt Freitag 15 Uhr“ wird automatisch ein Termin.'],
+  ['download', 'violet', 'Backup-Erinnerung', 'Ohne Sync erinnert dich die Startseite ab und zu daran, deine Daten zu sichern.'],
 ];
 function whatsNew() {
   openSheet('Neu in deiner App', `<ul class="whatsnew">${WHATS_NEW.map(([ic, tone, t, d]) => `<li>${badge(ic, tone)}<div><b>${t}</b><span class="small muted">${d}</span></div></li>`).join('')}</ul>

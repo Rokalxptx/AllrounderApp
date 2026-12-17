@@ -8,6 +8,7 @@ export function render(el) {
     ['#/notes', 'note', 'amber', 'Notizen', `${state.notes.length} Notizen`],
     ['#/habits', 'target', 'pink', 'Gewohnheiten', 'Wasser & Routinen'],
     ['#/focus', 'clock', 'amber', 'Fokus-Timer', 'Konzentriert arbeiten'],
+    ['#/review', 'chart', 'green', 'Rückblick', 'Deine Woche in Zahlen'],
     ['#/search', 'search', 'blue', 'Suche', 'Alles durchsuchen'],
     ['#/settings', 'settings', 'gray', 'Einstellungen', 'Design, Backup, Wetter'],
   ];

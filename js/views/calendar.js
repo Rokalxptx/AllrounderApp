@@ -9,7 +9,7 @@ import { icon, badge } from '../icons.js';
 import { editTodo, toggleTodo } from './todos.js';
 
 let sel = today();
-let mode = 'month';
+let mode = state.settings.calMode || 'month';
 let cursor = new Date();
 
 const COLORS = { '': 'Standard', '#ef4444': 'Rot', '#f59e0b': 'Orange', '#10b981': 'Grün', '#0ea5e9': 'Blau', '#8b5cf6': 'Lila', '#ec4899': 'Pink' };
@@ -19,11 +19,11 @@ const todosOn = k => state.todos.filter(t => t.due === k);
 
 export function render(el) {
   const head = `<div class="page-head"><div><h1>Kalender</h1></div>
-    <div class="row nowrap"><div class="seg">${[['month', 'Monat'], ['week', 'Woche']].map(([k, l]) => `<button data-mode="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="row nowrap"><div class="seg">${[['month', 'Monat'], ['week', 'Woche'], ['list', 'Liste']].map(([k, l]) => `<button data-mode="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <button class="btn ghost" data-ics aria-label="Import und Export">${icon('download', 17)}</button>
     <button class="btn" data-add aria-label="Neuer Termin">${icon('plus', 17)}<span class="hide-sm"> Termin</span></button></div></div>`;
   const quick = `<form class="quick-add" data-qev style="margin-bottom:4px"><input id="ev-quick" type="text" autocomplete="off" placeholder="Termin eintippen … z. B. „Friseur Samstag 10 Uhr“"><button class="btn" aria-label="Termin speichern">${icon('plus', 18)}</button></form><div class="nl-preview inline" id="ev-prev"></div>`;
-  el.innerHTML = head + quick + tip('calendar', 'Tippe auf einen Tag, um seine Termine zu sehen, und auf <b>+</b>, um dort etwas einzutragen. Aufgaben mit Datum erscheinen automatisch. Termine aus Google oder Apple importierst du über das Download-Symbol.') + (mode === 'month' ? monthView() : weekView());
+  el.innerHTML = head + quick + tip('calendar', 'Tippe auf einen Tag, um seine Termine zu sehen, und auf <b>+</b>, um dort etwas einzutragen. Aufgaben mit Datum erscheinen automatisch. Termine aus Google oder Apple importierst du über das Download-Symbol.') + (mode === 'month' ? monthView() : mode === 'week' ? weekView() : listView());
   bind(el);
 }
 
@@ -60,9 +60,21 @@ function weekView() {
     <div class="grid cols-2">${days.map(k => `<section class="card">${dayAgenda(k, true)}</section>`).join('')}</div>`;
 }
 
-function dayAgenda(k, compact = false) {
+// Liste: alles der nächsten 60 Tage, nur Tage mit Einträgen
+function listView() {
+  const start = new Date();
+  const days = [];
+  for (let i = 0; i < 60; i++) {
+    const k = dkey(addDays(start, i));
+    if (eventsOn(k).length || todosOn(k).some(t => !t.done) || holidayOn(k)) days.push(k);
+  }
+  return days.length ? `<div class="agenda">${days.map(k => `<section class="card" style="margin-bottom:10px">${dayAgenda(k, true, true)}</section>`).join('')}</div>`
+    : '<section class="card"><div class="empty">In den nächsten 60 Tagen ist nichts geplant.</div></section>';
+}
+
+function dayAgenda(k, compact = false, hideDone = false) {
   const evs = eventsOn(k), tds = todosOn(k), hol = holidayOn(k);
-  const title = compact ? `${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'short' })}` : `${relDay(k)}${relDay(k) !== fmtDate(k) ? ' · ' + fmtDate(k) : ''}`;
+  const title = compact ? `${['Heute', 'Morgen'].includes(relDay(k)) ? relDay(k) + ', ' : ''}${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'short' })}` : `${relDay(k)}${relDay(k) !== fmtDate(k) ? ' · ' + fmtDate(k) : ''}`;
   return `<div class="card-head"><h2 style="${k === today() ? 'color:var(--accent)' : ''}">${esc(title)}</h2><button class="icon-btn" data-add="${k}" aria-label="Termin hinzufügen">${icon('plus', 18)}</button></div>
     ${hol ? `<div class="chip ${hol.informal ? '' : 'green'}" style="margin-bottom:6px">${esc(hol.name)}</div>` : ''}
     ${!evs.length && !tds.length ? `<div class="empty">Nichts geplant. <a href="#" data-add="${k}" onclick="return false">Termin eintragen</a></div>` : ''}
@@ -70,7 +82,7 @@ function dayAgenda(k, compact = false) {
       ${evs.map(e => `<li data-ev="${e.id}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')}"></span>
         <div class="grow"><div class="title">${esc(e.title)}</div>
         <div class="meta">${e.allDay ? 'Ganztägig' : esc(e.time || '') + (e.endTime ? '–' + esc(e.endTime) : '') + ' Uhr'}${e.repeat && e.repeat !== 'none' ? ' · ' + REPEAT_LABELS[e.repeat] : ''}${e.remind !== '' && e.remind != null && !e.allDay ? ' · Erinnerung' : ''}</div></div></li>`).join('')}
-      ${tds.map(t => `<li class="${t.done ? 'done' : ''}"><input type="checkbox" class="check" data-todo="${t.id}" ${t.done ? 'checked' : ''}>
+      ${tds.filter(t => !hideDone || !t.done).map(t => `<li class="${t.done ? 'done' : ''}"><input type="checkbox" class="check" data-todo="${t.id}" ${t.done ? 'checked' : ''}>
         <div class="grow" data-edittodo="${t.id}" style="cursor:pointer"><div class="title">${esc(t.title)}</div><div class="meta">Aufgabe</div></div></li>`).join('')}
     </ul>`;
 }
@@ -89,7 +101,7 @@ function bind(el) {
   }
   if (el.dataset.bound) return;
   el.dataset.bound = '1';
-  on(el, 'click', '[data-mode]', (e, t) => { mode = t.dataset.mode; refresh(); });
+  on(el, 'click', '[data-mode]', (e, t) => { mode = t.dataset.mode; state.settings.calMode = mode; save({ touch: false }); refresh(); });
   on(el, 'click', '[data-nav]', (e, t) => {
     const n = Number(t.dataset.nav);
     if (mode === 'month') cursor = new Date(cursor.getFullYear(), cursor.getMonth() + n, 1);

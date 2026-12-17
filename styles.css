@@ -551,3 +551,41 @@ body.offline .offline-pill { display: block; }
 .next-up { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 12px; border-radius: 12px; border: 0; cursor: pointer; text-align: left; color: #fff; font-size: 14px;
   background: rgba(255,255,255,.12); backdrop-filter: blur(6px); max-width: 100%; position: relative; z-index: 1; }
 .next-up span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Kochmodus */
+.cook { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: flex; flex-direction: column; padding: calc(var(--safe-t) + 10px) 18px calc(var(--safe-b) + 16px); animation: up .2s ease-out; }
+.cook-top { display: flex; align-items: center; gap: 10px; }
+.cook-top b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+.cook-dots { display: flex; gap: 5px; margin: 12px 0 0; }
+.cook-dots i { flex: 1; height: 4px; border-radius: 99px; background: var(--line); }
+.cook-dots i.past { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.cook-dots i.on { background: var(--accent); }
+.cook-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; max-width: 680px; width: 100%; margin: 0 auto; padding: 16px 0; }
+.cook-step { font-size: clamp(22px, 6vw, 34px); line-height: 1.35; font-weight: 600; letter-spacing: -.01em; }
+.cook-h { font-size: 22px; font-weight: 700; margin-bottom: 10px; }
+.cook-ing { list-style: none; margin: 0 0 12px; padding: 0; }
+.cook-ing li { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--line); font-size: 18px; cursor: pointer; }
+.cook-ing li span:nth-child(2) { flex: 1; }
+.cook-ing li.done span:nth-child(2), .cook-ing li.done b { text-decoration: line-through; color: var(--muted); }
+.cook-ing .ck { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; flex: none; color: #fff; }
+.cook-ing li.done .ck { background: var(--good); border-color: var(--good); }
+.cook-nav { display: flex; gap: 10px; max-width: 680px; width: 100%; margin: 0 auto; }
+.cook-nav .btn { flex: 1; justify-content: center; padding: 14px; font-size: 16px; }
+.cook-nav .btn[disabled] { opacity: .4; }
+.cook-btn { width: 100%; justify-content: center; margin: 6px 0 4px; }
+
+/* Rückblick */
+.review-sum p { margin: 0 0 6px; } .review-sum p:last-child { margin: 0; }
+.kpi-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 700px) { .kpi-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.kpi-tiles .card { padding: 14px; }
+.bars { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; height: 120px; align-items: end; margin-top: 6px; }
+.bars .b { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; }
+.bars .v { font-size: 11px; color: var(--muted); font-weight: 600; }
+.bars i { display: block; width: 100%; max-width: 30px; min-height: 3px; border-radius: 6px 6px 3px 3px; background: var(--accent); }
+.bars i.g { background: var(--good); } .bars i.a { background: #f59e0b; } .bars i.b { background: #0ea5e9; }
+.bars em { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--muted); opacity: .6; font-style: normal; }
+.bars em span { position: absolute; right: 0; top: -17px; font-size: 10.5px; color: var(--muted); background: var(--card); padding: 0 4px; }
+.bars-x { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; text-align: center; font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.hint-card { display: flex; gap: 12px; align-items: flex-start; } .hint-card a.btn { text-decoration: none; }
+kbd { display: inline-block; min-width: 44px; text-align: center; padding: 3px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg-2); font: 600 13px/1.4 ui-monospace, Menlo, monospace; box-shadow: 0 1px 0 var(--line); }

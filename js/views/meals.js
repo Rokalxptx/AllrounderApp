@@ -6,6 +6,7 @@ import { icon, badge } from '../icons.js';
 import { allRecipes, MEAL_SLOTS, recipeById, slotOf } from '../data/recipes.js';
 import { weekKey, getWeek, regenerateWeek, swapMeal, dayTotals, addRecipeToList, addWeekToList, toggleFavorite, weekDates, toggleEaten, isEaten, dayBalance, addExtra } from '../services/meals.js';
 import { fmtQty, parseItem, guessCategory } from '../services/shopping.js';
+import { openCookMode } from './cookmode.js';
 
 let offset = 0;   // Wochen-Versatz
 let tab = 'today';
@@ -160,6 +161,7 @@ export function openRecipe(id) {
     <ul class="list">${r.ingredients.map(i => `<li><span class="grow">${esc(i.name)}</span><span class="muted">${esc(fmtQty(Math.round(i.qty * sv * 100) / 100, i.unit))}</span></li>`).join('')}</ul>
     ${r.steps.length ? `<div class="group-label">Zubereitung</div>
     <ol style="padding-left:20px;margin:6px 0">${r.steps.map(x => `<li style="margin-bottom:6px">${esc(x)}</li>`).join('')}</ol>` : ''}
+    ${r.steps.length ? `<button class="btn cook-btn" data-cook>${icon('utensils', 17)} Kochmodus starten</button>` : ''}
     <p class="small muted">Nährwerte pro Portion, ungefähre Angaben.</p>
     <div class="actions">
       ${r.custom ? `<button class="btn plain" data-editr>Bearbeiten</button><span class="spacer"></span>` : ''}
@@ -175,6 +177,7 @@ export function openRecipe(id) {
         plan[idx][r.type] = r.id; save(); toast(`Für heute eingeplant`); close();
       };
       el.querySelector('[data-editr]')?.addEventListener('click', () => { close(); editRecipe(r); });
+      el.querySelector('[data-cook]')?.addEventListener('click', () => { close(); openCookMode(r, sv); });
     },
     onClose: () => { if (/^#\/(meals)?$/.test(location.hash) || location.hash === '') refresh(); },
   });
