@@ -21,6 +21,15 @@ export function parseQuick(text) {
   return { title: p.title, due: p.date, priority: p.priority, category: p.category, repeat: p.repeat };
 }
 
+export function snoozeTodo(id) {
+  const t = state.todos.find(x => x.id === id);
+  if (!t) return;
+  const prev = t.due;
+  t.due = dkey(addDays(new Date(), 1));
+  save(); refresh();
+  toast(`„${t.title.length > 28 ? t.title.slice(0, 27) + '…' : t.title}“ auf morgen verschoben`, { action: 'Rückgängig', onAction: () => { t.due = prev; save(); refresh(); } });
+}
+
 export function toggleTodo(id) {
   const t = state.todos.find(x => x.id === id);
   if (!t) return;
@@ -98,6 +107,7 @@ function itemHtml(t) {
       ${subs.length && !t.done ? `<ul class="list" style="margin-top:4px">${subs.map(s => `<li style="padding:5px 0;border:0" class="${s.done ? 'done' : ''}"><input type="checkbox" class="check" style="width:18px;height:18px" data-sub="${t.id}:${s.id}" ${s.done ? 'checked' : ''}><span class="title small">${esc(s.title)}</span></li>`).join('')}</ul>` : ''}
     </div>
     ${t.priority ? `<span class="chip ${PRIO_CHIP[t.priority]}">${PRIO[t.priority]}</span>` : ''}
+    ${!t.done && t.due && t.due <= today() ? `<button class="snooze" data-later="${t.id}" aria-label="Auf morgen verschieben">Morgen</button>` : ''}
   </li>`;
 }
 
@@ -125,6 +135,7 @@ function bind(el) {
     const s = state.todos.find(x => x.id === tid)?.subtasks.find(x => x.id === sid);
     if (s) { s.done = !s.done; save(); refresh(); }
   });
+  on(el, 'click', '[data-later]', (e, t) => { e.stopPropagation(); snoozeTodo(t.dataset.later); });
   on(el, 'click', '[data-edit]', (e, t) => editTodo(state.todos.find(x => x.id === t.dataset.edit)));
   on(el, 'click', '[data-new]', () => editTodo(null));
   on(el, 'click', '[data-clear]', () => { withUndo('Erledigte gelöscht', () => { state.todos = state.todos.filter(t => !t.done); }); refresh(); });

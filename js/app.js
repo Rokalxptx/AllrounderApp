@@ -118,6 +118,19 @@ export function refresh() {
   window.scrollTo(0, scroll);
 }
 
+const trail = [];
+const scrollMemo = {};
+window.addEventListener('scroll', () => {
+  scrollMemo[routeName()] = window.scrollY;
+  $('#minihead')?.classList.toggle('show', window.scrollY > 72 && !!$('#minihead').textContent);
+}, { passive: true });
+function miniTitle() {
+  const h = view.querySelector('.page-head h1, .hero h1');
+  const m = $('#minihead'); if (!m) return;
+  m.textContent = h ? h.textContent.trim() : '';
+  m.classList.toggle('show', window.scrollY > 72 && !!m.textContent);
+}
+
 function navigate() {
   const name = routeName();
   current = ROUTES[name];
@@ -128,7 +141,15 @@ function navigate() {
   view.replaceWith(fresh);
   view = fresh;
   renderView();
-  window.scrollTo(0, 0);
+  // Zurück zur vorherigen Seite (A → B → A): Scrollposition wiederherstellen, sonst oben starten
+  const back = trail.length >= 2 && trail[trail.length - 2] === name;
+  window.scrollTo(0, back ? (scrollMemo[name] || 0) : 0);
+  if (back) trail.pop(); else trail.push(name);
+  if (trail.length > 20) trail.shift();
+  if (document.documentElement.dataset.motion !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    view.classList.add('enter'); setTimeout(() => view.classList.remove('enter'), 450);
+  }
+  miniTitle();
   document.title = name ? `${current.label} · Hub` : 'Hub';
   try { localStorage.setItem('hub.last', name); } catch { /* */ }
 }
@@ -138,11 +159,12 @@ subscribe(() => { applySeason(); applyMode(); applyDesign(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyMode);
 
 // Schnell hinzufügen
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 function quickAdd() {
   if (document.querySelector('.sheet-backdrop')) return;
   const opts = [['todo', 'check', 'green', 'Aufgabe'], ['event', 'calendar', '', 'Termin'], ['shop', 'cart', 'blue', 'Einkauf'], ['note', 'note', 'amber', 'Notiz'], ['expense', 'wallet', 'green', 'Ausgabe'], ['bday', 'cake', 'pink', 'Geburtstag']];
   openSheet('Hinzufügen', `<form class="capture" data-cap>
-      <input id="cap-in" type="text" autocomplete="off" enterkeyhint="done" placeholder="Einfach eintippen … z. B. „Zahnarzt Freitag 15 Uhr“ oder „12 € Döner“" autofocus>
+      <div class="cap-row"><input id="cap-in" type="text" autocomplete="off" enterkeyhint="done" placeholder="Einfach eintippen … z. B. „Zahnarzt Freitag 15 Uhr“ oder „12 € Döner“" autofocus>${SR ? `<button type="button" class="mic" data-mic aria-label="Spracheingabe">${icon('mic', 20)}</button>` : ''}</div>
       <div class="nl-preview" id="cap-prev"><span class="muted small">Datum, Uhrzeit und Wiederholung werden erkannt: „morgen“, „Freitag 15 Uhr“, „jeden Montag“, „in 3 Tagen“, „!!“, „#Kategorie“.</span></div>
       <div class="row nowrap" style="gap:8px;margin-top:10px"><button type="submit" class="btn" style="flex:1" data-as="">Speichern</button><button type="button" class="btn ghost" data-as="todo">Als Aufgabe</button><button type="button" class="btn ghost" data-as="event">Als Termin</button></div>
     </form>
@@ -152,6 +174,19 @@ function quickAdd() {
       const inp = el.querySelector('#cap-in'), prev = el.querySelector('#cap-prev'), hint = prev.innerHTML;
       // Mit €-Zeichen wird es eine Ausgabe
       const isMoney = v => /€|\beuro?\b/i.test(v) && parseExpense(v);
+      const mic = el.querySelector('[data-mic]');
+      if (mic) {
+        let rec = null;
+        mic.onclick = () => {
+          if (rec) { rec.stop(); return; }
+          rec = new SR(); rec.lang = 'de-DE'; rec.interimResults = true; rec.maxAlternatives = 1;
+          const before = inp.value ? inp.value.trim() + ' ' : '';
+          rec.onresult = ev => { inp.value = before + [...ev.results].map(x => x[0].transcript).join(''); inp.dispatchEvent(new Event('input')); };
+          rec.onend = () => { rec = null; mic.classList.remove('rec'); mic.setAttribute('aria-label', 'Spracheingabe'); inp.focus(); };
+          rec.onerror = ev => { if (ev.error === 'not-allowed') toast('Mikrofon nicht erlaubt. In den Browser-Einstellungen freigeben.'); };
+          try { rec.start(); mic.classList.add('rec'); mic.setAttribute('aria-label', 'Aufnahme stoppen'); } catch { rec = null; }
+        };
+      }
       inp.addEventListener('input', () => {
         const v = inp.value.trim(), x = isMoney(v);
         prev.innerHTML = !v ? hint : x ? `<span class="nl-kind">Ausgabe</span> <b>${eur(x.amount)}</b> ${esc(x.note)} <span class="nl-chip">${esc(CATS[x.cat][0])}</span>` : previewHtml(inp.value);
@@ -194,10 +229,16 @@ export function quickAddType(k) {
         }, { submitLabel: 'Hinzufügen' });
 }
 $('#fab').innerHTML = icon('plus', 26);
+// Aktiven Tab nochmal antippen: sanft nach oben
+$('#tabbar').addEventListener('click', e => {
+  const a = e.target.closest('a'); if (!a) return;
+  if (a.getAttribute('href') === '#/' + routeName() && window.scrollY > 0) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+});
 $('#fab').addEventListener('click', quickAdd);
 
 // Tastenkürzel: "/" Suche, "n" Neu, "g" + Buchstabe zum Wechseln
 document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); document.querySelector('.sheet-backdrop')?.click(); location.hash = '#/search'; setTimeout(() => document.getElementById('search-q')?.focus(), 80); return; }
   if (/input|textarea|select/i.test(document.activeElement?.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '/') { e.preventDefault(); location.hash = '#/search'; }
   else if (e.key === 'n') { e.preventDefault(); quickAdd(); }
@@ -208,7 +249,7 @@ document.addEventListener('keydown', e => {
 
 // Übersicht der Tastenkürzel (für Mac und PC)
 function shortcuts() {
-  const rows = [['N', 'Neu hinzufügen (Aufgabe, Termin …)'], ['/', 'Suche'], ['1 – 6', tabList().map(k => ROUTES[k].label).join(', ')], [',', 'Einstellungen'], ['Esc', 'Fenster schließen'], ['?', 'Diese Übersicht']];
+  const rows = [['N', 'Neu hinzufügen (Aufgabe, Termin …)'], ['/', 'Suche'], ['⌘K / Strg+K', 'Suche von überall'], ['1 – 6', tabList().map(k => ROUTES[k].label).join(', ')], [',', 'Einstellungen'], ['Esc', 'Fenster schließen'], ['?', 'Diese Übersicht']];
   openSheet('Tastenkürzel', `<ul class="list">${rows.map(([k, d]) => `<li><kbd>${k}</kbd><span class="grow">${d}</span></li>`).join('')}</ul>`);
 }
 
@@ -273,8 +314,12 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17h';
+const APP_VERSION = '2026.12.17i';
 const WHATS_NEW = [
+  ['sparkle', 'violet', 'Frischer Look', 'Schwebende Leiste unten, sanfte Seitenübergänge, ein mitlaufender Titel beim Scrollen und spürbares Feedback beim Tippen.'],
+  ['mic', 'blue', 'Spracheingabe', 'Beim Plus aufs Mikrofon tippen und sprechen, z. B. „Zahnarzt Freitag 15 Uhr“.'],
+  ['check', 'green', 'Tagesfortschritt & Morgen-Knopf', 'Oben auf Start siehst du, wie viel vom Tag geschafft ist. Fällige Aufgaben schiebst du mit „Morgen“ in einem Tipp.'],
+  ['home', '', 'Kleine Helfer', 'Aktiven Tab nochmal antippen springt nach oben, beim Zurückgehen bleibt die Scrollposition. Am Computer öffnet Strg+K (Mac: ⌘K) die Suche.'],
   ['target', 'green', 'Lernziel pro Fach', 'Im Studium beim Fach ein Lernziel in Stunden eintragen: Die App rechnet aus, wie viel du bis zur Klausur pro Tag lernen solltest, und zeigt es im Briefing.'],
   ['utensils', 'amber', 'Protein-Lücke', 'Reicht dein Essensplan heute nicht fürs Proteinziel, schlägt die App passende Snacks vor.'],
   ['chart', 'green', 'Rückblick mit Lernzeit', 'Der Wochenrückblick zeigt jetzt auch Lernzeit und Fokus-Runden.'],

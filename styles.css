@@ -323,7 +323,9 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
 .grow { flex: 1; min-width: 0; }
 input[list]::-webkit-calendar-picker-indicator { display: none !important; }
 
-#toast { display: flex; align-items: center; gap: 12px; pointer-events: none; }
+#toast { display: flex; align-items: center; gap: 12px; pointer-events: none; width: max-content; }
+#toast span { min-width: 0; }
+#toast.has-action { border-radius: 18px; }
 #toast.show { pointer-events: auto; }
 #toast button { border: 0; background: transparent; color: var(--accent); font-weight: 700; cursor: pointer; padding: 2px 0; font-size: 14px; }
 :root[data-mode="light"] #toast button { color: #a5b4fc; }
@@ -668,3 +670,44 @@ a.btn { text-decoration: none; }
 .tabs-btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tabs-btn .i { flex-shrink: 0; }
 .gap-hint { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg-2); }
+
+/* ---------- Moderner Look (Runde 2026-12-17h) ---------- */
+/* Schwebende Leiste unten (Handy) */
+@media (max-width: 899px) {
+  .tabbar {
+    left: 10px; right: 10px; bottom: calc(8px + var(--safe-b)); padding: 5px;
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: 24px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.12), 0 2px 8px rgba(0,0,0,.06);
+  }
+  .tabbar a { border-radius: 18px; position: relative; transition: color .2s, background .2s; }
+  .tabbar a.active { background: var(--accent-soft); }
+  .fab { bottom: calc(86px + var(--safe-b)); }
+  .view { padding-bottom: calc(110px + var(--safe-b)); }
+}
+/* Sanfter Seitenwechsel */
+@keyframes pageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.view.enter > * { animation: pageIn .28s cubic-bezier(.2,.7,.2,1) both; }
+.view.enter > *:nth-child(2) { animation-delay: .03s; } .view.enter > *:nth-child(3) { animation-delay: .06s; } .view.enter > *:nth-child(n+4) { animation-delay: .09s; }
+/* Druck-Feedback */
+.btn, .tile, .chip, .quick-actions button, .quick-grid button, .preset-pick, .study-launch, .meal[data-open], .icon-btn { transition: transform .12s ease, background .2s, border-color .2s, color .2s; }
+.btn:active, .tile:active, .chip:active, .quick-actions button:active, .quick-grid button:active, .preset-pick:active, .study-launch:active, .meal[data-open]:active { transform: scale(.97); }
+.icon-btn:active { transform: scale(.9); }
+.tile:hover, .study-launch:hover { box-shadow: 0 6px 20px rgba(0,0,0,.07); }
+/* Mitlaufender Titel oben (Handy) */
+#minihead { position: fixed; top: 0; left: 0; right: 0; z-index: 19; padding: calc(var(--safe-t) + 10px) 16px 10px; text-align: center; font-weight: 700; font-size: 15px;
+  background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); transform: translateY(-100%); opacity: 0; transition: transform .22s, opacity .22s; pointer-events: none; }
+#minihead.show { transform: none; opacity: 1; }
+@media (min-width: 900px) { #minihead { display: none; } }
+/* Tagesfortschritt im Kopf */
+.day-ring { display: inline-flex; align-items: center; gap: 8px; }
+.day-ring svg { flex: none; }
+.day-ring .rb { stroke: rgba(255,255,255,.25); } .day-ring .rf { stroke: #fff; transition: stroke-dashoffset .6s; }
+/* Spracheingabe */
+.cap-row { display: flex; gap: 8px; }
+.cap-row input { flex: 1; min-width: 0; }
+.mic { flex: none; width: 46px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg-2); color: var(--text); display: grid; place-items: center; cursor: pointer; }
+.mic.rec { background: var(--bad); color: #fff; border-color: var(--bad); animation: micPulse 1.2s ease-in-out infinite; }
+@keyframes micPulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--bad) 25%, transparent); } }
+.snooze { flex: none; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.snooze:hover { color: var(--accent); border-color: var(--accent); }

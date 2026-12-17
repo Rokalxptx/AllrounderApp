@@ -11,7 +11,7 @@ import { briefingHtml } from './briefingCard.js';
 import { icon, badge } from '../icons.js';
 import { openRecipe } from './meals.js';
 import { editEvent } from './calendar.js';
-import { toggleTodo } from './todos.js';
+import { toggleTodo, snoozeTodo } from './todos.js';
 import { habitIcon } from './habits.js';
 import { buildBriefing } from '../services/briefing.js';
 import { topNews, newsFeed, NEWS_LABELS } from '../services/news.js';
@@ -178,6 +178,7 @@ export function render(el) {
   for (const { b, date } of upcomingBdays(45).slice(0, 3)) countdowns.push({ title: b.name, date, bday: true, age: turning(b) });
   countdowns.sort((a, b) => a.date.localeCompare(b.date));
 
+  const dp = dayProgress();
   const nowHm = new Date().toTimeString().slice(0, 5);
   const next = events.find(e => !e.allDay && e.time && (e.endTime || e.time) >= nowHm);
   const inMin = next ? (Number(next.time.slice(0, 2)) * 60 + Number(next.time.slice(3))) - (new Date().getHours() * 60 + new Date().getMinutes()) : null;
@@ -188,6 +189,7 @@ export function render(el) {
       <h1>${esc(greeting())}${s.name ? ', ' + esc(s.name) : ''}</h1>
       ${next ? `<button class="next-up" data-ev="${next.id}">${icon('clock', 15)} <span><b>${esc(next.title)}</b> · ${esc(next.time)} Uhr · ${nextTxt}</span></button>` : ''}
       <div class="stats">
+        ${dp.total ? ringHtml(dp) : ''}
         <a class="stat" href="#/calendar">${icon('calendar', 14)} ${events.length ? `${events.length} Termin${events.length > 1 ? 'e' : ''}` : 'Keine Termine'}</a>
         <a class="stat" href="#/todos">${icon('check', 14)} ${openTodos.length} offen</a>
         <a class="stat" href="#/meals">${icon('dumbbell', 14)} ${bal.protein} / ${state.meals.goalProtein} g Protein</a>
@@ -221,7 +223,7 @@ export function render(el) {
         ${openTodos.length ? `<ul class="list">${openTodos.map(t => `
           <li><input type="checkbox" class="check" data-todo="${t.id}">
             <div class="grow"><div class="title">${esc(t.title)}</div>${t.due && t.due < k ? '<div class="meta" style="color:var(--bad)">überfällig</div>' : ''}</div>
-            ${t.priority === 3 ? '<span class="chip red">Hoch</span>' : ''}</li>`).join('')}</ul>`
+            ${t.priority === 3 ? '<span class="chip red">Hoch</span>' : ''}<button class="snooze" data-later="${t.id}" aria-label="Auf morgen verschieben">Morgen</button></li>`).join('')}</ul>`
           : '<div class="empty">Alles erledigt.</div>'}
       </section>
 
@@ -308,6 +310,25 @@ async function loadWeather(el) {
     <div class="small" style="opacity:.8;white-space:nowrap">${esc(wxText(code))} · ${esc(w.city)}</div></a>`;
 }
 
+export function dayProgress() {
+  const k = today();
+  let done = 0, total = 0;
+  const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+  for (const t of state.todos) {
+    if (t.done) { if (t.doneAt && t.doneAt >= dayStart.getTime()) { done++; total++; } }
+    else if (t.due && t.due <= k) total++;
+  }
+  for (const m of todaysMeals()) { total++; if (isEaten(k, m.slot.key)) done++; }
+  if (state.water?.goal) { total++; if ((state.water.log[k] || 0) >= state.water.goal) done++; }
+  for (const h of state.habits || []) { total++; if (h.log?.[k]) done++; }
+  return { done, total, pct: total ? done / total : 0 };
+}
+
+function ringHtml(p) {
+  const r = 9, c = 2 * Math.PI * r;
+  return `<a class="stat day-ring" href="#/review" aria-label="Tagesfortschritt: ${p.done} von ${p.total} erledigt"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle class="rb" cx="11" cy="11" r="${r}" fill="none" stroke-width="3"/><circle class="rf" cx="11" cy="11" r="${r}" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - p.pct)).toFixed(2)}" transform="rotate(-90 11 11)"/></svg>${p.done} von ${p.total}</a>`;
+}
+
 export const CARDS = { brief: 'Dein Tag (Briefing)', today: 'Heute & Demnächst', fitness: 'Fitness', news: 'Nachrichten', money: 'Finanzen', goals: 'Jahresziele', study: 'Studium', todos: 'Aufgaben', meals: 'Essen heute', shopping: 'Einkaufsliste', stocks: 'Börsen-Briefing', weather: 'Wetter', mail: 'Wichtige E-Mails', countdown: 'Countdowns', water: 'Wasser', habits: 'Gewohnheiten' };
 const DEFAULT_ORDER = ['brief', 'today', 'todos', 'study', 'weather', 'fitness', 'meals', 'money', 'shopping', 'stocks', 'news', 'countdown', 'goals', 'mail', 'water', 'habits'];
 const order = () => {
@@ -354,6 +375,7 @@ function bind(el) {
   el.dataset.bound = '1';
   on(el, 'click', '[data-qa]', (e, t) => quickAddType(t.dataset.qa));
   on(el, 'click', '[data-customize]', customize);
+  on(el, 'click', '[data-later]', (e, t) => { e.stopPropagation(); snoozeTodo(t.dataset.later); });
   on(el, 'change', '[data-todo]', (e, t) => { toggleTodo(t.dataset.todo); setTimeout(refresh, 250); });
   on(el, 'change', '[data-habit]', (e, t) => {
     const h = state.habits.find(x => x.id === t.dataset.habit); const k = today();
