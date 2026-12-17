@@ -1,8 +1,9 @@
 import { state, save } from '../store.js';
-import { esc, today, occursOn, fmtNum, timeAgo, on } from '../util.js';
+import { esc, today, occursOn, fmtNum, timeAgo, on, dkey, addDays, relDay, fmtDate, nextOccurrence, daysUntil, DOW } from '../util.js';
+import { holidayOn, nextHoliday } from '../services/holidays.js';
 import { currentSeason, SEASONS } from '../seasons.js';
 import { getWeather, wxIcon, wxText } from '../services/weather.js';
-import { todaysMeals } from '../services/meals.js';
+import { todaysMeals, dayBalance, isEaten, toggleEaten } from '../services/meals.js';
 import { senderName } from '../services/gmail.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
@@ -34,10 +35,21 @@ export function render(el) {
   const shopOpen = state.shopping.filter(i => !i.done);
   const meals = todaysMeals();
   const protein = meals.reduce((a, m) => a + m.recipe.protein, 0);
+  const bal = dayBalance(k);
   const mails = state.mail.messages.filter(m => m.score >= 2).slice(0, 4);
   const water = state.water.log[k] || 0;
   const season = SEASONS[currentSeason()];
   const dateStr = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+  const hol = holidayOn(k);
+  const upcoming = [];
+  for (let i = 1; i <= 6 && upcoming.length < 5; i++) {
+    const dk = dkey(addDays(new Date(), i));
+    for (const e of eventsOn(dk)) if (upcoming.length < 5) upcoming.push({ e, dk });
+  }
+  const countdowns = state.events.filter(e => e.countdown).map(e => ({ title: e.title, date: nextOccurrence(e) })).filter(x => x.date);
+  const nh = nextHoliday();
+  if (nh) countdowns.push({ title: nh.name, date: nh.date, holiday: true });
+  countdowns.sort((a, b) => a.date.localeCompare(b.date));
 
   el.innerHTML = `
     <section class="hero">
@@ -46,7 +58,7 @@ export function render(el) {
       <div class="stats">
         <span class="stat">${icon('calendar', 14)} ${events.length ? `${events.length} Termin${events.length > 1 ? 'e' : ''}` : 'Keine Termine'}</span>
         <span class="stat">${icon('check', 14)} ${openTodos.length} offen</span>
-        <span class="stat">${icon('dumbbell', 14)} ${protein} g Protein geplant</span>
+        <span class="stat">${icon('dumbbell', 14)} ${bal.protein} / ${state.meals.goalProtein} g Protein</span>
       </div>
       ${season.deco ? `<div class="deco">${icon(season.deco, 130)}</div>` : ''}
     </section>
@@ -54,10 +66,14 @@ export function render(el) {
     <div class="grid cols-2">
       <section class="card">
         <div class="card-head"><h2>${badge('calendar')}Heute</h2><a href="#/calendar">Kalender</a></div>
+        ${hol ? `<div class="chip green" style="margin-bottom:8px">${esc(hol.name)}</div>` : ''}
         ${events.length ? `<ul class="list">${events.map(e => `
           <li data-ev="${e.id}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')}"></span>
             <div class="grow"><div class="title">${esc(e.title)}</div><div class="meta">${e.allDay ? 'Ganztägig' : esc(e.time || '') + (e.endTime ? '–' + esc(e.endTime) : '') + ' Uhr'}</div></div></li>`).join('')}</ul>`
           : '<div class="empty">Keine Termine heute.</div>'}
+        ${upcoming.length ? `<div class="group-label">Demnächst</div><ul class="list">${upcoming.map(({ e, dk }) => `
+          <li data-ev="${e.id}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')};opacity:.55"></span>
+            <div class="grow"><div class="title">${esc(e.title)}</div><div class="meta">${esc(relDay(dk))}${e.allDay || !e.time ? '' : ' · ' + esc(e.time) + ' Uhr'}</div></div></li>`).join('')}</ul>` : ''}
       </section>
 
       <section class="card">
@@ -70,13 +86,14 @@ export function render(el) {
       </section>
 
       <section class="card">
-        <div class="card-head"><h2>${badge('utensils', 'amber')}Essen heute</h2><a href="#/meals">Wochenplan</a></div>
+        <div class="card-head"><h2>${badge('utensils', 'amber')}Essen heute</h2><a href="#/meals">Öffnen</a></div>
         <ul class="list">${meals.map(m => `
           <li data-recipe="${m.recipe.id}" style="cursor:pointer">${badge(m.slot.icon, m.slot.tone)}
             <div class="grow"><div class="meta">${esc(m.slot.label)}</div><div class="title">${esc(m.recipe.name)}</div></div>
-            <span class="chip">${m.recipe.protein} g</span></li>`).join('')}</ul>
-        <div class="row small muted" style="margin-top:8px">Protein heute: <b style="color:var(--text)">${protein} g</b> von ${state.meals.goalProtein} g</div>
-        <div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, protein / state.meals.goalProtein * 100)}%"></i></div>
+            <span class="chip">${m.recipe.protein} g</span>
+            <input type="checkbox" class="check" data-eat="${m.slot.key}" ${isEaten(k, m.slot.key) ? 'checked' : ''} aria-label="Gegessen"></li>`).join('')}</ul>
+        <div class="row small muted" style="margin-top:8px">Gegessen: <b style="color:var(--text)">${bal.protein} g Protein</b> von ${state.meals.goalProtein} g · geplant ${protein} g</div>
+        <div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, bal.protein / state.meals.goalProtein * 100)}%"></i></div>
       </section>
 
       <section class="card">
@@ -101,6 +118,16 @@ export function render(el) {
           : `<div class="empty">${state.mail.clientId ? 'Keine wichtigen Mails. Im Postfach aktualisieren.' : 'Noch nicht verbunden. <a href="#/mail">Einrichten</a>'}</div>`}
       </section>
 
+      ${countdowns.length ? `<section class="card">
+        <div class="card-head"><h2>${badge('clock', 'pink')}Countdowns</h2></div>
+        <div class="cd-grid">${countdowns.slice(0, 4).map(c => { const n = daysUntil(c.date); return `
+          <div class="cd"><div class="cd-n">${n === 0 ? 'Heute' : n}</div><div class="cd-u">${n === 0 ? '' : n === 1 ? 'Tag' : 'Tage'}</div>
+          <div class="cd-t title">${esc(c.title)}</div><div class="meta">${fmtDate(c.date, { day: 'numeric', month: 'short' })}${c.holiday ? ' · Feiertag' : ''}</div></div>`; }).join('')}</div>
+        <p class="small muted" style="margin:10px 0 0">Eigene Countdowns: beim Termin „Countdown auf der Startseite zeigen“ anhaken.</p>
+      </section>` : ''}
+
+      <section class="card" id="wx-card" hidden></section>
+
       <section class="card">
         <div class="card-head"><h2>${badge('drop', 'blue')}Wasser</h2><span class="muted small">${water} / ${state.water.goal} Gläser</span></div>
         <div class="water">${[...Array(state.water.goal)].map((_, i) => `<button data-water="${i + 1}" class="${i < water ? 'on' : ''}" aria-label="${i + 1} Gläser"></button>`).join('')}</div>
@@ -124,6 +151,14 @@ async function loadWeather(el) {
   try {
     const w = await getWeather();
     if (!w || !box.isConnected) return;
+    const card = el.querySelector('#wx-card');
+    if (card) {
+      card.hidden = false;
+      card.innerHTML = `<div class="card-head"><h2>${badge('cloudsun', 'blue')}Wetter</h2><span class="muted small">${esc(state.settings.city || '')}</span></div>
+        <div class="fc">${w.daily.time.map((d, i) => `<div class="fc-d"><div class="meta">${i === 0 ? 'Heute' : DOW[(new Date(d + 'T12:00').getDay() + 6) % 7]}</div>
+          ${icon(wxIcon(w.daily.weather_code[i]), 26)}<div><b>${Math.round(w.daily.temperature_2m_max[i])}°</b> <span class="muted">${Math.round(w.daily.temperature_2m_min[i])}°</span></div>
+          <div class="meta">${w.daily.precipitation_probability_max?.[i] ?? 0} %</div></div>`).join('')}</div>`;
+    }
     box.innerHTML = `<div class="row nowrap" style="gap:8px;justify-content:flex-end">${icon(wxIcon(w.current.weather_code), 24)}<span class="t">${Math.round(w.current.temperature_2m)}°</span></div>
       <div class="small" style="opacity:.85;white-space:nowrap" title="${esc(wxText(w.current.weather_code))}">${Math.round(w.daily.temperature_2m_max[0])}° / ${Math.round(w.daily.temperature_2m_min[0])}° · ${esc(state.settings.city || '')}</div>`;
   } catch { box.innerHTML = ''; }
@@ -141,6 +176,7 @@ function bind(el) {
     const n = Number(t.dataset.water), k = today();
     state.water.log[k] = (state.water.log[k] || 0) === n ? n - 1 : n; save(); refresh();
   });
-  on(el, 'click', '[data-recipe]', (e, t) => { openRecipe(t.dataset.recipe); });
+  on(el, 'click', '[data-recipe]', (e, t) => { if (!e.target.closest('[data-eat]')) openRecipe(t.dataset.recipe); });
+  on(el, 'change', '[data-eat]', (e, t) => { toggleEaten(today(), t.dataset.eat); refresh(); });
   on(el, 'click', '[data-ev]', (e, t) => { editEvent(state.events.find(x => x.id === t.dataset.ev)); });
 }

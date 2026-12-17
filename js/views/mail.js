@@ -1,6 +1,6 @@
 import { state, save } from '../store.js';
 import { esc, timeAgo, on, fmtDate } from '../util.js';
-import { toast, formSheet } from '../ui.js';
+import { toast, formSheet, ask } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { fetchMail, isConnected, disconnect, score, findDate, gmailLink, senderName } from '../services/gmail.js';
@@ -70,7 +70,7 @@ function bind(el) {
     if (!/\.apps\.googleusercontent\.com$/.test(v)) { toast('Das sieht nicht wie eine Google Client-ID aus'); return; }
     state.mail.clientId = v; save(); refresh();
   });
-  on(el, 'click', '[data-disconnect]', () => { if (confirm('Gmail-Verbindung trennen?')) { disconnect(); refresh(); } });
+  on(el, 'click', '[data-disconnect]', async () => { if (await ask('Die abgerufenen Mails werden aus der App entfernt.', { ok: 'Trennen', title: 'Gmail trennen?' })) { disconnect(); refresh(); } });
   on(el, 'click', '[data-cal]', (e, t) => {
     const msg = state.mail.messages.find(x => x.id === t.dataset.cal);
     editEvent(null, t.dataset.date, { title: msg.subject, allDay: true, note: `Aus E-Mail von ${senderName(msg.from)}` });

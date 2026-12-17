@@ -2,6 +2,12 @@ import { state, subscribe } from './store.js';
 import { $, esc } from './util.js';
 import { applySeason, applyMode } from './seasons.js';
 import { icon } from './icons.js';
+import { setUndoHook, openSheet, formSheet, toast } from './ui.js';
+import { editTodo } from './views/todos.js';
+import { editEvent } from './views/calendar.js';
+import { editNote } from './views/notes.js';
+import { addItem, parseItem } from './services/shopping.js';
+import { save } from './store.js';
 import * as dashboard from './views/dashboard.js';
 import * as calendar from './views/calendar.js';
 import * as todos from './views/todos.js';
@@ -14,8 +20,13 @@ import * as habits from './views/habits.js';
 import * as settings from './views/settings.js';
 import * as more from './views/more.js';
 import * as search from './views/search.js';
+import * as focus from './views/focus.js';
 import { startStockScheduler } from './services/stocks.js';
 import { startReminders } from './services/reminders.js';
+import { startSync } from './services/sync.js';
+import { STATES } from './services/holidays.js';
+import { setCity } from './services/weather.js';
+import { today as todayKey } from './util.js';
 
 const ROUTES = {
   '': { mod: dashboard, label: 'Start', ico: 'home', tab: true },
@@ -27,6 +38,7 @@ const ROUTES = {
   mail: { mod: mail, label: 'E-Mails', ico: 'mail' },
   notes: { mod: notes, label: 'Notizen', ico: 'note' },
   habits: { mod: habits, label: 'Gewohnheiten', ico: 'target' },
+  focus: { mod: focus, label: 'Fokus', ico: 'clock' },
   search: { mod: search, label: 'Suche', ico: 'search' },
   settings: { mod: settings, label: 'Einstellungen', ico: 'settings' },
   more: { mod: more, label: 'Mehr', ico: 'grid', tabOnly: true },
@@ -55,7 +67,11 @@ export function refresh() {
   const keepId = active && active.id && view.contains(active) ? active.id : null;
   const scroll = window.scrollY;
   current.mod.render(view);
-  if (keepId) document.getElementById(keepId)?.focus();
+  if (keepId) {
+    const n = document.getElementById(keepId);
+    n?.focus();
+    if (n && /^(text|search)$/.test(n.type)) { const l = n.value.length; try { n.setSelectionRange(l, l); } catch { /* */ } }
+  }
   window.scrollTo(0, scroll);
 }
 
@@ -77,9 +93,36 @@ window.addEventListener('hashchange', navigate);
 subscribe(() => { applySeason(); applyMode(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyMode);
 
-// Tastenkürzel: "/" öffnet die Suche
+// Schnell hinzufügen
+function quickAdd() {
+  if (document.querySelector('.sheet-backdrop')) return;
+  const opts = [['todo', 'check', 'green', 'Aufgabe'], ['event', 'calendar', '', 'Termin'], ['shop', 'cart', 'blue', 'Einkauf'], ['note', 'note', 'amber', 'Notiz']];
+  openSheet('Hinzufügen', `<div class="quick-grid">${opts.map(([k, ic, tone, l]) => `<button type="button" data-q="${k}"><span class="ib lg ${tone}">${icon(ic, 22)}</span>${l}</button>`).join('')}</div>`, {
+    onMount(el, close) {
+      el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+        close();
+        const k = b.dataset.q;
+        if (k === 'todo') editTodo(null);
+        else if (k === 'event') editEvent(null);
+        else if (k === 'note') editNote(null);
+        else formSheet('Auf die Einkaufsliste', [{ name: 'text', label: 'Artikel (mehrere mit Komma trennen)', placeholder: 'z. B. 2 kg Kartoffeln, Milch', autofocus: true }], d => {
+          const parts = d.text.split(/[,;]\s*/).filter(Boolean);
+          parts.forEach(p => addItem(parseItem(p)));
+          save(); refresh(); if (parts.length) toast(`${parts.length} Artikel hinzugefügt`);
+        }, { submitLabel: 'Hinzufügen' });
+      });
+    },
+  });
+}
+$('#fab').innerHTML = icon('plus', 26);
+$('#fab').addEventListener('click', quickAdd);
+
+// Tastenkürzel: "/" Suche, "n" Neu, "g" + Buchstabe zum Wechseln
 document.addEventListener('keydown', e => {
-  if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement?.tagName)) { e.preventDefault(); location.hash = '#/search'; }
+  if (/input|textarea|select/i.test(document.activeElement?.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === '/') { e.preventDefault(); location.hash = '#/search'; }
+  else if (e.key === 'n') { e.preventDefault(); quickAdd(); }
+  else if (/^[1-6]$/.test(e.key)) { location.hash = '#/' + ['', 'calendar', 'todos', 'shopping', 'meals', 'stocks'][Number(e.key) - 1]; }
 });
 
 applyMode();
@@ -87,11 +130,53 @@ applySeason();
 navigate();
 startStockScheduler(() => { if (current && (current.mod === stocks || current.mod === dashboard)) refresh(); });
 startReminders();
+focus.startFocusTicker();
+startSync(() => { applySeason(); applyMode(); refresh(); });
+setUndoHook(() => { applySeason(); refresh(); });
 
 // Tageswechsel: Ansicht und Saison aktualisieren
 let lastDay = new Date().getDate();
 setInterval(() => { const d = new Date().getDate(); if (d !== lastDay) { lastDay = d; applySeason(); refresh(); } }, 60_000);
 
+// Service Worker + Hinweis auf neue Version
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      w?.addEventListener('statechange', () => {
+        if (w.state === 'installed' && navigator.serviceWorker.controller) toast('Neue Version verfügbar', { action: 'Neu laden', onAction: () => location.reload(), ms: 15000 });
+      });
+    });
+    setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+  }).catch(() => {});
+}
+
+// App-Symbol: Zahl der offenen Aufgaben für heute
+function updateBadge() {
+  if (!('setAppBadge' in navigator)) return;
+  const t = todayKey();
+  const n = state.todos.filter(x => !x.done && (!x.due || x.due <= t)).length;
+  (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+}
+subscribe(updateBadge);
+updateBadge();
+
+// Einrichtung beim ersten Start
+if (!state.settings.onboarded) setTimeout(onboarding, 400);
+function onboarding() {
+  formSheet('Willkommen bei Hub', [
+    { name: 'name', label: 'Wie heißt du?', value: state.settings.name || '' },
+    { name: 'city', label: 'Deine Stadt (für das Wetter)', placeholder: 'z. B. München', value: state.settings.city || '' },
+    { type: 'row', fields: [
+      { name: 'goalProtein', label: 'Proteinziel (g/Tag)', type: 'number', value: state.meals.goalProtein },
+      { name: 'region', label: 'Bundesland', type: 'select', value: state.settings.region || '', options: STATES },
+    ] },
+  ], async d => {
+    state.settings.name = d.name; state.settings.region = d.region; state.settings.onboarded = true;
+    if (d.goalProtein) state.meals.goalProtein = d.goalProtein;
+    save();
+    if (d.city) { try { await setCity(d.city); } catch (e) { toast(e.message); } }
+    refresh();
+  }, { submitLabel: 'Los geht’s', extra: '<p class="small muted" style="margin-top:0">Alles lässt sich später in den Einstellungen ändern. Deine Daten bleiben auf deinem Gerät.</p>' });
+  state.settings.onboarded = true; save();
 }

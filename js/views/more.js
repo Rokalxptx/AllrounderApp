@@ -8,6 +8,7 @@ export function render(el) {
     ['#/mail', 'mail', 'violet', 'E-Mails', important ? `${important} wichtige neu` : 'Wichtige Mails'],
     ['#/notes', 'note', 'amber', 'Notizen', `${state.notes.length} Notizen`],
     ['#/habits', 'target', 'pink', 'Gewohnheiten', 'Wasser & Routinen'],
+    ['#/focus', 'clock', 'amber', 'Fokus-Timer', 'Konzentriert arbeiten'],
     ['#/search', 'search', 'blue', 'Suche', 'Alles durchsuchen'],
     ['#/settings', 'settings', 'gray', 'Einstellungen', 'Design, Backup, Wetter'],
   ];

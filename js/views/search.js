@@ -1,6 +1,6 @@
 import { state } from '../store.js';
 import { esc, relDay, on, debounce } from '../util.js';
-import { RECIPES, slotOf } from '../data/recipes.js';
+import { allRecipes, slotOf } from '../data/recipes.js';
 import { icon, badge } from '../icons.js';
 import { editEvent } from './calendar.js';
 import { editTodo } from './todos.js';
@@ -18,7 +18,7 @@ function results(query) {
     ...state.todos.filter(t => has(t.title, t.note, t.category)).map(t => ({ type: 'todo', id: t.id, ico: ['check', 'green'], title: t.title, meta: t.due ? relDay(t.due) : 'Aufgabe' })),
     ...state.shopping.filter(i => has(i.name)).map(i => ({ type: 'shop', id: i.id, ico: ['cart', 'blue'], title: i.name, meta: i.done ? 'Im Wagen' : 'Einkaufsliste' })),
     ...state.notes.filter(n => has(n.title, n.body)).map(n => ({ type: 'note', id: n.id, ico: ['note', 'amber'], title: n.title || 'Notiz', meta: (n.body || '').slice(0, 60) })),
-    ...RECIPES.filter(r => has(r.name, ...r.ingredients.map(i => i.name))).map(r => ({ type: 'recipe', id: r.id, ico: [slotOf(r).icon, slotOf(r).tone], title: r.name, meta: `${r.protein} g Protein` })),
+    ...allRecipes().filter(r => has(r.name, ...r.ingredients.map(i => i.name))).map(r => ({ type: 'recipe', id: r.id, ico: [slotOf(r).icon, slotOf(r).tone], title: r.name, meta: `${r.protein} g Protein` })),
     ...state.mail.messages.filter(m => has(m.subject, m.from, m.snippet)).map(m => ({ type: 'mail', id: m.id, ico: ['mail', 'violet'], title: m.subject, meta: m.from })),
   ].slice(0, 50);
 }

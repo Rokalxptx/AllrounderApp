@@ -1,5 +1,6 @@
 // Proteinreiche Rezepte. Nährwerte pro Portion (ca.). Mengen pro Portion.
 // cat = Kategorie für die Einkaufsliste
+import { state } from '../store.js';
 const I = (name, qty, unit, cat) => ({ name, qty, unit, cat });
 
 export const RECIPES = [
@@ -97,5 +98,6 @@ export const MEAL_SLOTS = [
   { key: 'snack', label: 'Snack', icon: 'apple', tone: 'green' },
 ];
 
-export const recipeById = id => RECIPES.find(r => r.id === id);
+export const allRecipes = () => [...RECIPES, ...(state.meals.custom || [])];
+export const recipeById = id => allRecipes().find(r => r.id === id);
 export const slotOf = r => MEAL_SLOTS.find(s => s.key === r.type);

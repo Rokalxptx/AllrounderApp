@@ -1,6 +1,6 @@
 // Wochen-Essensplan
 import { state, save } from '../store.js';
-import { RECIPES, recipeById, MEAL_SLOTS } from '../data/recipes.js';
+import { allRecipes, recipeById, MEAL_SLOTS } from '../data/recipes.js';
 import { dkey, startOfWeek, addDays } from '../util.js';
 import { addIngredients } from './shopping.js';
 
@@ -14,7 +14,7 @@ function seeded(seed) {
 
 function pick(type, rnd, used, exclude) {
   const favs = state.meals.favorites;
-  let pool = RECIPES.filter(r => r.type === type && r.id !== exclude);
+  let pool = allRecipes().filter(r => r.type === type && r.id !== exclude);
   const fresh = pool.filter(r => !used.has(r.id));
   if (fresh.length) pool = fresh;
   // Favoriten doppelt gewichten
@@ -94,6 +94,38 @@ export function toggleFavorite(id) {
   if (i >= 0) f.splice(i, 1); else f.push(id);
   save();
   return i < 0;
+}
+
+// Gegessen abhaken & Protein-Bilanz
+export function toggleEaten(k, slot) {
+  const e = (state.meals.eaten[k] ||= {});
+  e[slot] = !e[slot];
+  // nur 60 Tage aufheben
+  const keys = Object.keys(state.meals.eaten).sort();
+  while (keys.length > 60) delete state.meals.eaten[keys.shift()];
+  save();
+}
+export const isEaten = (k, slot) => !!state.meals.eaten[k]?.[slot];
+
+export function dayBalance(k) {
+  const plan = getWeek(weekKey(new Date(k + 'T12:00')));
+  const idx = (new Date(k + 'T12:00').getDay() + 6) % 7;
+  let protein = 0, kcal = 0, planned = 0;
+  for (const s of MEAL_SLOTS) {
+    const r = recipeById(plan[idx][s.key]);
+    if (!r) continue;
+    planned += r.protein;
+    if (isEaten(k, s.key)) { protein += r.protein * 1; kcal += r.kcal; }
+  }
+  for (const x of state.meals.extra[k] || []) { protein += x.protein || 0; kcal += x.kcal || 0; }
+  return { protein: Math.round(protein), kcal: Math.round(kcal), planned };
+}
+
+export function addExtra(k, entry) {
+  (state.meals.extra[k] ||= []).push(entry);
+  const keys = Object.keys(state.meals.extra).sort();
+  while (keys.length > 60) delete state.meals.extra[keys.shift()];
+  save();
 }
 
 export const weekDates = wk => [...Array(7)].map((_, i) => dkey(addDays(new Date(wk + 'T00:00'), i)));

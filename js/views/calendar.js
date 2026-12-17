@@ -1,6 +1,8 @@
 import { state, save, uid } from '../store.js';
 import { esc, today, dkey, parseKey, addDays, startOfWeek, occursOn, DOW, MONTHS, REPEAT_LABELS, fmtDate, relDay, on } from '../util.js';
-import { formSheet } from '../ui.js';
+import { formSheet, toast, openSheet } from '../ui.js';
+import { holidayOn } from '../services/holidays.js';
+import { importIcs, exportIcs, download } from '../services/ics.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { editTodo, toggleTodo } from './todos.js';
@@ -17,6 +19,7 @@ const todosOn = k => state.todos.filter(t => t.due === k);
 export function render(el) {
   const head = `<div class="page-head"><div><h1>Kalender</h1></div>
     <div class="row"><div class="seg">${[['month', 'Monat'], ['week', 'Woche']].map(([k, l]) => `<button data-mode="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <button class="btn ghost" data-ics aria-label="Import und Export">${icon('download', 17)}</button>
     <button class="btn" data-add>${icon('plus', 17)} Termin</button></div></div>`;
   el.innerHTML = head + (mode === 'month' ? monthView() : weekView());
   bind(el);
@@ -29,11 +32,11 @@ function monthView() {
   for (let i = 0; i < 42; i++) {
     const d = addDays(first, i), k = dkey(d);
     if (i === 35 && d.getMonth() !== m) break;
-    const evs = eventsOn(k), tds = todosOn(k).filter(t => !t.done);
-    cells.push(`<button class="cal-day ${d.getMonth() !== m ? 'out' : ''} ${k === today() ? 'today' : ''} ${k === sel ? 'sel' : ''}" data-day="${k}">
+    const evs = eventsOn(k), tds = todosOn(k).filter(t => !t.done), hol = holidayOn(k);
+    cells.push(`<button class="cal-day ${d.getMonth() !== m ? 'out' : ''} ${k === today() ? 'today' : ''} ${k === sel ? 'sel' : ''} ${hol && !hol.informal ? 'hol' : ''}" data-day="${k}" ${hol ? `title="${esc(hol.name)}"` : ''}>
       <span class="n">${d.getDate()}</span>
       <span class="dots">${evs.slice(0, 3).map(e => `<i class="dot" style="background:${esc(e.color || 'var(--accent)')}"></i>`).join('')}${tds.length ? '<i class="dot" style="background:var(--muted)"></i>' : ''}</span>
-      ${evs.slice(0, 2).map(e => `<span class="lbl">${esc(e.title)}</span>`).join('')}
+      ${hol ? `<span class="lbl hol-lbl">${esc(hol.name)}</span>` : ''}${evs.slice(0, hol ? 1 : 2).map(e => `<span class="lbl">${esc(e.title)}</span>`).join('')}
     </button>`);
   }
   return `<section class="card">
@@ -56,9 +59,10 @@ function weekView() {
 }
 
 function dayAgenda(k, compact = false) {
-  const evs = eventsOn(k), tds = todosOn(k);
+  const evs = eventsOn(k), tds = todosOn(k), hol = holidayOn(k);
   const title = compact ? `${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'short' })}` : `${relDay(k)}${relDay(k) !== fmtDate(k) ? ' · ' + fmtDate(k) : ''}`;
   return `<div class="card-head"><h2 style="${k === today() ? 'color:var(--accent)' : ''}">${esc(title)}</h2><button class="icon-btn" data-add="${k}" aria-label="Termin hinzufügen">${icon('plus', 18)}</button></div>
+    ${hol ? `<div class="chip ${hol.informal ? '' : 'green'}" style="margin-bottom:6px">${esc(hol.name)}</div>` : ''}
     ${!evs.length && !tds.length ? '<div class="empty">Nichts geplant</div>' : ''}
     <ul class="list">
       ${evs.map(e => `<li data-ev="${e.id}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')}"></span>
@@ -82,6 +86,7 @@ function bind(el) {
   on(el, 'click', '[data-today]', () => { cursor = new Date(); sel = today(); refresh(); });
   on(el, 'click', '[data-day]', (e, t) => { sel = t.dataset.day; refresh(); });
   on(el, 'click', '[data-add]', (e, t) => editEvent(null, t.dataset.add || sel));
+  on(el, 'click', '[data-ics]', icsMenu);
   on(el, 'click', '[data-ev]', (e, t) => editEvent(state.events.find(x => x.id === t.dataset.ev)));
   on(el, 'change', '[data-todo]', (e, t) => { toggleTodo(t.dataset.todo); refresh(); });
   on(el, 'click', '[data-edittodo]', (e, t) => editTodo(state.todos.find(x => x.id === t.dataset.edittodo)));
@@ -103,6 +108,7 @@ export function editEvent(ev, date = today(), preset = {}) {
       { name: 'remind', label: 'Erinnerung', type: 'select', value: e.remind ?? '', options: { '': 'Keine', '0': 'Zum Beginn', '5': '5 Min. vorher', '15': '15 Min. vorher', '30': '30 Min. vorher', '60': '1 Std. vorher' } },
     ] },
     { name: 'color', label: 'Farbe', type: 'select', value: e.color || '', options: COLORS },
+    { name: 'countdown', label: 'Countdown auf der Startseite zeigen', type: 'checkbox', value: !!e.countdown },
     { name: 'note', label: 'Notiz', type: 'textarea', value: e.note },
   ], data => {
     if (!data.title) return false;
@@ -110,4 +116,23 @@ export function editEvent(ev, date = today(), preset = {}) {
     else Object.assign(ev, data);
     save(); refresh();
   }, { onDelete: isNew ? null : () => { state.events = state.events.filter(x => x !== ev); save(); refresh(); } });
+}
+
+function icsMenu() {
+  openSheet('Kalender importieren / exportieren', `
+    <p class="small muted" style="margin-top:0">Termine aus Google Kalender, Apple Kalender oder Outlook als .ics-Datei importieren, oder alle Termine hier als .ics exportieren.</p>
+    <div class="row">
+      <label class="btn ghost" style="cursor:pointer">${icon('upload', 17)} .ics importieren<input type="file" accept=".ics,text/calendar" hidden data-icsfile></label>
+      <button type="button" class="btn ghost" data-icsexport>${icon('download', 17)} Alle exportieren</button>
+    </div>
+    <div class="actions"><button type="button" class="btn ghost" data-close>Schließen</button></div>`, {
+    onMount(el, close) {
+      el.querySelector('[data-icsfile]').onchange = async ev => {
+        const f = ev.target.files[0]; if (!f) return;
+        try { const r = await importIcs(await f.text()); toast(`${r.added} Termine importiert${r.skipped ? `, ${r.skipped} schon vorhanden` : ''}`); close(); refresh(); }
+        catch { toast('Datei konnte nicht gelesen werden'); }
+      };
+      el.querySelector('[data-icsexport]').onclick = () => { download('hub-kalender.ics', exportIcs(), 'text/calendar'); };
+    },
+  });
 }

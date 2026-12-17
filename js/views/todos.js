@@ -1,6 +1,6 @@
 import { state, save, uid } from '../store.js';
 import { esc, today, dkey, addDays, relDay, nextDate, REPEAT_LABELS, on } from '../util.js';
-import { formSheet, toast } from '../ui.js';
+import { formSheet, toast, withUndo } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 
@@ -133,7 +133,7 @@ function bind(el) {
   });
   on(el, 'click', '[data-edit]', (e, t) => editTodo(state.todos.find(x => x.id === t.dataset.edit)));
   on(el, 'click', '[data-new]', () => editTodo(null));
-  on(el, 'click', '[data-clear]', () => { if (confirm('Alle erledigten Aufgaben löschen?')) { state.todos = state.todos.filter(t => !t.done); save(); refresh(); } });
+  on(el, 'click', '[data-clear]', () => { withUndo('Erledigte gelöscht', () => { state.todos = state.todos.filter(t => !t.done); }); refresh(); });
 }
 
 export function editTodo(todo, preset = {}) {

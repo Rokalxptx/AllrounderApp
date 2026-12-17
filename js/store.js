@@ -6,8 +6,8 @@ const defaults = () => ({
   events: [],        // {id, title, date, time, endTime, allDay, repeat, remind, color, note}
   todos: [],         // {id, title, done, due, priority, category, subtasks:[{id,title,done}], repeat, createdAt, doneAt}
   shopping: [],      // {id, name, qty, unit, category, done}
-  meals: { plans: {}, favorites: [], servings: 1, goalProtein: 140 },
-  stocks: { watchlist: ['AAPL', 'MSFT', 'NVDA', 'SAP'], quotes: {}, news: [], lastUpdate: null, apiKey: '' },
+  meals: { plans: {}, favorites: [], servings: 1, goalProtein: 140, goalKcal: 2400, custom: [], eaten: {}, extra: {} },
+  stocks: { watchlist: ['AAPL', 'MSFT', 'NVDA', 'SAP'], quotes: {}, news: [], lastUpdate: null, apiKey: '', holdings: {} },
   mail: { clientId: '', rules: { vip: [], keywords: ['Rechnung', 'Termin', 'dringend', 'Frist', 'Bestellung'], ignore: ['newsletter', 'noreply@marketing'] }, messages: [], lastUpdate: null },
   notes: [],         // {id, title, body, pinned, updatedAt}
   habits: [],        // {id, name, emoji, log: {'YYYY-MM-DD': true}}
@@ -41,13 +41,14 @@ export const state = load();
 const listeners = new Set();
 let saveTimer = null;
 
-export function save() {
+export function save({ touch = true } = {}) {
+  if (touch) state._updated = Date.now();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
     catch (e) { console.warn('Speichern fehlgeschlagen', e); }
   }, 120);
-  listeners.forEach(fn => fn());
+  listeners.forEach(fn => fn({ touch }));
 }
 
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
@@ -74,4 +75,12 @@ export function resetAll() {
   for (const k of Object.keys(state)) delete state[k];
   Object.assign(state, fresh);
   save();
+}
+
+// Ersetzt den kompletten Zustand (z. B. nach Sync), ohne den Zeitstempel zu ändern
+export function replaceState(data) {
+  const merged = deepMerge(defaults(), data);
+  for (const k of Object.keys(state)) delete state[k];
+  Object.assign(state, merged);
+  save({ touch: false });
 }

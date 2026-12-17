@@ -86,3 +86,13 @@ export function debounce(fn, ms = 250) {
 }
 
 export const fmtNum = (n, d = 2) => n == null || isNaN(n) ? '–' : Number(n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// Nächstes Datum (ab fromKey, inklusive), an dem ein Eintrag stattfindet
+export function nextOccurrence(item, fromKey = today(), maxDays = 400) {
+  if (!item.repeat || item.repeat === 'none') return item.date >= fromKey ? item.date : null;
+  let d = parseKey(fromKey < item.date ? item.date : fromKey);
+  for (let i = 0; i < maxDays; i++, d = addDays(d, 1)) { const k = dkey(d); if (occursOn(item, k)) return k; }
+  return null;
+}
+
+export const daysUntil = k => Math.round((parseKey(k) - parseKey(today())) / 864e5);

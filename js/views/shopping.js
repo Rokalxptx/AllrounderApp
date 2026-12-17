@@ -1,6 +1,6 @@
 import { state, save } from '../store.js';
 import { esc, on } from '../util.js';
-import { formSheet, toast } from '../ui.js';
+import { formSheet, toast, withUndo } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { CATEGORIES, CAT_ICON, addItem, parseItem, fmtQty } from '../services/shopping.js';
@@ -53,7 +53,7 @@ function bind(el) {
     const i = state.shopping.find(x => x.id === t.dataset.toggle);
     i.done = !i.done; save(); setTimeout(refresh, 180);
   });
-  on(el, 'click', '[data-clear]', () => { state.shopping = state.shopping.filter(i => !i.done); save(); refresh(); });
+  on(el, 'click', '[data-clear]', () => { withUndo('Aus der Liste entfernt', () => { state.shopping = state.shopping.filter(i => !i.done); }); refresh(); });
   on(el, 'click', '[data-edit]', (e, t) => editItem(state.shopping.find(x => x.id === t.dataset.edit)));
   on(el, 'click', '[data-share]', async () => {
     const open = state.shopping.filter(i => !i.done);

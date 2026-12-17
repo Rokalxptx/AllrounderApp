@@ -1,11 +1,14 @@
 import { state, save, exportData, importData, resetAll } from '../store.js';
 import { esc, on, dkey } from '../util.js';
-import { toast } from '../ui.js';
+import { toast, ask } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { SEASONS, detectSeason, applySeason } from '../seasons.js';
 import { setCity, locateMe } from '../services/weather.js';
 import { requestNotifications } from '../services/reminders.js';
+import { STATES } from '../services/holidays.js';
+import { cfg as syncCfg, isSetup as syncOn, setup as syncSetup, disable as syncOff, syncNow, syncStatus, onSyncChange } from '../services/sync.js';
+import { timeAgo } from '../util.js';
 
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -41,8 +44,9 @@ export function render(el) {
         <h2 style="margin-bottom:14px">${badge('dumbbell')}Ernährung</h2>
         <div class="row nowrap" style="gap:10px">
           <label class="field" style="flex:1"><span>Proteinziel pro Tag (g)</span><input type="number" id="set-protein" value="${state.meals.goalProtein}" min="40" max="400"></label>
-          <label class="field" style="flex:1"><span>Portionen</span><input type="number" id="set-servings" value="${state.meals.servings}" min="1" max="8"></label>
+          <label class="field" style="flex:1"><span>Kalorienziel</span><input type="number" id="set-kcal" value="${state.meals.goalKcal}" min="800" max="6000"></label>
         </div>
+        <label class="field"><span>Portionen pro Rezept</span><input type="number" id="set-servings" value="${state.meals.servings}" min="1" max="8"></label>
       </section>
 
       <section class="card">
@@ -51,6 +55,14 @@ export function render(el) {
         <label class="field"><span>Google OAuth Client-ID (Gmail)</span><input type="text" id="set-gid" value="${esc(state.mail.clientId)}" autocomplete="off"></label>
         <p class="small muted">Schlüssel bleiben nur auf diesem Gerät gespeichert.</p>
       </section>
+
+      <section class="card">
+        <h2 style="margin-bottom:14px">${badge('calendar')}Kalender</h2>
+        <label class="field"><span>Bundesland (für Feiertage)</span><select id="set-region">${Object.entries(STATES).map(([k, v]) => `<option value="${k}" ${(s.region || '') === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+        <label class="field row nowrap"><input type="checkbox" id="set-hol" ${s.showHolidays !== false ? 'checked' : ''}> <span style="margin:0">Feiertage im Kalender anzeigen</span></label>
+      </section>
+
+      <section class="card" id="sync-card">${syncHtml()}</section>
 
       <section class="card">
         <h2 style="margin-bottom:14px">${badge('download')}Backup</h2>
@@ -73,8 +85,40 @@ export function render(el) {
   bind(el);
 }
 
+function syncHtml() {
+  const st = syncStatus();
+  if (syncOn()) return `<h2 style="margin-bottom:14px">${badge('refresh', 'green')}Sync zwischen Geräten</h2>
+    <p class="small">${st.state === 'busy' ? 'Synchronisiere …' : st.state === 'error' ? `<span style="color:var(--bad)">${esc(st.error)}</span>` : `Aktiv. Zuletzt synchronisiert ${timeAgo(st.at)}.`}</p>
+    <p class="small muted">Änderungen werden automatisch verschlüsselt übertragen. Auf jedem Gerät denselben Token und dasselbe Passwort eintragen.</p>
+    <div class="row"><button class="btn ghost sm" data-syncnow>${icon('refresh', 15)} Jetzt synchronisieren</button><button class="btn plain sm" data-syncoff>Ausschalten</button></div>`;
+  return `<h2 style="margin-bottom:14px">${badge('refresh')}Sync zwischen Geräten</h2>
+    <p class="small muted" style="margin-top:0">Hält iPhone, iPad, Mac und PC auf demselben Stand. Deine Daten werden mit deinem Passwort verschlüsselt und in einem privaten GitHub-Gist gespeichert.</p>
+    <ol class="small muted" style="padding-left:18px;margin:0 0 10px">
+      <li><a href="https://github.com/settings/tokens/new?scopes=gist&description=Hub%20Sync" target="_blank" rel="noopener">GitHub-Token erstellen</a> (nur Haken bei „gist“, Ablauf z. B. „No expiration“).</li>
+      <li>Token und ein eigenes Sync-Passwort hier eintragen. Auf den anderen Geräten genauso.</li>
+    </ol>
+    <form data-syncform>
+      <label class="field"><span>GitHub-Token</span><input type="password" id="sync-token" value="${esc(syncCfg().token || '')}" autocomplete="off" placeholder="ghp_…"></label>
+      <label class="field"><span>Sync-Passwort</span><input type="password" id="sync-pass" autocomplete="new-password" placeholder="Auf allen Geräten gleich"></label>
+      <button class="btn">Sync einrichten</button>
+    </form>`;
+}
+
 function bind(el) {
   if (el.dataset.bound) return;
+  onSyncChange(() => { const c = document.getElementById('sync-card'); if (c) c.innerHTML = syncHtml(); });
+  on(el, 'submit', '[data-syncform]', async e => {
+    e.preventDefault();
+    const token = el.querySelector('#sync-token').value.trim(), pass = el.querySelector('#sync-pass').value;
+    if (!token || pass.length < 6) { toast('Token und ein Passwort mit mindestens 6 Zeichen eintragen'); return; }
+    try { const r = await syncSetup(token, pass); toast(r === 'created' ? 'Sync eingerichtet' : 'Mit deinen anderen Geräten verbunden'); refresh(); }
+    catch (err) { toast(err.message); }
+  });
+  on(el, 'click', '[data-syncnow]', () => syncNow());
+  on(el, 'click', '[data-syncoff]', async () => { if (await ask('Dieses Gerät synchronisiert dann nicht mehr. Deine Daten bleiben erhalten.', { ok: 'Ausschalten', title: 'Sync ausschalten?' })) { syncOff(); refresh(); } });
+  on(el, 'change', '#set-region', (e, t) => { state.settings.region = t.value; save(); });
+  on(el, 'change', '#set-hol', (e, t) => { state.settings.showHolidays = t.checked; save(); });
+  on(el, 'change', '#set-kcal', (e, t) => { state.meals.goalKcal = Math.max(800, Number(t.value) || 2400); save(); });
   el.dataset.bound = '1';
   const s = state.settings;
   on(el, 'change', '#set-name', (e, t) => { s.name = t.value.trim(); save(); });
@@ -107,5 +151,5 @@ function bind(el) {
     const f = t.files[0]; if (!f) return;
     try { importData(await f.text()); toast('Backup importiert'); refresh(); } catch { toast('Datei konnte nicht gelesen werden'); }
   });
-  on(el, 'click', '[data-reset]', () => { if (confirm('Wirklich ALLE Daten auf diesem Gerät löschen?')) { resetAll(); refresh(); } });
+  on(el, 'click', '[data-reset]', async () => { if (await ask('Alle Daten auf diesem Gerät werden gelöscht. Mach vorher am besten ein Backup.', { ok: 'Alles löschen', danger: true })) { resetAll(); refresh(); } });
 }

@@ -322,3 +322,56 @@ hr.sep { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
 .icon-picker input:checked + span { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .grow { flex: 1; min-width: 0; }
 input[list]::-webkit-calendar-picker-indicator { display: none !important; }
+
+#toast { display: flex; align-items: center; gap: 12px; pointer-events: none; }
+#toast.show { pointer-events: auto; }
+#toast button { border: 0; background: transparent; color: var(--accent); font-weight: 700; cursor: pointer; padding: 2px 0; font-size: 14px; }
+:root[data-mode="light"] #toast button { color: #a5b4fc; }
+.btn.danger.solid { background: var(--bad); color: #fff; }
+
+.fab {
+  position: fixed; right: 18px; bottom: calc(82px + var(--safe-b)); z-index: 25; width: 54px; height: 54px; border-radius: 18px; border: 0; cursor: pointer;
+  background: var(--accent); color: #fff; display: grid; place-items: center;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 45%, transparent), 0 2px 6px rgba(0,0,0,.15); transition: transform .15s;
+}
+.fab:active { transform: scale(.94); }
+@media (min-width: 900px) { .fab { bottom: 28px; right: 28px; } }
+.quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.quick-grid button { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 10px; border-radius: 16px; border: 1px solid var(--line); background: var(--bg-2); cursor: pointer; font-weight: 600; font-size: 14.5px; }
+.quick-grid button:hover { border-color: var(--accent); }
+
+.cal-day.hol .n { color: var(--good); font-weight: 700; }
+.cal-day.today.hol .n { color: #fff; }
+.cal-day .lbl.hol-lbl { background: rgba(22,163,74,.12); color: var(--good); }
+
+.cd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.cd { background: var(--bg-2); border-radius: 14px; padding: 12px; }
+.cd-n { font-size: 28px; font-weight: 700; letter-spacing: -.03em; line-height: 1; color: var(--accent); display: inline; }
+.cd-u { display: inline; margin-left: 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.cd-t { font-weight: 600; margin-top: 6px; font-size: 14px; }
+.fc { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center; }
+.fc-d { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; border-radius: 12px; background: var(--bg-2); font-size: 14px; }
+.fc-d .i { color: var(--accent); }
+.rings { display: flex; justify-content: center; gap: 28px; flex-wrap: wrap; }
+.ring { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ring svg { transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: var(--bg-2); stroke-width: 9; }
+.ring-fg { fill: none; stroke: var(--accent); stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset .5s ease; }
+.ring-t { position: absolute; top: 0; height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ring-t b { font-size: 24px; letter-spacing: -.03em; line-height: 1; }
+.ring-t span { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.meal.eaten { opacity: .62; }
+.meal.eaten .title { text-decoration: line-through; }
+.check.big { width: 26px; height: 26px; }
+.card.is-today { box-shadow: 0 0 0 2px var(--accent); }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.kpi { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.kpi .small { font-weight: 500; }
+.alloc { display: flex; height: 8px; border-radius: 99px; overflow: hidden; gap: 2px; background: var(--bg-2); }
+.alloc i { display: block; height: 100%; background: var(--accent); }
+.focus-card { display: flex; flex-direction: column; align-items: center; padding: 24px 16px; }
+.focus-ring { position: relative; width: 260px; height: 260px; margin-bottom: 8px; max-width: 100%; }
+.focus-ring svg { transform: rotate(-90deg); max-width: 100%; height: auto; }
+.focus-time { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.focus-time #focus-time { font-size: 56px; font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums; line-height: 1; }
+.focus-main { min-width: 140px; justify-content: center; padding: 12px 20px; font-size: 16px; }

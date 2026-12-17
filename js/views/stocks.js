@@ -1,6 +1,6 @@
 import { state, save } from '../store.js';
 import { esc, fmtNum, timeAgo, on } from '../util.js';
-import { toast } from '../ui.js';
+import { toast, formSheet } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { refreshStocks, nextUpdateIn } from '../services/stocks.js';
@@ -12,6 +12,14 @@ export function render(el) {
   const s = state.stocks;
   const next = nextUpdateIn();
   const news = symFilter ? s.news.filter(n => n.sym === symFilter) : s.news;
+  const h = s.holdings || {};
+  const pos = Object.entries(h).filter(([sym, x]) => x.qty > 0 && s.watchlist.includes(sym)).map(([sym, x]) => {
+    const q = s.quotes[sym];
+    const value = q ? q.price * x.qty : x.price * x.qty;
+    return { sym, ...x, value, cost: x.price * x.qty, day: q ? q.change * x.qty : 0 };
+  });
+  const total = pos.reduce((a, p) => a + p.value, 0), cost = pos.reduce((a, p) => a + p.cost, 0), day = pos.reduce((a, p) => a + p.day, 0);
+  const pl = total - cost, plPct = cost ? pl / cost * 100 : 0;
   el.innerHTML = `
     <div class="page-head"><div><h1>Aktien & News</h1>
       <p class="sub">${s.lastUpdate ? `Aktualisiert ${timeAgo(s.lastUpdate)} · nächstes Update in ${Math.round(next / 60000)} Min.` : 'Noch nicht geladen'} · automatisch alle 2 Std.</p></div>
@@ -22,14 +30,25 @@ export function render(el) {
         <p class="muted small">Kurse und News kommen von <a href="https://finnhub.io/register" target="_blank" rel="noopener">Finnhub</a>. Dort kostenlos registrieren, den API-Schlüssel kopieren und hier einfügen. Der Schlüssel bleibt nur auf diesem Gerät.</p>
         <form class="quick-add" data-key><input id="fh-key" type="password" placeholder="Finnhub API-Schlüssel" autocomplete="off"><button class="btn">Speichern</button></form>
       </section>` : ''}
+    ${pos.length ? `<section class="card" style="margin-bottom:14px">
+      <div class="card-head"><h2>${badge('chart', 'green')}Mein Depot</h2><span class="muted small">in US-Dollar</span></div>
+      <div class="kpis">
+        <div><div class="meta">Wert</div><div class="kpi">${fmtNum(total)}</div></div>
+        <div><div class="meta">Gewinn / Verlust</div><div class="kpi ${pl >= 0 ? 'up' : 'down'}">${pl >= 0 ? '+' : '−'}${fmtNum(Math.abs(pl))} <span class="small">(${fmtNum(Math.abs(plPct), 1)} %)</span></div></div>
+        <div><div class="meta">Heute</div><div class="kpi ${day >= 0 ? 'up' : 'down'}">${day >= 0 ? '+' : '−'}${fmtNum(Math.abs(day))}</div></div>
+      </div>
+      <div class="alloc">${pos.map((p, i) => `<i style="width:${total ? p.value / total * 100 : 0}%;opacity:${1 - i * 0.12}" title="${esc(p.sym)}"></i>`).join('')}</div>
+      <div class="row small muted" style="gap:12px;margin-top:6px">${pos.map(p => `<span>${esc(p.sym)} ${total ? fmtNum(p.value / total * 100, 0) : 0} %</span>`).join('')}</div>
+    </section>` : ''}
     <section class="card" style="margin-bottom:14px">
-      <div class="card-head"><h2>Watchlist</h2></div>
+      <div class="card-head"><h2>${badge('trend', 'green')}Watchlist</h2><span class="muted small">Tippen, um Bestand einzutragen</span></div>
       <div class="ticker">${s.watchlist.map(sym => { const q = s.quotes[sym]; const up = q && q.pct >= 0; return `
-        <div class="tick">
+        <div class="tick" data-hold="${esc(sym)}" style="cursor:pointer">
           <button class="icon-btn" data-remove="${esc(sym)}" style="position:absolute;right:4px;top:4px" aria-label="${esc(sym)} entfernen">${icon('x', 14)}</button>
           <div class="sym">${esc(sym)}</div>
           <div class="px">${q ? fmtNum(q.price) : '–'}</div>
           <div class="small ${up ? 'up' : 'down'}">${q ? `${up ? '▲' : '▼'} ${fmtNum(Math.abs(q.change))} (${fmtNum(Math.abs(q.pct))} %)` : '&nbsp;'}</div>
+          ${h[sym]?.qty ? (() => { const x = h[sym]; const v = q ? q.price : x.price; const g = (v - x.price) * x.qty; return `<div class="small muted" style="margin-top:4px">${fmtNum(x.qty, 0)} Stk · <span class="${g >= 0 ? 'up' : 'down'}">${g >= 0 ? '+' : '−'}${fmtNum(Math.abs(g))}</span></div>`; })() : ''}
         </div>`; }).join('')}</div>
       <form class="quick-add" data-addsym style="margin:12px 0 0"><input id="sym-add" type="text" placeholder="Symbol hinzufügen, z. B. TSLA" autocomplete="off" autocapitalize="characters"><button class="btn ghost" aria-label="Hinzufügen">${icon('plus', 18)}</button></form>
       <p class="small muted" style="margin:8px 0 0">US-Symbole (z. B. AAPL, SAP, ASML). Kurse in US-Dollar.</p>
@@ -71,6 +90,20 @@ function bind(el) {
     if (!v || state.stocks.watchlist.includes(v)) return;
     state.stocks.watchlist.push(v); save();
     if (state.stocks.apiKey) doRefresh(); else refresh();
+  });
+  on(el, 'click', '[data-hold]', (e, t) => {
+    if (e.target.closest('[data-remove]')) return;
+    const sym = t.dataset.hold; const s = state.stocks; s.holdings ||= {};
+    const x = s.holdings[sym] || { qty: '', price: s.quotes[sym]?.price ? Math.round(s.quotes[sym].price * 100) / 100 : '' };
+    formSheet(`${sym}: Mein Bestand`, [
+      { type: 'row', fields: [
+        { name: 'qty', label: 'Anzahl Aktien', type: 'number', value: x.qty, step: 'any' },
+        { name: 'price', label: 'Kaufkurs (USD)', type: 'number', value: x.price, step: 'any' },
+      ] },
+    ], d => {
+      if (!d.qty) delete s.holdings[sym]; else s.holdings[sym] = { qty: d.qty, price: d.price || 0 };
+      save(); refresh();
+    }, { submitLabel: 'Speichern', extra: '<p class="small muted" style="margin-top:0">Leer lassen oder 0, um die Position zu entfernen.</p>' });
   });
   on(el, 'click', '[data-remove]', (e, t) => {
     state.stocks.watchlist = state.stocks.watchlist.filter(x => x !== t.dataset.remove);

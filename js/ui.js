@@ -1,12 +1,47 @@
 import { $, esc } from './util.js';
+import { state, save } from './store.js';
 
 let toastTimer;
-export function toast(msg) {
+// toast('Text') oder toast('Gelöscht', { action: 'Rückgängig', onAction })
+export function toast(msg, { action, onAction, ms } = {}) {
   const t = $('#toast');
-  t.textContent = msg;
+  t.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action)}</button>` : ''}`;
+  if (action) t.querySelector('button').onclick = () => { t.classList.remove('show'); onAction?.(); };
+  t.classList.toggle('has-action', !!action);
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  toastTimer = setTimeout(() => t.classList.remove('show'), ms || (action ? 5000 : 2200));
+}
+
+// Führt eine Änderung aus und bietet "Rückgängig" an
+let undoHook = null;
+export const setUndoHook = fn => { undoHook = fn; };
+export function withUndo(label, fn) {
+  const snap = JSON.stringify(state);
+  fn();
+  save();
+  toast(label, { action: 'Rückgängig', onAction: () => {
+    const data = JSON.parse(snap);
+    for (const k of Object.keys(state)) delete state[k];
+    Object.assign(state, data);
+    save();
+    undoHook?.();
+  } });
+}
+
+// Eigener Bestätigungs-Dialog (statt window.confirm)
+export function ask(message, { ok = 'OK', danger = false, title = 'Bist du sicher?' } = {}) {
+  return new Promise(res => {
+    let answered = false;
+    openSheet(title, `<p class="muted" style="margin:0 0 6px">${esc(message)}</p>
+      <div class="actions"><button type="button" class="btn ghost" data-no>Abbrechen</button><button type="button" class="btn ${danger ? 'danger solid' : ''}" data-yes>${esc(ok)}</button></div>`, {
+      onMount(el, close) {
+        el.querySelector('[data-no]').onclick = () => close();
+        el.querySelector('[data-yes]').onclick = () => { answered = true; close(); res(true); };
+      },
+      onClose: () => { if (!answered) res(false); },
+    });
+  });
 }
 
 // Öffnet ein Bottom-Sheet. body: HTML-String. Gibt {el, close} zurück.
@@ -49,12 +84,11 @@ export function formSheet(title, fields, onSubmit, { submitLabel = 'Speichern', 
         }
         if (onSubmit(data, form) !== false) close();
       });
-      el.querySelector('[data-del]')?.addEventListener('click', () => { if (confirmDelete()) { onDelete(); close(); } });
+      el.querySelector('[data-del]')?.addEventListener('click', () => { close(); withUndo('Gelöscht', onDelete); });
     }
   });
 }
 
-function confirmDelete() { return window.confirm('Wirklich löschen?'); }
 
 function fieldHtml(f) {
   const v = f.value ?? '';
