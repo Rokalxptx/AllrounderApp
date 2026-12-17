@@ -1,7 +1,8 @@
 import { state, subscribe } from './store.js';
-import { $, esc } from './util.js';
+import { $, esc, relDay } from './util.js';
 import { applySeason, applyMode } from './seasons.js';
 import { applyDesign } from './design.js';
+import { addFromText, previewHtml } from './services/capture.js';
 import { icon } from './icons.js';
 import { setUndoHook, openSheet, formSheet, toast } from './ui.js';
 import { editTodo } from './views/todos.js';
@@ -91,7 +92,7 @@ function navigate() {
   renderNav();
   // frisches Element, damit keine alten Event-Listener übrig bleiben
   const fresh = view.cloneNode(false);
-  delete fresh.dataset.bound;
+  for (const k of Object.keys(fresh.dataset)) delete fresh.dataset[k];
   view.replaceWith(fresh);
   view = fresh;
   renderView();
@@ -108,12 +109,31 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyMode)
 function quickAdd() {
   if (document.querySelector('.sheet-backdrop')) return;
   const opts = [['todo', 'check', 'green', 'Aufgabe'], ['event', 'calendar', '', 'Termin'], ['shop', 'cart', 'blue', 'Einkauf'], ['note', 'note', 'amber', 'Notiz']];
-  openSheet('Hinzufügen', `<div class="quick-grid">${opts.map(([k, ic, tone, l]) => `<button type="button" data-q="${k}"><span class="ib lg ${tone}">${icon(ic, 22)}</span>${l}</button>`).join('')}</div>`, {
+  openSheet('Hinzufügen', `<form class="capture" data-cap>
+      <input id="cap-in" type="text" autocomplete="off" enterkeyhint="done" placeholder="Einfach eintippen … z. B. „Zahnarzt Freitag 15 Uhr“" autofocus>
+      <div class="nl-preview" id="cap-prev"><span class="muted small">Datum, Uhrzeit und Wiederholung werden erkannt: „morgen“, „Freitag 15 Uhr“, „jeden Montag“, „in 3 Tagen“, „!!“, „#Kategorie“.</span></div>
+      <div class="row nowrap" style="gap:8px;margin-top:10px"><button type="submit" class="btn" style="flex:1" data-as="">Speichern</button><button type="button" class="btn ghost" data-as="todo">Als Aufgabe</button><button type="button" class="btn ghost" data-as="event">Als Termin</button></div>
+    </form>
+    <div class="group-label" style="margin-top:16px">Oder ausführlich</div>
+    <div class="quick-grid">${opts.map(([k, ic, tone, l]) => `<button type="button" data-q="${k}"><span class="ib lg ${tone}">${icon(ic, 22)}</span>${l}</button>`).join('')}</div>`, {
     onMount(el, close) {
+      const inp = el.querySelector('#cap-in'), prev = el.querySelector('#cap-prev'), hint = prev.innerHTML;
+      inp.addEventListener('input', () => { prev.innerHTML = inp.value.trim() ? previewHtml(inp.value) : hint; });
+      const go = kind => {
+        if (!inp.value.trim()) { inp.focus(); return; }
+        const r = addFromText(inp.value, kind || undefined);
+        if (!r) return;
+        close(); refresh();
+        const when = r.p.date ? ` · ${relDay(r.p.date)}${r.p.time ? ' ' + r.p.time : ''}` : '';
+        toast(`${r.kind === 'event' ? 'Termin' : 'Aufgabe'} gespeichert${when}`, { action: 'Öffnen', onAction: () => r.kind === 'event' ? editEvent(r.item) : editTodo(r.item) });
+      };
+      el.querySelector('[data-cap]').addEventListener('submit', e => { e.preventDefault(); go(''); });
+      el.querySelectorAll('[data-as]').forEach(b => { if (b.type === 'button') b.onclick = () => go(b.dataset.as); });
       el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
         close();
         quickAddType(b.dataset.q);
       });
+      if (!matchMedia('(min-width: 700px)').matches) setTimeout(() => inp.focus(), 250);
     },
   });
 }

@@ -4,6 +4,7 @@ import { formSheet, toast, openSheet, tip } from '../ui.js';
 import { holidayOn } from '../services/holidays.js';
 import { importIcs, exportIcs, download } from '../services/ics.js';
 import { refresh } from '../app.js';
+import { addFromText, previewHtml } from '../services/capture.js';
 import { icon, badge } from '../icons.js';
 import { editTodo, toggleTodo } from './todos.js';
 
@@ -18,10 +19,11 @@ const todosOn = k => state.todos.filter(t => t.due === k);
 
 export function render(el) {
   const head = `<div class="page-head"><div><h1>Kalender</h1></div>
-    <div class="row"><div class="seg">${[['month', 'Monat'], ['week', 'Woche']].map(([k, l]) => `<button data-mode="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="row nowrap"><div class="seg">${[['month', 'Monat'], ['week', 'Woche']].map(([k, l]) => `<button data-mode="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <button class="btn ghost" data-ics aria-label="Import und Export">${icon('download', 17)}</button>
-    <button class="btn" data-add>${icon('plus', 17)} Termin</button></div></div>`;
-  el.innerHTML = head + tip('calendar', 'Tippe auf einen Tag, um seine Termine zu sehen, und auf <b>+</b>, um dort etwas einzutragen. Aufgaben mit Datum erscheinen automatisch. Termine aus Google oder Apple importierst du über das Download-Symbol.') + (mode === 'month' ? monthView() : weekView());
+    <button class="btn" data-add aria-label="Neuer Termin">${icon('plus', 17)}<span class="hide-sm"> Termin</span></button></div></div>`;
+  const quick = `<form class="quick-add" data-qev style="margin-bottom:4px"><input id="ev-quick" type="text" autocomplete="off" placeholder="Termin eintippen … z. B. „Friseur Samstag 10 Uhr“"><button class="btn" aria-label="Termin speichern">${icon('plus', 18)}</button></form><div class="nl-preview inline" id="ev-prev"></div>`;
+  el.innerHTML = head + quick + tip('calendar', 'Tippe auf einen Tag, um seine Termine zu sehen, und auf <b>+</b>, um dort etwas einzutragen. Aufgaben mit Datum erscheinen automatisch. Termine aus Google oder Apple importierst du über das Download-Symbol.') + (mode === 'month' ? monthView() : weekView());
   bind(el);
 }
 
@@ -74,6 +76,17 @@ function dayAgenda(k, compact = false) {
 }
 
 function bind(el) {
+  if (!el.dataset.qbound) {
+    el.dataset.qbound = '1';
+    on(el, 'input', '#ev-quick', (e, t) => { const pv = el.querySelector('#ev-prev'); if (pv) pv.innerHTML = t.value.trim() ? previewHtml(t.value, 'event') : ''; });
+    on(el, 'submit', '[data-qev]', e => {
+      e.preventDefault();
+      const inp = el.querySelector('#ev-quick'); if (!inp.value.trim()) return;
+      const r = addFromText(inp.value, 'event'); if (!r) return;
+      sel = r.item.date; cursor = parseKey(r.item.date);
+      refresh(); toast(`„${r.item.title}“ · ${relDay(r.item.date)}${r.item.time ? ' ' + r.item.time : ''}`, { action: 'Bearbeiten', onAction: () => editEvent(r.item) });
+    });
+  }
   if (el.dataset.bound) return;
   el.dataset.bound = '1';
   on(el, 'click', '[data-mode]', (e, t) => { mode = t.dataset.mode; refresh(); });

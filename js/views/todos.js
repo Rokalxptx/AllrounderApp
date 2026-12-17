@@ -2,6 +2,8 @@ import { state, save, uid } from '../store.js';
 import { esc, today, dkey, addDays, relDay, nextDate, REPEAT_LABELS, on } from '../util.js';
 import { formSheet, toast, withUndo, tip, registerSwipe } from '../ui.js';
 import { refresh } from '../app.js';
+import { parseNatural } from '../services/natural.js';
+import { previewHtml } from '../services/capture.js';
 import { icon, badge } from '../icons.js';
 
 let filter = 'today';
@@ -13,25 +15,10 @@ export function categories() {
   return [...new Set(state.todos.map(t => t.category).filter(Boolean))].sort();
 }
 
-// "Zahnarzt anrufen morgen !hoch #Gesundheit"
+// "Zahnarzt anrufen morgen !hoch #Gesundheit" → versteht auch Wochentage, "in 3 Tagen", "jeden Montag"
 export function parseQuick(text) {
-  let t = ' ' + text + ' ', due = null, priority = 0, category = '';
-  const k = today();
-  const rules = [
-    [/\s(heute)\s/i, () => k], [/\s(morgen)\s/i, () => dkey(addDays(new Date(), 1))],
-    [/\s(übermorgen)\s/i, () => dkey(addDays(new Date(), 2))],
-  ];
-  for (const [re, fn] of rules) if (re.test(t)) { due = fn(); t = t.replace(re, ' '); }
-  const dm = t.match(/\s(\d{1,2})\.(\d{1,2})\.(\d{4})?\s/);
-  if (dm) {
-    const y = dm[3] ? Number(dm[3]) : new Date().getFullYear();
-    due = `${y}-${String(dm[2]).padStart(2, '0')}-${String(dm[1]).padStart(2, '0')}`;
-    t = t.replace(dm[0], ' ');
-  }
-  if (/\s!{1,3}(hoch)?\s/i.test(t)) { const m = t.match(/\s(!{1,3})(hoch)?\s/i); priority = m[2] ? 3 : m[1].length; t = t.replace(m[0], ' '); }
-  const cm = t.match(/\s#(\S+)\s/);
-  if (cm) { category = cm[1]; t = t.replace(cm[0], ' '); }
-  return { title: t.trim().replace(/\s+/g, ' '), due, priority, category };
+  const p = parseNatural(text);
+  return { title: p.title, due: p.date, priority: p.priority, category: p.category, repeat: p.repeat };
 }
 
 export function toggleTodo(id) {
@@ -77,8 +64,9 @@ export function render(el) {
   el.innerHTML = `
     <div class="page-head"><div><h1>Aufgaben</h1><p class="sub">${state.todos.filter(t => !t.done).length} offen</p></div>
       <button class="btn" data-new>${icon('plus', 17)} Neu</button></div>
-    ${tip('todos', 'Schnell eingeben: <b>„morgen“</b> oder <b>„24.12.“</b> setzt das Datum, <b>!!</b> die Priorität, <b>#Kategorie</b> die Kategorie. Auf dem iPhone: nach rechts wischen = erledigt, nach links = löschen.')}
+    ${tip('todos', 'Schnell eingeben: <b>„morgen“</b>, <b>„Freitag“</b>, <b>„in 3 Tagen“</b> oder <b>„24.12.“</b> setzt das Datum, <b>„jeden Montag“</b> wiederholt, <b>!!</b> die Priorität, <b>#Kategorie</b> die Kategorie. Auf dem iPhone: nach rechts wischen = erledigt, nach links = löschen.')}
     <form class="quick-add" data-quick><input id="todo-quick" type="text" placeholder="Schnell hinzufügen … z. B. „Steuer machen morgen !! #Finanzen“" autocomplete="off"><button class="btn" aria-label="Hinzufügen">${icon('plus', 18)}</button></form>
+    <div class="nl-preview inline" id="todo-prev"></div>
     <div class="chips">${[['today', 'Heute'], ['upcoming', 'Geplant'], ['all', 'Alle offenen'], ['done', 'Erledigt']].map(([k2, l]) => `<button class="chip ${filter === k2 ? 'on' : ''}" data-filter="${k2}">${l}</button>`).join('')}</div>
     ${cats.length ? `<div class="chips"><button class="chip ${!cat ? 'on' : ''}" data-cat="">Alle Kategorien</button>${cats.map(c => `<button class="chip ${cat === c ? 'on' : ''}" data-cat="${esc(c)}">#${esc(c)}</button>`).join('')}</div>` : ''}
     <section class="card">
@@ -112,6 +100,7 @@ function itemHtml(t) {
 function bind(el) {
   if (el.dataset.bound) return;
   el.dataset.bound = '1';
+  on(el, 'input', '#todo-quick', (e, t) => { const pv = el.querySelector('#todo-prev'); if (pv) pv.innerHTML = t.value.trim() ? previewHtml(t.value, 'todo') : ''; });
   on(el, 'submit', '[data-quick]', e => {
     e.preventDefault();
     const input = el.querySelector('#todo-quick');
@@ -119,7 +108,7 @@ function bind(el) {
     const p = parseQuick(input.value);
     if (!p.title) return;
     if (!p.due && filter === 'today') p.due = null;
-    state.todos.push({ id: uid(), done: false, subtasks: [], repeat: 'none', createdAt: Date.now(), ...p });
+    state.todos.push({ id: uid(), done: false, subtasks: [], createdAt: Date.now(), ...p });
     input.value = '';
     save(); refresh();
     el.querySelector('#todo-quick')?.focus();
