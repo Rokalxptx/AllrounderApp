@@ -667,3 +667,4 @@ a.btn { text-decoration: none; }
 .tabs-btn { justify-content: flex-start; width: 100%; max-width: 100%; text-align: left; }
 .tabs-btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tabs-btn .i { flex-shrink: 0; }
+.gap-hint { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg-2); }

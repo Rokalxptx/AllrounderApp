@@ -3,7 +3,7 @@ import { esc, on, daysUntil, fmtDate, fmtNum, today } from '../util.js';
 import { formSheet, toast, tip } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
-import { ST, upcomingExams, logMinutes, weekMinutes, totalMinutes, weekTotal, average, fmtMin } from '../services/study.js';
+import { ST, upcomingExams, logMinutes, weekMinutes, totalMinutes, weekTotal, average, fmtMin, plan } from '../services/study.js';
 
 let tab = 'overview';
 const COLORS = ['#2b55d9', '#0b8468', '#c92f66', '#b85f0c', '#8a5cf0', '#1d7f95', '#d99a12', '#566273'];
@@ -29,6 +29,7 @@ function overview() {
     ${links.map(l => `<a class="card study-launch" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener" data-link="${l.id}">
         <span class="ib lg violet">${icon('grad', 24)}</span><div class="grow"><b>${esc(l.name)}</b><span class="small muted">Lernen, Quiz, Karteikarten · öffnet in Claude</span></div>${icon('external', 18)}</a>`).join('')}
     <div class="row" style="margin:-4px 0 14px;justify-content:flex-end"><button class="btn plain sm" data-links>${icon('settings', 14)} Lern-Links verwalten</button></div>
+    ${todayPlan()}
     ${exams.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('clock', 'pink')}Klausuren</h2><span class="muted small">${exams.length} anstehend</span></div>
       <div class="cd-grid">${exams.slice(0, 4).map(s => { const n = daysUntil(s.examDate); return `<div class="cd" data-sedit="${s.id}" style="cursor:pointer;border-top:3px solid ${color(s)}"><div class="cd-n">${n === 0 ? 'Heute' : n}</div><div class="cd-u">${n === 0 ? '' : n === 1 ? 'Tag' : 'Tage'}</div>
         <div class="cd-t title">${esc(s.name)}</div><div class="meta">${esc(fmtDate(s.examDate, { weekday: 'short', day: 'numeric', month: 'short' }))}${s.examTime ? ` · ${esc(s.examTime)}` : ''}</div></div>`; }).join('')}</div></section>` : ''}
@@ -36,12 +37,23 @@ function overview() {
       ${subs.length ? `<p class="small muted" style="margin-top:0">Diese Woche gelernt: <b style="color:var(--text)">${fmtMin(wk)}</b> · nach dem Lernen auf +30 tippen</p>
       <ul class="list">${subs.map(s => { const w = weekMinutes(s.id); return `<li>
         <span class="subj-dot" style="background:${color(s)}"></span>
-        <div class="grow" data-sedit="${s.id}" style="cursor:pointer"><div class="title">${esc(s.name)}</div>
+        <div class="grow" data-sedit="${s.id}" style="cursor:pointer"><div class="title">${esc(s.name)}</div>${(p => p ? `<div class="bar thin" style="margin:5px 0 3px"><i style="width:${p.pct * 100}%;background:${color(s)}"></i></div><div class="meta">${fmtMin(p.done)} von ${p.goal / 60} Std.${p.left <= 0 ? ' · Lernziel erreicht' : p.perDay ? ` · <b>${fmtMin(p.perDay)} pro Tag</b> bis zur Klausur` : ''}</div>` : '')(plan(s))}
           <div class="meta">${s.grade != null ? `Note ${fmtNum(s.grade, 1)}` : s.examDate ? `${s.examDate < today() ? 'Klausur vorbei · Note eintragen' : `Klausur ${countTxt(s.examDate)}`}` : 'Kein Klausurtermin'} · ${w ? `${fmtMin(w)} diese Woche` : 'diese Woche noch nicht gelernt'}</div></div>
         <div class="stepper"><button class="icon-btn" data-learn="${s.id}:-15" aria-label="15 Minuten abziehen" ${w ? '' : 'disabled'}>${icon('minus', 16)}</button><button class="icon-btn add wide" data-learn="${s.id}:30" aria-label="30 Minuten gelernt">+30</button></div></li>`; }).join('')}</ul>`
       : `<div class="empty empty-cta">Noch keine Fächer. Leg deine Module an, z. B. Mathe oder Marketing, mit Klausurtermin.<button class="btn ghost sm" data-snew>Erstes Fach anlegen</button></div>`}
     </section>
     <div class="row" style="margin-top:12px"><a class="btn ghost sm" href="#/focus">${icon('clock', 15)} Fokus-Timer zum Lernen</a></div>`;
+}
+
+// Was heute ansteht: Fächer mit Lernziel und Klausur, nach Dringlichkeit
+function todayPlan() {
+  const items = ST().subjects.map(s => ({ s, p: plan(s), w: 0 })).filter(x => x.p && x.p.perDay && x.p.left > 0)
+    .map(x => ({ ...x, today: ST().log[today()]?.[x.s.id] || 0 }))
+    .sort((a, b) => a.p.days - b.p.days);
+  if (!items.length) return '';
+  return `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('target', 'green')}Heute lernen</h2></div>
+    <ul class="list">${items.map(({ s, p, today: t }) => `<li><span class="subj-dot" style="background:${color(s)}"></span><div class="grow"><div class="title">${esc(s.name)}</div><div class="meta">${t >= p.perDay ? '<span class="up">Tagesziel geschafft</span>' : `noch ${fmtMin(p.perDay - t)} heute`} · Klausur in ${p.days} Tag${p.days === 1 ? '' : 'en'}</div></div>
+      <span class="chip ${t >= p.perDay ? 'green' : ''}" style="white-space:nowrap">${t} / ${p.perDay} Min.</span></li>`).join('')}</ul></section>`;
 }
 
 function grades() {
@@ -70,11 +82,12 @@ export function editSubject(s) {
       { name: 'room', label: 'Raum', value: s?.room || '', placeholder: 'optional' },
       { name: 'ects', label: 'ECTS', type: 'number', step: '0.5', value: s?.ects ?? '' },
     ] },
+    { name: 'goalHours', label: 'Lernziel in Stunden (optional, z. B. 30)', type: 'number', step: '1', value: s?.goalHours ?? '' },
     { name: 'grade', label: 'Note (wenn schon da, z. B. 1,7)', type: 'number', step: '0.1', value: s?.grade ?? '' },
   ], d => {
     if (!d.name) return false;
     if (d.grade != null && (d.grade < 1 || d.grade > 5)) { toast('Die Note muss zwischen 1,0 und 5,0 liegen'); return false; }
-    const data = { name: d.name, examDate: d.examDate || '', examTime: d.examTime || '', room: d.room, ects: d.ects > 0 ? d.ects : null, grade: d.grade ?? null };
+    const data = { name: d.name, examDate: d.examDate || '', examTime: d.examTime || '', room: d.room, ects: d.ects > 0 ? d.ects : null, grade: d.grade ?? null, goalHours: d.goalHours > 0 ? d.goalHours : null };
     if (isNew) ST().subjects.push({ id: uid(), ...data }); else Object.assign(s, data);
     save(); refresh();
   }, { onDelete: isNew ? null : () => { ST().subjects = ST().subjects.filter(x => x.id !== s.id); save(); refresh(); } });

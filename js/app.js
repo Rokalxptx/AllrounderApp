@@ -273,8 +273,11 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17g';
+const APP_VERSION = '2026.12.17h';
 const WHATS_NEW = [
+  ['target', 'green', 'Lernziel pro Fach', 'Im Studium beim Fach ein Lernziel in Stunden eintragen: Die App rechnet aus, wie viel du bis zur Klausur pro Tag lernen solltest, und zeigt es im Briefing.'],
+  ['utensils', 'amber', 'Protein-Lücke', 'Reicht dein Essensplan heute nicht fürs Proteinziel, schlägt die App passende Snacks vor.'],
+  ['chart', 'green', 'Rückblick mit Lernzeit', 'Der Wochenrückblick zeigt jetzt auch Lernzeit und Fokus-Runden.'],
   ['grid', 'blue', 'Leiste selbst zusammenstellen', 'Unter Mehr → „Leiste anpassen“: z. B. Studium oder Finanzen statt Aktien in die untere Leiste holen. „Mehr“ ist jetzt nach Themen sortiert.'],
   ['clock', 'amber', 'Fokus-Timer fürs Studium', 'Wähle im Fokus-Timer ein Fach: Jede Fokus-Runde zählt automatisch als Lernzeit.'],
   ['wallet', 'green', 'Ausgaben mit einem Tipp', 'Was du öfter kaufst, erscheint unter dem Eingabefeld zum schnellen Wiederholen.'],

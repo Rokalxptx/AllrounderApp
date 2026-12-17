@@ -47,6 +47,7 @@ function todayView() {
         ${ring(bal.kcal, state.meals.goalKcal, 'kcal', `Ziel ${state.meals.goalKcal} kcal`)}
       </div>
       <p class="small muted" style="text-align:center;margin:10px 0 0">Hake ab, was du gegessen hast. ${bal.protein >= state.meals.goalProtein ? '<b style="color:var(--good)">Proteinziel erreicht.</b>' : `Noch ${Math.max(0, state.meals.goalProtein - bal.protein)} g bis zum Ziel.`}</p>
+      ${gapHint(plan[idx], k, bal)}
     </section>
     <section class="card" style="margin-bottom:14px">
       <div class="card-head"><h2>${badge('utensils', 'amber')}Mahlzeiten heute</h2><span class="muted small">${DOW_LONG[idx]}</span></div>
@@ -102,6 +103,17 @@ function planView() {
           </div>` : ''; }).join('')}</div>
         <div class="small muted" style="margin-top:8px">${tot.kcal} kcal · ${tot.carbs} g KH · ${tot.fat} g Fett</div>
       </section>`; }).join('')}</div>`;
+}
+
+// Reicht der Plan heute nicht fürs Proteinziel, passende Snacks vorschlagen
+function gapHint(day, k, bal) {
+  const planned = MEAL_SLOTS.reduce((a, sl) => a + (isEaten(k, sl.key) ? 0 : recipeById(day[sl.key])?.protein || 0), 0);
+  const gap = state.meals.goalProtein - bal.protein - planned;
+  if (gap < 10) return '';
+  const ids = new Set(Object.values(day));
+  const sug = allRecipes().filter(r => r.type === 'snack' && !ids.has(r.id)).sort((a, b) => Math.abs(a.protein - gap) - Math.abs(b.protein - gap)).slice(0, 3);
+  return `<div class="gap-hint"><span class="small">Mit deinem Plan fehlen heute noch <b>${gap} g</b> Protein. Passt dazu:</span>
+    <div class="chips" style="margin:6px 0 0">${sug.map(r => `<button class="chip" data-open="${r.id}">${esc(r.name)} · ${r.protein} g</button>`).join('')}</div></div>`;
 }
 
 // ---------- Rezepte ----------

@@ -37,3 +37,13 @@ export function average() {
 }
 
 export const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)} Std.${m % 60 ? ` ${m % 60} Min.` : ''}` : `${m} Min.`;
+
+// Lernziel: wie viel bis zur Klausur pro Tag noch nötig ist (Prüfungstag zählt nicht mit)
+export function plan(s) {
+  if (!(s.goalHours > 0)) return null;
+  const done = totalMinutes(s.id), goal = s.goalHours * 60, left = Math.max(0, goal - done);
+  const days = s.examDate && s.examDate > today() ? daysUntil(s.examDate) : null;
+  const todayMin = ST().log[today()]?.[s.id] || 0;
+  const leftAtStart = Math.max(0, goal - (done - todayMin)); // Tagesziel bleibt über den Tag stabil
+  return { done, goal, left, todayMin, pct: Math.min(1, done / goal), perDay: days && leftAtStart ? Math.max(5, Math.ceil(leftAtStart / days / 5) * 5) : null, days };
+}

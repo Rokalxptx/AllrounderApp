@@ -20,7 +20,7 @@ import { monthSummary, eur, M, nextCharge } from '../services/money.js';
 import { upcoming as upcomingBdays, bdaysOn, turning } from '../services/birthdays.js';
 import { G, pct, yearProgress } from '../services/goals.js';
 import { expiringSoon } from '../services/pantry.js';
-import { upcomingExams, ST, weekTotal, fmtMin } from '../services/study.js';
+import { upcomingExams, ST, weekTotal, fmtMin, plan } from '../services/study.js';
 
 function greeting() {
   const h = new Date().getHours();
@@ -61,6 +61,10 @@ function briefCard() {
   }
   const ex = upcomingExams(14);
   if (ex.length) { const e = ex[0], n = daysUntil(e.examDate); lines.push(`<li>${icon('grad', 16)}<span>Klausur <a href="#/study"><b>${esc(e.name)}</b></a> ${n === 0 ? `heute${e.examTime ? ` um ${esc(e.examTime)}` : ''}${e.room ? ` in ${esc(e.room)}` : ''}. Viel Erfolg!` : n === 1 ? `morgen${e.examTime ? ` um ${esc(e.examTime)}` : ''}.` : `in ${n} Tagen.`}${ex.length > 1 ? ` Danach: ${ex.slice(1, 3).map(x => esc(x.name)).join(', ')}.` : ''}</span></li>`); }
+  if (!evening) {
+    const todo = ST().subjects.map(x => ({ x, p: plan(x) })).filter(y => y.p?.perDay && y.p.todayMin < y.p.perDay && y.p.left > 0);
+    if (todo.length) lines.push(`<li>${icon('target', 16)}<span>Heute lernen: <a href="#/study">${todo.slice(0, 3).map(y => `${esc(y.x.name)} ${fmtMin(y.p.perDay - y.p.todayMin)}`).join(', ')}</a>.</span></li>`);
+  }
   const bd = bdaysOn(k);
   if (bd.length) lines.push(`<li>${icon('cake', 16)}<span><a href="#/birthdays"><b>${bd.map(x => esc(x.name)).join(', ')}</b></a> ${bd.length > 1 ? 'haben' : 'hat'} ${evening ? 'morgen' : 'heute'} Geburtstag${bd.length === 1 && turning(bd[0]) ? ` (wird ${turning(bd[0])})` : ''}.</span></li>`);
   const charges = M().subs.filter(x => nextCharge(x) === k);

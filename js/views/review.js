@@ -19,7 +19,9 @@ function stats(endOffset) {
   const trainings = (state.fitness?.sessions || []).filter(x => keys.includes(x.date)).length;
   const events = keys.reduce((a, k) => a + state.events.filter(e => occursOn(e, k)).length, 0);
   const spend = weekSpend(keys);
-  return { days, keys, todos, protein, water, habits, events, trainings, spend };
+  const study = keys.map(k => Object.values(state.study?.log?.[k] || {}).reduce((a, b) => a + b, 0));
+  const focus = keys.reduce((a, k) => a + (state.focus?.sessions?.[k] || 0), 0);
+  return { days, keys, todos, protein, water, habits, events, trainings, spend, study, focus };
 }
 
 const sum = a => a.reduce((x, y) => x + y, 0);
@@ -44,6 +46,10 @@ export function render(el) {
   if (s.trainings) lines.push(`Du hast <b>${s.trainings}× trainiert</b>${prev.trainings ? (s.trainings >= prev.trainings ? ', mindestens so oft wie in der Woche davor' : ', etwas seltener als in der Woche davor') : ''}.`);
   if (goalDays) lines.push(`An <b>${goalDays} von 7 Tagen</b> hast du dein Proteinziel erreicht.`);
   if (best?.n) lines.push(`Am besten lief „${esc(best.h.name)}“ mit <b>${best.n} von 7 Tagen</b>.`);
+  const stu = sum(s.study), stuPrev = sum(prev.study);
+  const hm = m => m >= 60 ? `${Math.floor(m / 60)} Std.${m % 60 ? ` ${m % 60} Min.` : ''}` : `${m} Min.`;
+  if (stu) lines.push(`Du hast <b>${hm(stu)}</b> gelernt${stuPrev ? (stu >= stuPrev ? ', mehr als in der Woche davor' : ', weniger als in der Woche davor') : ''}.`);
+  if (s.focus) lines.push(`<b>${s.focus} Fokus-Runde${s.focus === 1 ? '' : 'n'}</b> mit dem Timer.`);
   const sp = sum(s.spend), spPrev = sum(prev.spend);
   if (sp) lines.push(`Du hast <b>${eur(sp)}</b> ausgegeben${spPrev ? (sp <= spPrev ? `, ${eur(spPrev - sp)} weniger als in der Woche davor` : `, ${eur(sp - spPrev)} mehr als in der Woche davor`) : ''}.`);
   if (wAvg) lines.push(`Im Schnitt <b>${String(wAvg).replace('.', ',')} Gläser</b> Wasser am Tag.`);
@@ -62,6 +68,7 @@ export function render(el) {
       <section class="card"><div class="card-head"><h2>${badge('check', 'green')}Erledigte Aufgaben</h2></div>${bars(s.todos, 0, '', 'g')}${dayLbl}</section>
       <section class="card"><div class="card-head"><h2>${badge('dumbbell', 'amber')}Protein gegessen</h2></div>${bars(s.protein, state.meals.goalProtein, ' g', 'a')}${dayLbl}</section>
       <section class="card"><div class="card-head"><h2>${badge('drop', 'blue')}Wasser</h2></div>${bars(s.water, state.water.goal, '', 'b')}${dayLbl}</section>
+      ${stu ? `<section class="card"><div class="card-head"><h2>${badge('grad', 'violet')}Lernzeit</h2><span class="muted small">${hm(stu)}</span></div>${bars(s.study, 0, '', 'b')}${dayLbl}</section>` : ''}
       ${sp ? `<section class="card"><div class="card-head"><h2>${badge('wallet', 'green')}Ausgaben</h2><span class="muted small">${eur(sp)}</span></div>${bars(s.spend.map(v => Math.round(v)), 0, '', 'g')}${dayLbl}</section>` : ''}
       <section class="card"><div class="card-head"><h2>${badge('target', 'pink')}Gewohnheiten</h2></div>
         ${s.habits.length ? `<ul class="list">${s.habits.map(({ h, n }) => `<li><div class="grow"><div class="title">${esc(h.name)}</div><div class="bar" style="margin-top:6px"><i style="width:${Math.round(n / 7 * 100)}%"></i></div></div><span class="muted small">${n}/7</span></li>`).join('')}</ul>` : '<div class="empty">Noch keine Gewohnheiten. <a href="#/habits">Anlegen</a></div>'}
