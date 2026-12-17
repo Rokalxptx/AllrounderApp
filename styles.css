@@ -84,7 +84,7 @@ a { color: var(--accent); }
   .tabbar { display: none; }
   .sidebar {
     display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh;
-    width: 220px; padding: 24px 12px; border-right: 1px solid var(--line); background: var(--bg-2);
+    width: 220px; padding: 24px 12px; border-right: 1px solid var(--line); background: var(--bg-2); overflow-y: auto; scrollbar-width: thin;
   }
   .sidebar .brand { font-weight: 700; font-size: 18px; padding: 4px 12px 22px; display: flex; align-items: center; gap: 10px; letter-spacing: -.02em; }
   .sidebar .brand .i { color: var(--accent); }
@@ -652,3 +652,4 @@ kbd { display: inline-block; min-width: 44px; text-align: center; padding: 3px 8
 .cal-day .lbl.bday-lbl { background: rgba(219,39,119,.14); color: #db2777; }
 a.btn { text-decoration: none; }
 .cat-bars .bar > i { background: var(--accent); opacity: .75; }
+@media (min-width: 900px) and (max-height: 860px) { .sidebar a { padding: 7px 12px; } .sidebar .brand { padding-bottom: 14px; } }
