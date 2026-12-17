@@ -237,6 +237,7 @@ const WHATS_NEW = [
   ['calendar', '', 'Kalender als Liste', 'Neue Ansicht „Liste“ zeigt alles der nächsten 60 Tage. Die gewählte Ansicht bleibt gespeichert.'],
   ['sparkle', 'violet', 'Dein Design', 'Unter Einstellungen → Design: Farben, fertige Stile, Schrift, Textgröße und mehr.'],
   ['plus', 'green', 'Einfach eintippen', 'Plus-Taste: „Zahnarzt Freitag 15 Uhr“ wird automatisch ein Termin.'],
+  ['search', 'blue', 'Suche findet mehr', 'Jetzt auch Aktien und Einstellungen, z. B. „Design“ oder „Backup“.'],
   ['download', 'violet', 'Backup-Erinnerung', 'Ohne Sync erinnert dich die Startseite ab und zu daran, deine Daten zu sichern.'],
 ];
 function whatsNew() {

@@ -22,6 +22,7 @@ function load() {
     return deepMerge(defaults(), JSON.parse(raw));
   } catch (e) {
     console.warn('Speicher konnte nicht gelesen werden', e);
+    try { localStorage.setItem(KEY + '.defekt', localStorage.getItem(KEY)); } catch { /* */ }
     return defaults();
   }
 }

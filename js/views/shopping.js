@@ -5,6 +5,17 @@ import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { CATEGORIES, CAT_ICON, addItem, parseItem, fmtQty, frequent } from '../services/shopping.js';
 
+// Beim Einkaufen: Bildschirm an lassen
+let awake = null;
+async function toggleAwake() {
+  try {
+    if (awake) { await awake.release(); awake = null; }
+    else { awake = await navigator.wakeLock.request('screen'); awake.addEventListener('release', () => { awake = null; if (location.hash.startsWith('#/shopping')) refresh(); }); }
+  } catch { toast('Bildschirm-an wird hier nicht unterstützt'); awake = null; }
+  refresh();
+}
+addEventListener('hashchange', () => { if (awake && !location.hash.startsWith('#/shopping')) { awake.release(); awake = null; } });
+
 export function render(el) {
   const open = state.shopping.filter(i => !i.done);
   const done = state.shopping.filter(i => i.done);
@@ -15,7 +26,7 @@ export function render(el) {
 
   el.innerHTML = `
     <div class="page-head"><div><h1>Einkaufsliste</h1><p class="sub">${open.length} Artikel offen${done.length ? ` · ${done.length} im Wagen` : ''}</p></div>
-      <div class="row"><button class="btn ghost sm" data-share>${icon('share', 15)} Teilen</button></div></div>
+      <div class="row">${'wakeLock' in navigator ? `<button class="btn ${awake ? '' : 'ghost'} sm" data-awake aria-pressed="${!!awake}">${icon('sun', 15)} ${awake ? 'Bildschirm bleibt an' : 'Bildschirm an lassen'}</button>` : ''}<button class="btn ghost sm" data-share>${icon('share', 15)} Teilen</button></div></div>
     ${tip('shopping', 'Mehrere Artikel auf einmal mit Komma: <b>„Milch, 2 kg Kartoffeln, Brot“</b>. Die Liste sortiert sich selbst nach Supermarkt-Bereichen. Abhaken legt den Artikel „in den Wagen“.')}
     <form class="quick-add" data-quick><input id="shop-quick" type="text" placeholder="z. B. „2 kg Kartoffeln“ oder „Milch“" autocomplete="off" list="shop-suggest"><button class="btn" aria-label="Hinzufügen">${icon('plus', 18)}</button></form>
     ${freq.length ? `<div class="group-label" style="margin:2px 0 6px">Oft gekauft · antippen zum Hinzufügen</div><div class="chips">${freq.map(f => `<button class="chip" data-again="${esc(f.name)}">${icon('plus', 13)} ${esc(f.name)}</button>`).join('')}</div>` : ''}
@@ -53,6 +64,7 @@ function bind(el) {
     save(); refresh();
     el.querySelector('#shop-quick')?.focus();
   });
+  on(el, 'click', '[data-awake]', toggleAwake);
   on(el, 'click', '[data-again]', (e, t) => { const h = Object.values(state.shopHistory || {}).find(x => x.name === t.dataset.again); addItem({ name: t.dataset.again, category: h?.category }); save(); refresh(); toast(`${t.dataset.again} hinzugefügt`); });
   on(el, 'change', '[data-toggle]', (e, t) => {
     const i = state.shopping.find(x => x.id === t.dataset.toggle);
