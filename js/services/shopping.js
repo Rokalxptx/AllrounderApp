@@ -40,7 +40,23 @@ function normUnit(u) {
   return { 'stück': 'Stk', stk: 'Stk', packung: 'Pck', pck: 'Pck', dosen: 'Dose', dose: 'Dose', flaschen: 'Flasche', flasche: 'Flasche', el: 'EL', tl: 'TL', bund: 'Bund', becher: 'Becher' }[u] || u;
 }
 
+// Merkt sich, was du oft kaufst (für "Oft gekauft")
+export function remember(name, category) {
+  const h = (state.shopHistory ||= {});
+  const k = name.trim().toLowerCase(); if (!k) return;
+  const e = h[k] || { name: name.trim(), n: 0, category };
+  e.n++; e.last = Date.now(); e.name = name.trim(); if (category) e.category = category;
+  h[k] = e;
+}
+
+export function frequent(limit = 12) {
+  const open = new Set(state.shopping.filter(i => !i.done).map(i => i.name.toLowerCase()));
+  return Object.values(state.shopHistory || {}).filter(e => !open.has(e.name.toLowerCase()))
+    .sort((a, b) => (b.n - a.n) || (b.last - a.last)).slice(0, limit);
+}
+
 export function addItem({ name, qty = null, unit = '', category }) {
+  remember(name, category);
   const key = name.trim().toLowerCase();
   const existing = state.shopping.find(i => !i.done && i.name.toLowerCase() === key && (i.unit || '') === (unit || ''));
   if (existing) {

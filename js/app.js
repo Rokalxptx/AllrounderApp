@@ -3,7 +3,7 @@ import { $, esc, relDay } from './util.js';
 import { applySeason, applyMode } from './seasons.js';
 import { applyDesign } from './design.js';
 import { addFromText, previewHtml } from './services/capture.js';
-import { icon } from './icons.js';
+import { icon, badge } from './icons.js';
 import { setUndoHook, openSheet, formSheet, toast } from './ui.js';
 import { editTodo } from './views/todos.js';
 import { editEvent } from './views/calendar.js';
@@ -25,7 +25,10 @@ import * as search from './views/search.js';
 import * as focus from './views/focus.js';
 import { startStockScheduler, setAlertHook, checkAlerts } from './services/stocks.js';
 import { startReminders, notify } from './services/reminders.js';
-import { startSync } from './services/sync.js';
+import { startSync, isSetup as syncOn, syncNow } from './services/sync.js';
+import { initPullToRefresh } from './ptr.js';
+import { clearWeatherCache } from './services/weather.js';
+import { loadFeed } from './services/stocks.js';
 import { STATES } from './services/holidays.js';
 import { setCity } from './services/weather.js';
 import { today as todayKey } from './util.js';
@@ -174,6 +177,19 @@ startStockScheduler(() => { if (current && (current.mod === stocks || current.mo
 startReminders();
 focus.startFocusTicker();
 startSync(() => { applySeason(); applyMode(); applyDesign(); refresh(); });
+
+// Nach unten ziehen = alles neu laden
+initPullToRefresh(async () => {
+  clearWeatherCache();
+  await Promise.allSettled([loadFeed(), syncOn() ? syncNow() : null]);
+  refresh();
+  toast('Aktualisiert');
+});
+
+// Offline-Hinweis
+const off = document.createElement('div'); off.className = 'offline-pill'; off.textContent = 'Offline · Daten sind lokal gespeichert'; document.body.appendChild(off);
+const netState = () => document.body.classList.toggle('offline', !navigator.onLine);
+addEventListener('online', () => { netState(); toast('Wieder online'); }); addEventListener('offline', netState); netState();
 setUndoHook(() => { applySeason(); refresh(); });
 
 // Tageswechsel: Ansicht und Saison aktualisieren
@@ -202,6 +218,24 @@ function updateBadge() {
 }
 subscribe(updateBadge);
 updateBadge();
+
+// Was ist neu (einmal nach einem Update)
+const APP_VERSION = '2026.12.17';
+const WHATS_NEW = [
+  ['sparkle', 'violet', 'Dein Design', 'Unter Einstellungen → Design: 8 Farben, fertige Stile, Schrift, Textgröße, Ecken und Hintergrund.'],
+  ['plus', 'green', 'Einfach eintippen', 'Plus-Taste: „Zahnarzt Freitag 15 Uhr“ wird automatisch ein Termin, „Steuer morgen !!“ eine Aufgabe.'],
+  ['trend', 'green', 'Aktien unten in der Leiste', 'Neue Watchlist mit Suche, Kursverlauf, Details und Kursalarmen.'],
+  ['cart', 'blue', 'Oft gekauft', 'Häufige Artikel mit einem Tipp wieder auf die Einkaufsliste.'],
+  ['note', 'amber', 'Checklisten in Notizen', 'Mit „Liste“ anlegen und direkt abhaken. Notizen sind jetzt durchsuchbar.'],
+  ['refresh', '', 'Nach unten ziehen', 'Ganz oben nach unten ziehen lädt Kurse, Wetter und Sync neu.'],
+];
+function whatsNew() {
+  openSheet('Neu in deiner App', `<ul class="whatsnew">${WHATS_NEW.map(([ic, tone, t, d]) => `<li>${badge(ic, tone)}<div><b>${t}</b><span class="small muted">${d}</span></div></li>`).join('')}</ul>
+    <div class="actions"><button class="btn" data-close style="flex:1">Alles klar</button></div>`);
+}
+export const showWhatsNew = whatsNew;
+if (state.settings.onboarded && state.settings.seenVersion !== APP_VERSION) setTimeout(whatsNew, 900);
+state.settings.seenVersion = APP_VERSION; save({ touch: false });
 
 // Einrichtung beim ersten Start
 if (!state.settings.onboarded) setTimeout(onboarding, 400);

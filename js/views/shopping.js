@@ -3,7 +3,7 @@ import { esc, on } from '../util.js';
 import { formSheet, toast, withUndo, tip, registerSwipe } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
-import { CATEGORIES, CAT_ICON, addItem, parseItem, fmtQty } from '../services/shopping.js';
+import { CATEGORIES, CAT_ICON, addItem, parseItem, fmtQty, frequent } from '../services/shopping.js';
 
 export function render(el) {
   const open = state.shopping.filter(i => !i.done);
@@ -11,13 +11,16 @@ export function render(el) {
   const byCat = {};
   for (const i of open) (byCat[i.category] ||= []).push(i);
   const cats = CATEGORIES.filter(c => byCat[c]);
+  const freq = frequent(12);
 
   el.innerHTML = `
-    <div class="page-head"><div><h1>Einkaufsliste</h1><p class="sub">${open.length} Artikel offen</p></div>
+    <div class="page-head"><div><h1>Einkaufsliste</h1><p class="sub">${open.length} Artikel offen${done.length ? ` · ${done.length} im Wagen` : ''}</p></div>
       <div class="row"><button class="btn ghost sm" data-share>${icon('share', 15)} Teilen</button></div></div>
     ${tip('shopping', 'Mehrere Artikel auf einmal mit Komma: <b>„Milch, 2 kg Kartoffeln, Brot“</b>. Die Liste sortiert sich selbst nach Supermarkt-Bereichen. Abhaken legt den Artikel „in den Wagen“.')}
     <form class="quick-add" data-quick><input id="shop-quick" type="text" placeholder="z. B. „2 kg Kartoffeln“ oder „Milch“" autocomplete="off" list="shop-suggest"><button class="btn" aria-label="Hinzufügen">${icon('plus', 18)}</button></form>
-    <datalist id="shop-suggest">${[...new Set(state.shopping.map(i => i.name))].slice(0, 80).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    ${freq.length ? `<div class="group-label" style="margin:2px 0 6px">Oft gekauft · antippen zum Hinzufügen</div><div class="chips">${freq.map(f => `<button class="chip" data-again="${esc(f.name)}">${icon('plus', 13)} ${esc(f.name)}</button>`).join('')}</div>` : ''}
+    <datalist id="shop-suggest">${[...new Set([...state.shopping.map(i => i.name), ...Object.values(state.shopHistory || {}).map(e => e.name)])].slice(0, 150).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    ${done.length && open.length ? `<div class="progress" style="margin-bottom:12px"><i style="width:${Math.round(done.length / (done.length + open.length) * 100)}%"></i></div>` : ''}
     ${open.length ? cats.map(c => `<section class="card" style="margin-bottom:12px">
         <div class="card-head"><h2>${badge(...CAT_ICON[c])}${esc(c)}</h2><span class="muted small">${byCat[c].length}</span></div>
         <ul class="list">${byCat[c].sort((a, b) => a.name.localeCompare(b.name, 'de')).map(itemHtml).join('')}</ul>
@@ -50,6 +53,7 @@ function bind(el) {
     save(); refresh();
     el.querySelector('#shop-quick')?.focus();
   });
+  on(el, 'click', '[data-again]', (e, t) => { const h = Object.values(state.shopHistory || {}).find(x => x.name === t.dataset.again); addItem({ name: t.dataset.again, category: h?.category }); save(); refresh(); toast(`${t.dataset.again} hinzugefügt`); });
   on(el, 'change', '[data-toggle]', (e, t) => {
     const i = state.shopping.find(x => x.id === t.dataset.toggle);
     i.done = !i.done; save(); setTimeout(refresh, 180);

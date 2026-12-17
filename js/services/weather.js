@@ -34,6 +34,7 @@ const LS = 'hub.wx';
 export const usingDefault = () => state.settings.lat == null;
 
 // Gibt immer etwas zurück: live → zuletzt geladen → mitgelieferter Stand
+export const clearWeatherCache = () => { cache = null; };
 export async function getWeather() {
   const s = state.settings;
   const loc = s.lat == null ? DEFAULT : { city: s.city || 'Mein Ort', lat: s.lat, lon: s.lon };

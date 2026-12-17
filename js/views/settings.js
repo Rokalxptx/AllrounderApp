@@ -1,7 +1,7 @@
 import { state, save, exportData, importData, resetAll } from '../store.js';
 import { esc, on, dkey } from '../util.js';
 import { toast, ask } from '../ui.js';
-import { refresh } from '../app.js';
+import { refresh, showWhatsNew } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { SEASONS, detectSeason, applySeason } from '../seasons.js';
 import { THEMES, FONTS, SIZES, RADII, BGS, DENSITY, PRESETS, designDefaults, applyDesign } from '../design.js';
@@ -25,6 +25,7 @@ export function render(el) {
         <h2 style="margin-bottom:14px">${badge('settings')}Allgemein</h2>
         <label class="field"><span>Dein Name</span><input type="text" id="set-name" value="${esc(s.name)}"></label>
         <label class="field row nowrap"><input type="checkbox" id="set-tips" ${s.tipsOff ? '' : 'checked'}> <span style="margin:0">Tipps anzeigen</span></label>
+        <button class="btn ghost sm" data-whatsnew style="margin-bottom:10px">${icon('sparkle', 15)} Was ist neu?</button>
         <label class="field"><span>Startseite beim Öffnen</span><select id="set-start">${[['', 'Start'], ['calendar', 'Kalender'], ['todos', 'Aufgaben'], ['shopping', 'Einkauf'], ['meals', 'Essen'], ['stocks', 'Aktien'], ['last', 'Zuletzt geöffnete Seite']].map(([k, l]) => `<option value="${k}" ${(s.startPage || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       </section>
 
@@ -172,6 +173,7 @@ function bind(el) {
   on(el, 'change', '[data-dzc]', (e, t) => setDesign({ [t.dataset.dzc]: t.checked }));
   on(el, 'click', '[data-preset]', (e, t) => { const { label, ...p } = PRESETS[t.dataset.preset]; setDesign(p); toast(`Stil „${label}“ übernommen`); });
   on(el, 'click', '[data-dreset]', () => { setDesign({ ...designDefaults }); toast('Design zurückgesetzt'); });
+  on(el, 'click', '[data-whatsnew]', () => showWhatsNew());
   on(el, 'change', '#set-start', (e, t) => { s.startPage = t.value; save(); });
   on(el, 'change', '#set-seasonal', (e, t) => { s.seasonal = t.checked; save(); applySeason(); refresh(); });
   on(el, 'change', '#set-season', (e, t) => { s.seasonOverride = t.value; save(); applySeason(); });

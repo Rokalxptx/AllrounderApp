@@ -258,7 +258,7 @@ label.field > span, div.field > span { display: block; font-size: 13px; color: v
 
 /* Notizen */
 .notes { columns: 2 220px; column-gap: 12px; }
-.note { break-inside: avoid; margin-bottom: 12px; cursor: pointer; white-space: pre-wrap; }
+.note { break-inside: avoid; margin-bottom: 12px; cursor: pointer; }
 .note h3 { margin: 0 0 4px; font-size: 15.5px; }
 
 /* Sheet (Modal) */
@@ -533,3 +533,17 @@ label.field.row input[type=checkbox] { width: 20px; height: 20px; accent-color: 
 .nl-chip { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 2px 9px; font-weight: 600; font-size: 12.5px; }
 .capture input { font-size: 16px; }
 @media (max-width: 520px) { .hide-sm { display: none; } }
+.progress { height: 6px; border-radius: 99px; background: var(--bg-2); overflow: hidden; } .progress i { display: block; height: 100%; background: var(--good); border-radius: 99px; transition: width .3s; }
+.ncheck { display: flex; align-items: flex-start; gap: 8px; padding: 3px 0; cursor: pointer; }
+.ncheck input { width: 17px; height: 17px; margin: 1px 0 0; accent-color: var(--accent); flex: none; pointer-events: none; }
+.ncheck.done span { text-decoration: line-through; color: var(--muted); }
+.ptr { position: fixed; top: calc(var(--safe-t) + 6px); left: 50%; z-index: 40; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--card); color: var(--muted); box-shadow: 0 4px 16px rgba(0,0,0,.12); border: 1px solid var(--line); transform: translate(-50%, -50px); opacity: 0; transition: opacity .15s; pointer-events: none; }
+.ptr.ready { color: var(--accent); }
+.ptr.spin svg { animation: spin .8s linear infinite; }
+.offline-pill { position: fixed; top: calc(var(--safe-t) + 8px); left: 50%; transform: translateX(-50%); z-index: 45; background: var(--text); color: var(--bg); font-size: 12.5px; font-weight: 600; padding: 5px 12px; border-radius: 99px; display: none; }
+body.offline .offline-pill { display: block; }
+.whatsnew { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.whatsnew li { display: flex; gap: 12px; align-items: flex-start; }
+.whatsnew li > div { display: flex; flex-direction: column; gap: 2px; }
+.note .nbody > div { white-space: pre-wrap; }
