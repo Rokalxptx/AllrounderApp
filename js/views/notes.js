@@ -1,6 +1,6 @@
 import { state, save, uid } from '../store.js';
 import { esc, timeAgo, on } from '../util.js';
-import { formSheet, withUndo } from '../ui.js';
+import { formSheet } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 
@@ -62,6 +62,6 @@ export function editNote(note, preset = {}) {
     if (isNew) state.notes.push({ id: uid(), ...data, updatedAt: Date.now() });
     else Object.assign(note, data, { updatedAt: Date.now() });
     save(); refresh();
-  }, { onDelete: isNew ? null : () => { withUndo('Notiz gelöscht', () => { state.notes = state.notes.filter(x => x.id !== note.id); }); refresh(); } });
+  }, { onDelete: isNew ? null : () => { state.notes = state.notes.filter(x => x.id !== note.id); refresh(); } });
   setTimeout(() => { const ta = document.querySelector('.sheet textarea'); if (ta) ta.style.minHeight = '220px'; });
 }

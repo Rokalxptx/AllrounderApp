@@ -20,6 +20,8 @@ const PAGES = [
   ['Wetter-Ort', 'wetter stadt ort standort', '#/settings', 'cloudsun'],
   ['Mitteilungen', 'mitteilung benachrichtigung erinnerung push', '#/settings', 'bell'],
   ['Proteinziel und Kalorien', 'protein kalorien ziel ernährung portionen', '#/settings', 'dumbbell'],
+  ['Fitness und Training', 'fitness training sport gym trainingsplan workout übung gewicht körper maße abnehmen muskel', '#/fitness', 'dumbbell'],
+  ['Nachrichten', 'nachrichten news tagesschau schlagzeilen sport politik welt', '#/news', 'news'],
   ['Wochenrückblick', 'rückblick statistik woche zahlen', '#/review', 'chart'],
   ['Fokus-Timer', 'fokus timer pomodoro konzentration', '#/focus', 'clock'],
   ['Gewohnheiten und Wasser', 'gewohnheit habit wasser trinken', '#/habits', 'target'],

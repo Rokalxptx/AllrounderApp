@@ -15,8 +15,9 @@ function stats(endOffset) {
   const protein = keys.map(k => state.meals.plans[weekKey(new Date(k + 'T12:00'))] ? dayBalance(k).protein : 0);
   const water = keys.map(k => state.water.log[k] || 0);
   const habits = state.habits.map(h => ({ h, n: keys.filter(k => h.log?.[k]).length }));
+  const trainings = (state.fitness?.sessions || []).filter(x => keys.includes(x.date)).length;
   const events = keys.reduce((a, k) => a + state.events.filter(e => occursOn(e, k)).length, 0);
-  return { days, keys, todos, protein, water, habits, events };
+  return { days, keys, todos, protein, water, habits, events, trainings };
 }
 
 const sum = a => a.reduce((x, y) => x + y, 0);
@@ -38,6 +39,7 @@ export function render(el) {
   const best = [...s.habits].sort((a, b) => b.n - a.n)[0];
   const lines = [];
   if (td) lines.push(`Du hast <b>${td} Aufgabe${td > 1 ? 'n' : ''}</b> erledigt${tdPrev ? (td >= tdPrev ? ', mehr als in der Woche davor' : ', etwas weniger als in der Woche davor') : ''}.`);
+  if (s.trainings) lines.push(`Du hast <b>${s.trainings}× trainiert</b>${prev.trainings ? (s.trainings >= prev.trainings ? ', mindestens so oft wie in der Woche davor' : ', etwas seltener als in der Woche davor') : ''}.`);
   if (goalDays) lines.push(`An <b>${goalDays} von 7 Tagen</b> hast du dein Proteinziel erreicht.`);
   if (best?.n) lines.push(`Am besten lief „${esc(best.h.name)}“ mit <b>${best.n} von 7 Tagen</b>.`);
   if (wAvg) lines.push(`Im Schnitt <b>${String(wAvg).replace('.', ',')} Gläser</b> Wasser am Tag.`);
@@ -49,7 +51,7 @@ export function render(el) {
     <div class="kpi-tiles">
       <div class="card"><div class="meta">Erledigt</div><div class="kpi">${td}</div>${delta(td, tdPrev)}</div>
       <div class="card"><div class="meta">Ø Protein</div><div class="kpi">${pAvg} g</div><span class="small muted">Ziel ${state.meals.goalProtein} g</span></div>
-      <div class="card"><div class="meta">Termine</div><div class="kpi">${s.events}</div></div>
+      <div class="card"><div class="meta">Trainings</div><div class="kpi">${s.trainings}</div>${delta(s.trainings, prev.trainings)}</div>
       <div class="card"><div class="meta">Ø Wasser</div><div class="kpi">${String(wAvg).replace('.', ',')}</div><span class="small muted">Gläser am Tag</span></div>
     </div>
     <div class="grid cols-2" style="margin-top:14px">

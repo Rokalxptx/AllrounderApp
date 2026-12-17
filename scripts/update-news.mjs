@@ -29,8 +29,11 @@ export function parseFeed(xml, source) {
     const raw = b.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
     const image = (raw.match(/<enclosure[^>]*url="([^"]+\.(?:jpe?g|png|webp)[^"]*)"/i) || raw.match(/<media:(?:content|thumbnail)[^>]*url="([^"]+)"/i) || raw.match(/<img[^>]*src="(https:[^"]+)"/i) || [])[1] || null;
     const t = Date.parse(date);
-    return { title, url: url.trim(), source, datetime: isNaN(t) ? null : t, image: image ? image.replace(/&amp;/g, '&') : null };
-  }).filter(x => x.title && /^https:\/\//.test(x.url));
+    const img = image ? image.replace(/&amp;/g, '&').replace(/([?&])width=\d+/, '$1width=640') : null;
+    return { title, url: url.trim(), source, datetime: isNaN(t) ? null : t, image: img };
+  }).filter(x => x.title && /^https:\/\//.test(x.url))
+    // Sendungs-Videos (z. B. "tagesschau in 100 Sekunden") sind keine Schlagzeilen
+    .filter(x => !/^(tagesschau|tagesthemen|nachtmagazin|wirtschaft vor acht|tagesschau in 100 sekunden|tagesschau24)\b/i.test(x.title) && !/\/video\/video-|tagesschau_in_100_sekunden/.test(x.url));
 }
 
 async function get(url) {

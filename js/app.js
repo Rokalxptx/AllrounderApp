@@ -22,6 +22,9 @@ import * as habits from './views/habits.js';
 import * as settings from './views/settings.js';
 import * as more from './views/more.js';
 import * as review from './views/review.js';
+import * as news from './views/news.js';
+import * as fitness from './views/fitness.js';
+import { loadNews } from './services/news.js';
 import * as search from './views/search.js';
 import * as focus from './views/focus.js';
 import { startStockScheduler, setAlertHook, checkAlerts } from './services/stocks.js';
@@ -44,6 +47,8 @@ const ROUTES = {
   mail: { mod: mail, label: 'E-Mails', ico: 'mail' },
   notes: { mod: notes, label: 'Notizen', ico: 'note' },
   habits: { mod: habits, label: 'Gewohnheiten', ico: 'target' },
+  fitness: { mod: fitness, label: 'Fitness', ico: 'dumbbell' },
+  news: { mod: news, label: 'Nachrichten', ico: 'news' },
   focus: { mod: focus, label: 'Fokus', ico: 'clock' },
   review: { mod: review, label: 'Rückblick', ico: 'chart' },
   search: { mod: search, label: 'Suche', ico: 'search' },
@@ -185,13 +190,16 @@ navigate();
 setAlertHook(() => checkAlerts(notify));
 startStockScheduler(() => { if (current && (current.mod === stocks || current.mod === dashboard)) refresh(); });
 startReminders();
+// Nachrichten laden und alle 20 Min. prüfen
+const newsTick = () => loadNews().then(() => { if (current && (current.mod === news || current.mod === dashboard)) refresh(); });
+newsTick(); setInterval(newsTick, 20 * 60 * 1000);
 focus.startFocusTicker();
 startSync(() => { applySeason(); applyMode(); applyDesign(); refresh(); });
 
 // Nach unten ziehen = alles neu laden
 initPullToRefresh(async () => {
   clearWeatherCache();
-  await Promise.allSettled([loadFeed(), syncOn() ? syncNow() : null]);
+  await Promise.allSettled([loadFeed(), loadNews(true), syncOn() ? syncNow() : null]);
   refresh();
   toast('Aktualisiert');
 });
@@ -230,15 +238,14 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17b';
+const APP_VERSION = '2026.12.17c';
 const WHATS_NEW = [
-  ['utensils', 'amber', 'Kochmodus', 'Im Rezept „Kochmodus starten“: Schritt für Schritt in großer Schrift, der Bildschirm bleibt an.'],
-  ['chart', 'green', 'Wochenrückblick', 'Unter Mehr → Rückblick: erledigte Aufgaben, Protein, Wasser und Gewohnheiten der Woche.'],
-  ['calendar', '', 'Kalender als Liste', 'Neue Ansicht „Liste“ zeigt alles der nächsten 60 Tage. Die gewählte Ansicht bleibt gespeichert.'],
-  ['sparkle', 'violet', 'Dein Design', 'Unter Einstellungen → Design: Farben, fertige Stile, Schrift, Textgröße und mehr.'],
-  ['plus', 'green', 'Einfach eintippen', 'Plus-Taste: „Zahnarzt Freitag 15 Uhr“ wird automatisch ein Termin.'],
-  ['search', 'blue', 'Suche findet mehr', 'Jetzt auch Aktien und Einstellungen, z. B. „Design“ oder „Backup“.'],
-  ['download', 'violet', 'Backup-Erinnerung', 'Ohne Sync erinnert dich die Startseite ab und zu daran, deine Daten zu sichern.'],
+  ['sunrise', 'amber', 'Dein Tag auf einen Blick', 'Oben auf der Startseite: Wetter, Termine, Aufgaben, Training, Börse und Schlagzeilen. Abends als Ausblick auf morgen.'],
+  ['dumbbell', 'amber', 'Fitness', 'Unter Mehr → Fitness: fertigen Trainingsplan wählen, Trainings abhaken, Gewichte mitschreiben.'],
+  ['scale', 'blue', 'Gewicht und Maße', 'Im Fitness-Bereich unter „Körper“: Verlauf als Diagramm und das passende Proteinziel zu deinem Gewicht.'],
+  ['news', 'blue', 'Nachrichten', 'Schlagzeilen aus Deutschland, Welt, Wirtschaft, Tech und Sport, alle 2 Stunden neu.'],
+  ['utensils', 'amber', 'Kochmodus', 'Im Rezept „Kochmodus starten“: Schritt für Schritt, der Bildschirm bleibt an.'],
+  ['chart', 'green', 'Wochenrückblick', 'Unter Mehr → Rückblick: deine Woche in Zahlen, jetzt auch mit Trainings.'],
 ];
 function whatsNew() {
   openSheet('Neu in deiner App', `<ul class="whatsnew">${WHATS_NEW.map(([ic, tone, t, d]) => `<li>${badge(ic, tone)}<div><b>${t}</b><span class="small muted">${d}</span></div></li>`).join('')}</ul>

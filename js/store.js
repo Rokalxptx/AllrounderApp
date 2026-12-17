@@ -12,6 +12,7 @@ const defaults = () => ({
   notes: [],         // {id, title, body, pinned, updatedAt}
   habits: [],        // {id, name, emoji, log: {'YYYY-MM-DD': true}}
   water: { goal: 8, log: {} },
+  fitness: { workouts: [], plan: {}, sessions: [], body: [], goalWeight: null },
   settings: { mode: 'auto', seasonal: true, seasonOverride: 'auto', city: '', lat: null, lon: null, name: 'Robin', notifications: false },
 });
 

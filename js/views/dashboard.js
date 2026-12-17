@@ -13,6 +13,9 @@ import { openRecipe } from './meals.js';
 import { editEvent } from './calendar.js';
 import { toggleTodo } from './todos.js';
 import { habitIcon } from './habits.js';
+import { buildBriefing } from '../services/briefing.js';
+import { topNews, newsFeed, NEWS_LABELS } from '../services/news.js';
+import { F, plannedFor, sessionOn, weekSessions, latestBody } from '../services/fitness.js';
 
 function greeting() {
   const h = new Date().getHours();
@@ -27,6 +30,62 @@ function greeting() {
 
 export function eventsOn(k) {
   return state.events.filter(e => occursOn(e, k)).sort((a, b) => (a.allDay ? '' : a.time || '').localeCompare(b.allDay ? '' : b.time || ''));
+}
+
+// Morgen-Briefing: der Tag in ein paar Sätzen
+function briefCard() {
+  const h = new Date().getHours();
+  const evening = h >= 17;
+  const k = evening ? dkey(addDays(new Date(), 1)) : today();
+  const nowHm = new Date().toTimeString().slice(0, 5);
+  const evs = eventsOn(k).filter(e => evening || e.allDay || !e.time || (e.endTime || e.time) >= nowHm);
+  const tds = state.todos.filter(t => !t.done && (evening ? t.due === k : (!t.due || t.due <= k)));
+  const over = state.todos.filter(t => !t.done && t.due && t.due < today()).length;
+  const important = tds.filter(t => t.priority === 3).slice(0, 2);
+  const title = h < 11 ? 'Dein Morgen-Briefing' : evening ? 'Ausblick auf morgen' : 'Dein Tag im Überblick';
+  const lines = [];
+  lines.push(`<li id="brief-wx">${icon('cloudsun', 16)}<span class="muted">Wetter wird geladen …</span></li>`);
+  const first = evs.find(e => !e.allDay && e.time);
+  lines.push(`<li>${icon('calendar', 16)}<span>${evs.length ? `<b>${evs.length} Termin${evs.length > 1 ? 'e' : ''}</b>${first ? `, ${evening ? 'der erste' : 'als Nächstes'} um ${esc(first.time)}: ${esc(first.title)}` : `: ${esc(evs[0].title)}`}.` : `Keine Termine ${evening ? 'morgen' : 'mehr heute'}.`}</span></li>`);
+  lines.push(`<li>${icon('check', 16)}<span>${tds.length ? `<b>${tds.length} Aufgabe${tds.length > 1 ? 'n' : ''}</b> ${evening ? 'für morgen' : 'offen'}${over ? `, davon ${over} überfällig` : ''}.${important.length ? ` Wichtig: ${important.map(t => esc(t.title)).join(', ')}.` : ''}` : evening ? 'Für morgen ist keine Aufgabe fällig.' : 'Keine offenen Aufgaben. Stark!'}</span></li>`);
+  const f = F();
+  if (f.workouts.length) {
+    const d = evening ? addDays(new Date(), 1) : new Date();
+    const w = plannedFor(d), done = !evening && sessionOn(today());
+    lines.push(`<li>${icon('dumbbell', 16)}<span>${done ? `Training „${esc(done.name)}“ erledigt.` : w ? `Training ${evening ? 'morgen' : 'heute'}: <a href="#/fitness"><b>${esc(w.name)}</b></a>.` : `${evening ? 'Morgen' : 'Heute'} ist Ruhetag.`}</span></li>`);
+  }
+  const b = buildBriefing();
+  const dax = state.stocks.quotes['^GDAXI'];
+  if (b.items.length) lines.push(`<li>${icon('trend', 16)}<span>Börse: <a href="#/stocks">${esc(b.headline)}</a>${dax ? `, DAX <b class="${dax.pct >= 0 ? 'up' : 'down'}">${dax.pct >= 0 ? '+' : '−'}${fmtNum(Math.abs(dax.pct))} %</b>` : ''}.</span></li>`);
+  const news = topNews(3);
+  return `<section class="card brief-day" data-card="brief">
+    <div class="card-head"><h2>${badge(h < 11 ? 'sunrise' : evening ? 'moon' : 'sun', 'amber')}${title}</h2><span class="muted small">${esc(new Date(k + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }))}</span></div>
+    <ul class="brief-list">${lines.join('')}</ul>
+    ${news.length ? `<div class="group-label">Schlagzeilen</div><ul class="brief-list news-mini">${news.map(n => `<li>${icon('news', 16)}<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a></li>`).join('')}</ul><div class="small" style="margin-top:6px"><a href="#/news" style="font-weight:600;text-decoration:none">Alle Nachrichten ${icon('right', 13)}</a></div>` : ''}
+  </section>`;
+}
+
+function fitnessCard() {
+  const f = F();
+  const b = latestBody();
+  if (!f.workouts.length) return `<section class="card" data-card="fitness"><div class="card-head"><h2>${badge('dumbbell', 'amber')}Fitness</h2><a href="#/fitness">Öffnen</a></div>
+    <div class="empty empty-cta">Noch kein Trainingsplan. In einer Minute eingerichtet.<a class="btn ghost sm" href="#/fitness">Plan wählen</a></div></section>`;
+  const done = sessionOn(today()), w = plannedFor();
+  const week = weekSessions();
+  return `<section class="card" data-card="fitness"><div class="card-head"><h2>${badge('dumbbell', 'amber')}Fitness</h2><a href="#/fitness">Öffnen</a></div>
+    <div class="row nowrap" style="gap:10px;margin-bottom:10px"><div class="grow"><div class="meta">Heute</div><div class="title" style="font-weight:600">${done ? `${esc(done.name)} erledigt` : w ? esc(w.name) : 'Ruhetag'}</div></div>
+      ${!done && w ? `<a class="btn sm" href="#/fitness">Starten</a>` : done ? `<span class="chip green">${icon('check', 13)} Erledigt</span>` : ''}</div>
+    <div class="fweek mini">${week.map(({ k: d, s }, i) => `<div class="fday ${s ? 'done' : ''} ${d === today() ? 'today' : ''}"><span class="meta">${DOW[i]}</span><span class="dot-lg">${s ? icon('check', 12) : ''}</span></div>`).join('')}</div>
+    ${b?.weight ? `<div class="small muted" style="margin-top:8px">Gewicht ${fmtNum(b.weight, Number.isInteger(b.weight) ? 0 : 1)} kg · eingetragen ${esc(relDay(b.date))}</div>` : ''}
+  </section>`;
+}
+
+function newsCard() {
+  const f = newsFeed();
+  const items = (f?.cats?.top?.length ? f.cats.top : topNews(5)).slice(0, 4);
+  return `<section class="card" data-card="news"><div class="card-head"><h2>${badge('news', 'blue')}Nachrichten</h2><a href="#/news">Alle</a></div>
+    ${items.length ? `<ul class="list">${items.map(n => `<li><a class="grow news-link" href="${esc(n.url)}" target="_blank" rel="noopener"><div class="title">${esc(n.title)}</div><div class="meta">${esc(n.source || '')}${n.datetime ? ` · ${timeAgo(n.datetime)}` : ''}</div></a></li>`).join('')}</ul>` : '<div class="empty">Nachrichten werden geladen …</div>'}
+  </section>`;
 }
 
 // Erinnerung, die Daten zu sichern (nur ohne Sync und wenn schon etwas drin ist)
@@ -85,6 +144,9 @@ export function render(el) {
     <div class="quick-actions">${[['todo', 'check', 'Aufgabe'], ['event', 'calendar', 'Termin'], ['shop', 'cart', 'Einkauf'], ['note', 'note', 'Notiz']].map(([k, ic, l]) => `<button type="button" data-qa="${k}">${badge(ic, k === 'todo' ? 'green' : k === 'shop' ? 'blue' : k === 'note' ? 'amber' : '')}${l}</button>`).join('')}</div>
     ${backupHint()}
     <div class="grid cols-2" id="dash-grid">
+      ${briefCard()}
+      ${fitnessCard()}
+      ${newsCard()}
       <section class="card" data-card="today">
         <div class="card-head"><h2>${badge('calendar')}Heute</h2><a href="#/calendar">Kalender</a></div>
         ${hol ? `<div class="chip green" style="margin-bottom:8px">${esc(hol.name)}</div>` : ''}
@@ -165,7 +227,7 @@ async function loadWeather(el) {
   const w = await getWeather().catch(() => null);
   if (!box.isConnected) return;
   const card = el.querySelector('#wx-card');
-  if (!w) { if (card) card.innerHTML = `<div class="card-head"><h2>${badge('cloudsun', 'blue')}Wetter</h2></div><div class="empty">Gerade keine Verbindung. Das Wetter erscheint, sobald du wieder online bist.</div>`; return; }
+  if (!w) { el.querySelector('#brief-wx')?.remove(); if (card) card.innerHTML = `<div class="card-head"><h2>${badge('cloudsun', 'blue')}Wetter</h2></div><div class="empty">Gerade keine Verbindung. Das Wetter erscheint, sobald du wieder online bist.</div>`; return; }
   const d = fromToday(w);
   const where = `${esc(w.city)}${usingDefault() ? ' · <a href="#/settings">Ort ändern</a>' : ''}`;
   const stand = w.stale ? `Stand ${timeAgo(w.at)}` : '';
@@ -177,15 +239,25 @@ async function loadWeather(el) {
       ${stand ? `<p class="small muted" style="margin:8px 0 0">${stand}, wird automatisch aktualisiert, sobald eine Verbindung besteht.</p>` : ''}`;
   }
   const code = d.time.length ? (w.stale ? d.weather_code[0] : w.data.current.weather_code) : w.data.current.weather_code;
+  const bw = el.querySelector('#brief-wx');
+  if (bw && d.time.length) {
+    const i = new Date().getHours() >= 17 && d.time.length > 1 ? 1 : 0;
+    const rain = d.precipitation_probability_max?.[i] ?? 0;
+    bw.innerHTML = `${icon(wxIcon(d.weather_code[i]), 16)}<span>${i ? 'Morgen' : 'Heute'} ${esc(wxText(d.weather_code[i]).toLowerCase())}, ${Math.round(d.temperature_2m_min[i])} bis ${Math.round(d.temperature_2m_max[i])}°${rain >= 40 ? `, Regen wahrscheinlich (${rain} %). Schirm einpacken.` : rain >= 20 ? `, Regenrisiko ${rain} %.` : '.'}</span>`;
+  } else if (bw) bw.remove();
   const temp = w.stale && d.time.length ? Math.round(d.temperature_2m_max[0]) : Math.round(w.data.current.temperature_2m);
   box.innerHTML = `<a href="#/settings" style="color:#fff;text-decoration:none;display:block">
     <div class="row nowrap" style="gap:8px;justify-content:flex-end">${icon(wxIcon(code), 24)}<span class="t">${temp}°</span></div>
     <div class="small" style="opacity:.8;white-space:nowrap">${esc(wxText(code))} · ${esc(w.city)}</div></a>`;
 }
 
-export const CARDS = { today: 'Heute & Demnächst', todos: 'Aufgaben', meals: 'Essen heute', shopping: 'Einkaufsliste', stocks: 'Börsen-Briefing', weather: 'Wetter', mail: 'Wichtige E-Mails', countdown: 'Countdowns', water: 'Wasser', habits: 'Gewohnheiten' };
-const DEFAULT_ORDER = ['today', 'todos', 'weather', 'meals', 'shopping', 'stocks', 'countdown', 'mail', 'water', 'habits'];
-const order = () => { const o = (state.settings.dashOrder || []).filter(k => CARDS[k]); return [...o, ...DEFAULT_ORDER.filter(k => !o.includes(k))]; };
+export const CARDS = { brief: 'Dein Tag (Briefing)', today: 'Heute & Demnächst', fitness: 'Fitness', news: 'Nachrichten', todos: 'Aufgaben', meals: 'Essen heute', shopping: 'Einkaufsliste', stocks: 'Börsen-Briefing', weather: 'Wetter', mail: 'Wichtige E-Mails', countdown: 'Countdowns', water: 'Wasser', habits: 'Gewohnheiten' };
+const DEFAULT_ORDER = ['brief', 'today', 'todos', 'weather', 'fitness', 'meals', 'shopping', 'stocks', 'news', 'countdown', 'mail', 'water', 'habits'];
+const order = () => {
+  const o = (state.settings.dashOrder || []).filter(k => CARDS[k]);
+  if (o.length && !o.includes('brief')) o.unshift('brief'); // Briefing für bestehende Nutzer oben einfügen
+  return [...o, ...DEFAULT_ORDER.filter(k => !o.includes(k))];
+};
 
 function arrange(el) {
   const grid = el.querySelector('#dash-grid'); if (!grid) return;

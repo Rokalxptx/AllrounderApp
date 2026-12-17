@@ -160,7 +160,7 @@ export function editTodo(todo, preset = {}) {
     if (isNew) state.todos.push({ id: uid(), done: false, createdAt: Date.now(), ...data });
     else Object.assign(todo, data);
     save(); refresh();
-  }, { onDelete: isNew ? null : () => { withUndo('Aufgabe gelöscht', () => { state.todos = state.todos.filter(x => x.id !== todo.id); }); refresh(); } });
+  }, { onDelete: isNew ? null : () => { state.todos = state.todos.filter(x => x.id !== todo.id); refresh(); } });
   // Schnellwahl fürs Datum
   const di = document.querySelector('.sheet input[name=due]');
   if (di) {
