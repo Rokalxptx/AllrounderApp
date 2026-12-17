@@ -1,11 +1,14 @@
 import { state } from '../store.js';
-import { badge } from '../icons.js';
-import { esc, daysUntil } from '../util.js';
+import { badge, icon } from '../icons.js';
+import { esc, daysUntil, today } from '../util.js';
 import { monthSummary, eur } from '../services/money.js';
 import { upcoming } from '../services/birthdays.js';
 import { low } from '../services/pantry.js';
 import { upcomingExams } from '../services/study.js';
+import { tabList } from '../app.js';
+import { editTabs } from './settings.js';
 
+// Alle Bereiche, in Gruppen. Was schon unten in der Leiste steht, wird hier ausgeblendet.
 export function render(el) {
   const important = state.mail.messages.filter(m => m.score >= 2 && m.unread).length;
   const ms = monthSummary();
@@ -13,22 +16,40 @@ export function render(el) {
   const openGoals = state.goals.filter(g => !g.done && g.year === new Date().getFullYear()).length;
   const nb = upcoming(60)[0];
   const lowN = state.pantry.filter(low).length;
-  const tiles = [
-    ['#/fitness', 'dumbbell', 'amber', 'Fitness', 'Training, Gewicht, Maße'],
-    ['#/news', 'news', 'blue', 'Nachrichten', 'Deutschland, Welt, Sport'],
-    ['#/study', 'grad', 'violet', 'Studium', nx ? `${esc(nx.name)} ${daysUntil(nx.examDate) === 0 ? 'heute' : `in ${daysUntil(nx.examDate)} T.`}` : 'Klausur-Arena & Noten'],
-    ['#/money', 'wallet', 'green', 'Finanzen', ms.budget ? `${eur(ms.total, 0)} von ${eur(ms.budget, 0)}` : 'Ausgaben & Abos'],
-    ['#/goals', 'flag', 'green', 'Ziele', openGoals ? `${openGoals} offen` : 'Jahresziele'],
-    ['#/birthdays', 'cake', 'pink', 'Geburtstage', nb ? `${esc(nb.b.name)} ${daysUntil(nb.date) === 0 ? 'heute' : `in ${daysUntil(nb.date)} T.`}` : 'Nie vergessen'],
-    ['#/pantry', 'pantry', 'amber', 'Vorrat', lowN ? `${lowN} nachkaufen` : 'Was du zu Hause hast'],
-    ['#/mail', 'mail', 'violet', 'E-Mails', important ? `${important} wichtige neu` : 'Wichtige Mails'],
-    ['#/notes', 'note', 'amber', 'Notizen', `${state.notes.length} Notizen`],
-    ['#/habits', 'target', 'pink', 'Gewohnheiten', 'Wasser & Routinen'],
-    ['#/focus', 'clock', 'amber', 'Fokus-Timer', 'Konzentriert arbeiten'],
-    ['#/review', 'chart', 'green', 'Rückblick', 'Deine Woche in Zahlen'],
-    ['#/search', 'search', 'blue', 'Suche', 'Alles durchsuchen'],
-    ['#/settings', 'settings', 'gray', 'Einstellungen', 'Design, Backup, Wetter'],
+  const openTodos = state.todos.filter(t => !t.done).length;
+  const shopOpen = state.shopping.filter(i => !i.done).length;
+  const inDays = d => { const n = daysUntil(d); return n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} T.`; };
+  const T = {
+    calendar: ['calendar', '', 'Kalender', 'Termine & Feiertage'],
+    todos: ['check', 'green', 'Aufgaben', openTodos ? `${openTodos} offen` : 'Alles erledigt'],
+    shopping: ['cart', 'blue', 'Einkauf', shopOpen ? `${shopOpen} offen` : 'Liste ist leer'],
+    pantry: ['pantry', 'amber', 'Vorrat', lowN ? `${lowN} nachkaufen` : 'Was du zu Hause hast'],
+    notes: ['note', 'amber', 'Notizen', `${state.notes.length} Notizen`],
+    birthdays: ['cake', 'pink', 'Geburtstage', nb ? `${esc(nb.b.name)} ${inDays(nb.date)}` : 'Nie vergessen'],
+    mail: ['mail', 'violet', 'E-Mails', important ? `${important} wichtige neu` : 'Wichtige Mails'],
+    meals: ['utensils', 'amber', 'Essen', 'Plan & 62 Rezepte'],
+    fitness: ['dumbbell', 'amber', 'Fitness', 'Training, Gewicht, Maße'],
+    habits: ['target', 'pink', 'Gewohnheiten', 'Wasser & Routinen'],
+    money: ['wallet', 'green', 'Finanzen', ms.budget ? `${eur(ms.total, 0)} von ${eur(ms.budget, 0)}` : 'Ausgaben & Abos'],
+    stocks: ['trend', 'green', 'Aktien', 'Watchlist & Briefing'],
+    study: ['grad', 'violet', 'Studium', nx ? `${esc(nx.name)} ${inDays(nx.examDate)}` : 'Klausur-Arena & Noten'],
+    goals: ['flag', 'green', 'Ziele', openGoals ? `${openGoals} offen` : 'Jahresziele'],
+    focus: ['clock', 'amber', 'Fokus-Timer', (state.focus?.sessions?.[today()] || 0) ? `${state.focus.sessions[today()]} Runden heute` : 'Konzentriert arbeiten'],
+    review: ['chart', 'green', 'Rückblick', 'Deine Woche in Zahlen'],
+    news: ['news', 'blue', 'Nachrichten', 'Deutschland, Welt, Sport'],
+    search: ['search', 'blue', 'Suche', 'Alles durchsuchen'],
+    settings: ['settings', 'gray', 'Einstellungen', 'Design, Leiste, Backup'],
+  };
+  const GROUPS = [
+    ['Alltag', ['calendar', 'todos', 'shopping', 'pantry', 'notes', 'birthdays', 'mail']],
+    ['Essen & Gesundheit', ['meals', 'fitness', 'habits']],
+    ['Lernen & Ziele', ['study', 'goals', 'focus', 'review']],
+    ['Geld', ['money', 'stocks']],
+    ['Info & Einstellungen', ['news', 'search', 'settings']],
   ];
-  el.innerHTML = `<div class="page-head"><div><h1>Mehr</h1></div></div>
-    <div class="tiles">${tiles.map(([href, ico, tone, t, s]) => `<a class="tile" href="${href}">${badge(ico, tone).replace('class="ib', 'class="ib lg')}<b>${t}</b><span class="muted">${s}</span></a>`).join('')}</div>`;
+  const inBar = new Set(tabList());
+  const tile = k => { const [ico, tone, t, s] = T[k]; return `<a class="tile" href="#/${k}">${badge(ico, tone).replace('class="ib', 'class="ib lg')}<b>${t}</b><span class="muted">${s}</span></a>`; };
+  el.innerHTML = `<div class="page-head"><div><h1>Mehr</h1><p class="sub">Alle Bereiche deiner App</p></div><button class="btn ghost sm" data-edit-tabs>${icon('grid', 15)} Leiste anpassen</button></div>
+    ${GROUPS.map(([g, keys]) => { const ks = keys.filter(k => !inBar.has(k)); return ks.length ? `<div class="group-label more-group">${g}</div><div class="tiles">${ks.map(tile).join('')}</div>` : ''; }).join('')}`;
+  if (!el.dataset.bound) { el.dataset.bound = '1'; el.addEventListener('click', e => { if (e.target.closest('[data-edit-tabs]')) editTabs(); }); }
 }

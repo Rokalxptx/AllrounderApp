@@ -1,7 +1,7 @@
 import { state, save, exportData, importData, resetAll } from '../store.js';
 import { esc, on, dkey } from '../util.js';
-import { toast, ask } from '../ui.js';
-import { refresh, showWhatsNew } from '../app.js';
+import { toast, ask, openSheet } from '../ui.js';
+import { refresh, showWhatsNew, tabList, TAB_CHOICES, routeInfo, DEFAULT_TABS } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { SEASONS, detectSeason, applySeason } from '../seasons.js';
 import { THEMES, FONTS, SIZES, RADII, BGS, DENSITY, PRESETS, designDefaults, applyDesign } from '../design.js';
@@ -13,6 +13,30 @@ import { timeAgo } from '../util.js';
 
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+
+export function editTabs() {
+  let sel = tabList().slice(1);
+  const body = () => `<p class="small muted" style="margin-top:0">Wähle bis zu 5 Bereiche für die Leiste unten (Start und Mehr sind immer dabei). Die Reihenfolge änderst du mit den Pfeilen.</p>
+    <ul class="list">${[...sel, ...TAB_CHOICES().filter(k => !sel.includes(k))].map(k => { const on = sel.includes(k), i = sel.indexOf(k); return `<li><input type="checkbox" class="check" data-tk="${k}" ${on ? 'checked' : ''} ${!on && sel.length >= 5 ? 'disabled' : ''} aria-label="${esc(routeInfo(k).label)}">
+      <span class="grow row nowrap" style="gap:10px">${icon(routeInfo(k).ico, 18)} ${esc(routeInfo(k).label)}</span>
+      ${on ? `<button type="button" class="icon-btn" data-tmv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Nach vorne">${icon('left', 16)}</button><button type="button" class="icon-btn" data-tmv="${i}:1" ${i === sel.length - 1 ? 'disabled' : ''} aria-label="Nach hinten">${icon('right', 16)}</button>` : ''}</li>`; }).join('')}</ul>
+    <div class="actions"><button type="button" class="btn plain" data-treset>Standard</button><span class="spacer"></span><button type="button" class="btn" data-tdone>Fertig</button></div>`;
+  openSheet('Untere Leiste', '<div id="tabsel"></div>', {
+    onMount(sh, close) {
+      const box = sh.querySelector('#tabsel');
+      const draw = () => { box.innerHTML = body(); };
+      draw();
+      box.addEventListener('click', e => {
+        const mv = e.target.closest('[data-tmv]');
+        if (mv) { const [i, d] = mv.dataset.tmv.split(':').map(Number); [sel[i], sel[i + d]] = [sel[i + d], sel[i]]; draw(); }
+        if (e.target.closest('[data-treset]')) { sel = [...DEFAULT_TABS]; draw(); }
+        if (e.target.closest('[data-tdone]')) close();
+      });
+      box.addEventListener('change', e => { const c = e.target.closest('[data-tk]'); if (!c) return; if (c.checked) { if (sel.length < 5) sel.push(c.dataset.tk); } else sel = sel.filter(k => k !== c.dataset.tk); draw(); });
+    },
+    onClose: () => { if (!sel.length) sel = [...DEFAULT_TABS]; state.settings.tabs = sel; save(); refresh(); toast('Leiste gespeichert'); },
+  });
+}
 
 export function render(el) {
   const s = state.settings;
@@ -26,7 +50,8 @@ export function render(el) {
         <label class="field"><span>Dein Name</span><input type="text" id="set-name" value="${esc(s.name)}"></label>
         <label class="field row nowrap"><input type="checkbox" id="set-tips" ${s.tipsOff ? '' : 'checked'}> <span style="margin:0">Tipps anzeigen</span></label>
         <button class="btn ghost sm" data-whatsnew style="margin-bottom:10px">${icon('sparkle', 15)} Was ist neu?</button>
-        <label class="field"><span>Startseite beim Öffnen</span><select id="set-start">${[['', 'Start'], ['calendar', 'Kalender'], ['todos', 'Aufgaben'], ['shopping', 'Einkauf'], ['meals', 'Essen'], ['stocks', 'Aktien'], ['study', 'Studium'], ['money', 'Finanzen'], ['fitness', 'Fitness'], ['last', 'Zuletzt geöffnete Seite']].map(([k, l]) => `<option value="${k}" ${(s.startPage || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <div class="field"><span>Untere Leiste</span><button type="button" class="btn ghost tabs-btn" data-tabs>${icon('grid', 16)}<span>${esc(tabList().slice(1).map(k => routeInfo(k).label).join(', '))}</span></button></div>
+        <label class="field"><span>Startseite beim Öffnen</span><select id="set-start">${[['', 'Start'], ...TAB_CHOICES().map(k => [k, routeInfo(k).label]), ['last', 'Zuletzt geöffnete Seite']].map(([k, l]) => `<option value="${k}" ${(s.startPage || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       </section>
 
       <section class="card">
@@ -174,6 +199,7 @@ function bind(el) {
   on(el, 'click', '[data-preset]', (e, t) => { const { label, ...p } = PRESETS[t.dataset.preset]; setDesign(p); toast(`Stil „${label}“ übernommen`); });
   on(el, 'click', '[data-dreset]', () => { setDesign({ ...designDefaults }); toast('Design zurückgesetzt'); });
   on(el, 'click', '[data-whatsnew]', () => showWhatsNew());
+  on(el, 'click', '[data-tabs]', editTabs);
   on(el, 'change', '#set-start', (e, t) => { s.startPage = t.value; save(); });
   on(el, 'change', '#set-seasonal', (e, t) => { s.seasonal = t.checked; save(); applySeason(); refresh(); });
   on(el, 'change', '#set-season', (e, t) => { s.seasonOverride = t.value; save(); applySeason(); });

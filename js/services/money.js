@@ -136,3 +136,18 @@ export function monthSummary(ym = ymOf()) {
 export function weekSpend(keys) {
   return keys.map(k => M().expenses.filter(x => x.date === k).reduce((a, x) => a + x.amount, 0));
 }
+
+// Häufige Ausgaben (letzte 90 Tage) für Ein-Tipp-Erfassung
+export function frequentExpenses(limit = 6) {
+  const since = dkey(new Date(Date.now() - 90 * 864e5));
+  const m = new Map();
+  for (const x of M().expenses) {
+    if (!x.note || x.date < since) continue;
+    const k = x.note.toLowerCase();
+    const e = m.get(k) || { n: 0, last: '' };
+    e.n++;
+    if (x.date >= e.last) Object.assign(e, { last: x.date, note: x.note, amount: x.amount, cat: x.cat });
+    m.set(k, e);
+  }
+  return [...m.values()].filter(e => e.n >= 2).sort((a, b) => b.n - a.n || b.last.localeCompare(a.last)).slice(0, limit);
+}

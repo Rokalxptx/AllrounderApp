@@ -661,3 +661,9 @@ a.btn { text-decoration: none; }
 .subj-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
 .stepper .icon-btn.wide { width: auto; padding: 0 10px; font-weight: 700; font-size: 13px; line-height: 34px; }
 .cal-day .lbl.exam-lbl { background: rgba(217,119,6,.15); color: var(--warn); }
+.more-group { margin: 18px 2px 8px; }
+.more-group:first-of-type { margin-top: 4px; }
+.focus-subj { max-width: 360px; margin: 4px auto 6px; text-align: left; }
+.tabs-btn { justify-content: flex-start; width: 100%; max-width: 100%; text-align: left; }
+.tabs-btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabs-btn .i { flex-shrink: 0; }

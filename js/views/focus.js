@@ -4,6 +4,7 @@ import { esc, today, on } from '../util.js';
 import { toast } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
+import { logMinutes, fmtMin, weekMinutes } from '../services/study.js';
 
 const MODES = { focus: ['Fokus', 'focusMin'], short: ['Kurze Pause', 'shortMin'], long: ['Lange Pause', 'longMin'] };
 const f = () => (state.focus ||= { mode: 'focus', running: false, endAt: null, remaining: null, focusMin: 25, shortMin: 5, longMin: 15, sessions: {}, task: '' });
@@ -34,7 +35,9 @@ function finish() {
   if (s.mode === 'focus') {
     const k = today(); s.sessions[k] = (s.sessions[k] || 0) + 1;
     s.mode = s.sessions[k] % 4 === 0 ? 'long' : 'short';
-    toast('Fokus-Runde geschafft. Zeit für eine Pause.');
+    const subj = s.subject && state.study?.subjects.find(x => x.id === s.subject);
+    if (subj) { logMinutes(subj.id, s.focusMin); toast(`Fokus-Runde geschafft · ${subj.name}: ${fmtMin(weekMinutes(subj.id))} diese Woche`); }
+    else toast('Fokus-Runde geschafft. Zeit für eine Pause.');
   } else { s.mode = 'focus'; toast('Pause vorbei. Weiter geht’s.'); }
   if ('Notification' in window && Notification.permission === 'granted') {
     try { new Notification('Fokus-Timer', { body: s.mode === 'focus' ? 'Pause vorbei' : 'Fokus-Runde geschafft' }); } catch { /* */ }
@@ -75,6 +78,7 @@ export function render(el) {
           <circle id="focus-ring" data-c="${c}" cx="130" cy="130" r="120" class="ring-fg" style="stroke-width:10;transition:stroke-dashoffset 1s linear" stroke-dasharray="${c}" stroke-dashoffset="${c * (r / total())}"/></svg>
         <div class="focus-time"><div id="focus-time">${mmss(r)}</div><div class="meta">${esc(MODES[s.mode][0])}</div></div>
       </div>
+      ${state.study?.subjects.length ? `<label class="field focus-subj"><span>Lernzeit zählen für</span><select id="focus-subj"><option value="">Kein Fach</option>${state.study.subjects.map(x => `<option value="${x.id}" ${s.subject === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : ''}
       <input id="focus-task" type="text" placeholder="Woran arbeitest du? (optional)" value="${esc(s.task || '')}" style="max-width:360px;text-align:center;margin:6px auto 16px;display:block">
       <div class="row" style="justify-content:center">
         <button class="btn ghost" data-reset aria-label="Zurücksetzen">${icon('refresh', 18)}</button>
@@ -101,6 +105,7 @@ export function render(el) {
   on(el, 'click', '[data-skip]', () => { finish(); refresh(); });
   on(el, 'click', '[data-mode]', (e, t) => { const s2 = f(); s2.mode = t.dataset.mode; s2.running = false; s2.endAt = null; s2.remaining = null; save(); refresh(); });
   on(el, 'change', '[data-dur]', (e, t) => { const s2 = f(); s2[t.dataset.dur] = Math.max(1, Math.min(120, Number(t.value) || 25)); if (!s2.running) s2.remaining = null; save(); refresh(); });
+  on(el, 'change', '#focus-subj', (e, t) => { f().subject = t.value; save(); });
   on(el, 'change', '#focus-task', (e, t) => { f().task = t.value; save(); });
 }
 

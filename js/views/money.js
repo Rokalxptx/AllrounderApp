@@ -3,7 +3,7 @@ import { esc, today, relDay, fmtDate, on, daysUntil } from '../util.js';
 import { formSheet, toast, tip } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
-import { M, CATS, CYCLES, parseExpense, addExpense, eur, ymOf, ymLabel, ymShift, monthSummary, subsTotal, nextCharge, monthlyOf } from '../services/money.js';
+import { M, CATS, CYCLES, parseExpense, addExpense, eur, ymOf, ymLabel, ymShift, monthSummary, subsTotal, nextCharge, monthlyOf, frequentExpenses } from '../services/money.js';
 
 let tab = 'month';
 let ym = ymOf();
@@ -33,7 +33,8 @@ function monthView() {
   return `${tip('money', 'Tippe einfach Betrag und Zweck ein, z. B. <b>„12,50 Döner“</b> oder <b>„Rewe 34,20“</b>. Die Kategorie wird erraten, mit <b>#Freizeit</b> legst du sie selbst fest. Abos zählen automatisch mit.')}
     <div class="month-nav"><button class="icon-btn" data-ym="-1" aria-label="Vorheriger Monat">${icon('left', 18)}</button><b>${esc(ymLabel(ym))}</b><button class="icon-btn" data-ym="1" ${s.isNow ? 'disabled' : ''} aria-label="Nächster Monat">${icon('right', 18)}</button></div>
     ${s.isNow ? `<form class="quick-add" data-exp><input id="exp-quick" type="text" inputmode="text" placeholder="z. B. „12,50 Döner“" autocomplete="off" enterkeyhint="done"><button class="btn" aria-label="Ausgabe speichern">${icon('plus', 18)}</button></form>
-    <div class="nl-preview" id="exp-prev" style="margin:-4px 0 12px"></div>` : ''}
+    <div class="nl-preview" id="exp-prev" style="margin:-4px 0 8px"></div>
+    ${frequentExpenses().length ? `<div class="chips">${frequentExpenses().map(f => `<button class="chip" data-again-exp="${esc(f.note)}|${f.amount}|${f.cat}">${icon('plus', 13)} ${esc(f.note)} ${eur(f.amount)}</button>`).join('')}</div>` : ''}` : ''}
     <section class="card" style="margin-bottom:14px">
       <div class="row nowrap" style="align-items:flex-end;gap:10px">
         <div class="grow"><div class="meta">${s.isNow ? 'Bisher ausgegeben' : 'Ausgegeben'}</div><div class="kpi" style="font-size:30px">${eur(s.total)}</div>
@@ -131,6 +132,12 @@ function bind(el) {
     const pv = el.querySelector('#exp-prev'); if (!pv) return;
     const p = t.value.trim() ? parseExpense(t.value) : null;
     pv.innerHTML = !t.value.trim() ? '' : p ? `<span class="nl-kind">Ausgabe</span> <b>${eur(p.amount)}</b> ${p.note ? esc(p.note) : ''} <span class="nl-chip">${esc(CATS[p.cat][0])}</span>` : '<span class="muted small">Betrag fehlt, z. B. „12,50 Döner“</span>';
+  });
+  on(el, 'click', '[data-again-exp]', (e, t) => {
+    const parts = t.dataset.againExp.split('|'), cat = parts.pop(), amount = parts.pop(), note = parts.join('|');
+    const x = addExpense({ note, amount: Number(amount), cat: CATS[cat] ? cat : 'other' });
+    refresh();
+    toast(`${eur(x.amount)} · ${note} gespeichert`, { action: 'Rückgängig', onAction: () => { M().expenses = M().expenses.filter(y => y.id !== x.id); save(); refresh(); } });
   });
   on(el, 'submit', '[data-exp]', e => {
     e.preventDefault();

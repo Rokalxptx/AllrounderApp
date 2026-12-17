@@ -1,7 +1,7 @@
 {
   "name": "Hub – Mein Alltag",
   "short_name": "Hub",
-  "description": "Kalender, Aufgaben, Einkauf, Essensplan, Aktien und Mails an einem Ort.",
+  "description": "Kalender, Aufgaben, Einkauf, Essensplan, Fitness, Finanzen, Studium, Aktien und Nachrichten an einem Ort.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",
@@ -16,6 +16,8 @@
   "shortcuts": [
     { "name": "Einkaufsliste", "url": "./#/shopping" },
     { "name": "Aufgaben", "url": "./#/todos" },
-    { "name": "Kalender", "url": "./#/calendar" }
+    { "name": "Kalender", "url": "./#/calendar" },
+    { "name": "Ausgabe erfassen", "url": "./#/money" },
+    { "name": "Studium", "url": "./#/study" }
   ]
 }

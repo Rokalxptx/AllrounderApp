@@ -44,12 +44,12 @@ import { setCity } from './services/weather.js';
 import { today as todayKey } from './util.js';
 
 const ROUTES = {
-  '': { mod: dashboard, label: 'Start', ico: 'home', tab: true },
-  calendar: { mod: calendar, label: 'Kalender', ico: 'calendar', tab: true },
-  todos: { mod: todos, label: 'Aufgaben', ico: 'check', tab: true },
-  shopping: { mod: shopping, label: 'Einkauf', ico: 'cart', tab: true },
-  meals: { mod: meals, label: 'Essen', ico: 'utensils', tab: true },
-  stocks: { mod: stocks, label: 'Aktien', ico: 'trend', tab: true },
+  '': { mod: dashboard, label: 'Start', ico: 'home' },
+  calendar: { mod: calendar, label: 'Kalender', ico: 'calendar' },
+  todos: { mod: todos, label: 'Aufgaben', ico: 'check' },
+  shopping: { mod: shopping, label: 'Einkauf', ico: 'cart' },
+  meals: { mod: meals, label: 'Essen', ico: 'utensils' },
+  stocks: { mod: stocks, label: 'Aktien', ico: 'trend' },
   mail: { mod: mail, label: 'E-Mails', ico: 'mail' },
   notes: { mod: notes, label: 'Notizen', ico: 'note' },
   habits: { mod: habits, label: 'Gewohnheiten', ico: 'target' },
@@ -67,6 +67,16 @@ const ROUTES = {
   more: { mod: more, label: 'Mehr', ico: 'grid', tabOnly: true },
 };
 
+// Untere Leiste: Start + bis zu 5 frei wählbare Bereiche + Mehr
+export const DEFAULT_TABS = ['calendar', 'todos', 'shopping', 'meals', 'stocks'];
+export const TAB_CHOICES = () => Object.keys(ROUTES).filter(k => k && !['more', 'search', 'settings'].includes(k));
+export function tabList() {
+  const t = (state.settings.tabs || DEFAULT_TABS).filter(k => k && ROUTES[k] && k !== 'more').slice(0, 5);
+  return ['', ...(t.length ? t : DEFAULT_TABS)];
+}
+const isTab = name => tabList().includes(name);
+export const routeInfo = k => ROUTES[k];
+
 let view = $('#view');
 let current = null;
 
@@ -78,8 +88,8 @@ function routeName() {
 
 function renderNav() {
   const name = routeName();
-  const moreActive = !ROUTES[name].tab;
-  $('#tabbar').innerHTML = Object.entries(ROUTES).filter(([, r]) => r.tab || r.tabOnly).map(([k, r]) =>
+  const moreActive = !isTab(name);
+  $('#tabbar').innerHTML = [...tabList(), 'more'].map(k => [k, ROUTES[k]]).map(([k, r]) =>
     `<a href="#/${k}" class="${k === name || (k === 'more' && moreActive) ? 'active' : ''}">${icon(r.ico, 23)}${esc(r.label)}</a>`).join('');
   $('#nav').innerHTML = `<div class="brand">${icon('logo', 22)}Hub</div>` + Object.entries(ROUTES).filter(([, r]) => !r.tabOnly).map(([k, r]) =>
     `<a href="#/${k}" class="${k === name ? 'active' : ''}">${icon(r.ico, 19)}${esc(r.label)}</a>`).join('');
@@ -89,7 +99,7 @@ function renderNav() {
 function renderView() {
   current.mod.render(view);
   const name = routeName();
-  if (!current.tab && name !== 'more' && matchMedia('(max-width: 899px)').matches) {
+  if (!isTab(name) && name !== 'more' && matchMedia('(max-width: 899px)').matches) {
     view.insertAdjacentHTML('afterbegin', `<a class="back" href="#/more">${icon('left', 20)} Mehr</a>`);
   }
 }
@@ -98,6 +108,7 @@ export function refresh() {
   const active = document.activeElement;
   const keepId = active && active.id && view.contains(active) ? active.id : null;
   const scroll = window.scrollY;
+  renderNav();
   renderView();
   if (keepId) {
     const n = document.getElementById(keepId);
@@ -190,14 +201,14 @@ document.addEventListener('keydown', e => {
   if (/input|textarea|select/i.test(document.activeElement?.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '/') { e.preventDefault(); location.hash = '#/search'; }
   else if (e.key === 'n') { e.preventDefault(); quickAdd(); }
-  else if (/^[1-6]$/.test(e.key)) { location.hash = '#/' + ['', 'calendar', 'todos', 'shopping', 'meals', 'stocks'][Number(e.key) - 1]; }
+  else if (/^[1-6]$/.test(e.key)) { const t = tabList()[Number(e.key) - 1]; if (t !== undefined) location.hash = '#/' + t; }
   else if (e.key === ',') { location.hash = '#/settings'; }
   else if (e.key === '?') { if (!document.querySelector('.sheet-backdrop')) shortcuts(); }
 });
 
 // Übersicht der Tastenkürzel (für Mac und PC)
 function shortcuts() {
-  const rows = [['N', 'Neu hinzufügen (Aufgabe, Termin …)'], ['/', 'Suche'], ['1 – 6', 'Start, Kalender, Aufgaben, Einkauf, Essen, Aktien'], [',', 'Einstellungen'], ['Esc', 'Fenster schließen'], ['?', 'Diese Übersicht']];
+  const rows = [['N', 'Neu hinzufügen (Aufgabe, Termin …)'], ['/', 'Suche'], ['1 – 6', tabList().map(k => ROUTES[k].label).join(', ')], [',', 'Einstellungen'], ['Esc', 'Fenster schließen'], ['?', 'Diese Übersicht']];
   openSheet('Tastenkürzel', `<ul class="list">${rows.map(([k, d]) => `<li><kbd>${k}</kbd><span class="grow">${d}</span></li>`).join('')}</ul>`);
 }
 
@@ -262,8 +273,11 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17f';
+const APP_VERSION = '2026.12.17g';
 const WHATS_NEW = [
+  ['grid', 'blue', 'Leiste selbst zusammenstellen', 'Unter Mehr → „Leiste anpassen“: z. B. Studium oder Finanzen statt Aktien in die untere Leiste holen. „Mehr“ ist jetzt nach Themen sortiert.'],
+  ['clock', 'amber', 'Fokus-Timer fürs Studium', 'Wähle im Fokus-Timer ein Fach: Jede Fokus-Runde zählt automatisch als Lernzeit.'],
+  ['wallet', 'green', 'Ausgaben mit einem Tipp', 'Was du öfter kaufst, erscheint unter dem Eingabefeld zum schnellen Wiederholen.'],
   ['grad', 'violet', 'Studium', 'Unter Mehr → Studium: deine Klausur-Arena mit einem Tipp starten, Klausuren mit Countdown, Lernzeit pro Fach und Notenschnitt.'],
   ['utensils', 'amber', '36 neue Rezepte', 'Jetzt 62 High-Protein-Gerichte, z. B. Burrito-Bowl, Protein-Pizza, Zucchini-Lasagne. Mit Filtern für vegetarisch, schnell, 40 g+ Protein und unter 450 kcal.'],
   ['wallet', 'green', 'Finanzen', 'Unter Mehr → Finanzen: Ausgaben in Sekunden erfassen („12,50 Döner“), Monatsbudget mit Betrag pro Tag und Kategorien. Geht auch direkt über das Plus mit „12 € …“.'],
