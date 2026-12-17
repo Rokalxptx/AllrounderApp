@@ -1,13 +1,13 @@
 {
- "updated": 1797534686944,
+ "updated": 1797535335988,
  "source": "yahoo",
  "quotes": {
   "AAPL": {
-   "price": 328.65,
-   "change": 2.0799926757812273,
-   "pct": 0.6369209140863357,
-   "weekPct": -3.7430785080199542,
-   "monthPct": -6.609645483236324,
+   "price": 328.67,
+   "change": 2.099992675781266,
+   "pct": 0.6430451752099797,
+   "weekPct": -3.7372207918177844,
+   "monthPct": -6.603962212004501,
    "spark": [
     351.91,
     352.45,
@@ -30,20 +30,20 @@
     332.67,
     327.68,
     326.57,
-    328.65
+    328.67
    ],
    "currency": "USD",
    "high52": 360.83,
    "low52": 243.42,
    "name": "Apple",
-   "t": 1797534683000
+   "t": 1797535333000
   },
   "MSFT": {
-   "price": 439.87,
-   "change": 17.57999145507813,
-   "pct": 4.163013829205487,
-   "weekPct": -0.39175862309886134,
-   "monthPct": -13.110380751162614,
+   "price": 440.3,
+   "change": 18.009991455078136,
+   "pct": 4.2648395866941975,
+   "weekPct": -0.2943854360388932,
+   "monthPct": -13.025440800092976,
    "spark": [
     506.24,
     508.29,
@@ -66,20 +66,20 @@
     428.19,
     422.28,
     422.29,
-    439.87
+    440.3
    ],
    "currency": "USD",
    "high52": 559.15,
    "low52": 349.2,
    "name": "Microsoft",
-   "t": 1797534682000
+   "t": 1797535332000
   },
   "NVDA": {
-   "price": 137.96,
-   "change": 14.680001220703133,
-   "pct": 11.907853152224748,
-   "weekPct": 9.867006717597757,
-   "monthPct": -11.256918794604786,
+   "price": 137.565,
+   "change": 14.285001220703123,
+   "pct": 11.587444323614065,
+   "weekPct": 9.55244113588239,
+   "monthPct": -11.51100343563213,
    "spark": [
     155.46,
     150.96,
@@ -102,20 +102,20 @@
     123.62,
     119.22,
     123.28,
-    137.96
+    137.57
    ],
    "currency": "USD",
    "high52": 243.37,
    "low52": 118.25,
    "name": "NVIDIA",
-   "t": 1797534683000
+   "t": 1797535334000
   },
   "SAP": {
-   "price": 195.73,
-   "change": 2.5600018310546773,
-   "pct": 1.325258505627626,
-   "weekPct": -1.78141248546901,
-   "monthPct": -12.035411967085018,
+   "price": 195.78,
+   "change": 2.6100018310546886,
+   "pct": 1.3511424423020373,
+   "weekPct": -1.7563221601446977,
+   "monthPct": -12.012941066346006,
    "spark": [
     222.51,
     210.76,
@@ -138,20 +138,20 @@
     196.05,
     195.32,
     193.17,
-    195.73
+    195.78
    ],
    "currency": "USD",
    "high52": 255.9,
    "low52": 144.97,
    "name": "SAP (ADR, USD)",
-   "t": 1797534681000
+   "t": 1797535324000
   },
   "SPY": {
-   "price": 716.65,
-   "change": 20.499975585937477,
-   "pct": 2.9447640403649995,
-   "weekPct": 1.8692253020611196,
-   "monthPct": -2.155808310410987,
+   "price": 716.6,
+   "change": 20.449975585937523,
+   "pct": 2.9375816804933557,
+   "weekPct": 1.86211798152097,
+   "monthPct": -2.162634808121829,
    "spark": [
     732.44,
     730.2,
@@ -174,20 +174,20 @@
     697.43,
     688.57,
     696.15,
-    716.65
+    716.6
    ],
    "currency": "USD",
    "high52": 781.62,
    "low52": 629.28,
    "name": "S&P 500",
-   "t": 1797534682000
+   "t": 1797535334000
   },
   "QQQ": {
-   "price": 664.04,
-   "change": 25.099997558593714,
-   "pct": 3.928380984550345,
-   "weekPct": 4.969969274017368,
-   "monthPct": 1.0792278957648263,
+   "price": 663.98,
+   "change": 25.039997558593768,
+   "pct": 3.918990431482657,
+   "weekPct": 4.960484607195436,
+   "monthPct": 1.0700947807811803,
    "spark": [
     656.95,
     659.51,
@@ -210,20 +210,20 @@
     631.8,
     626.53,
     638.94,
-    664.04
+    663.98
    ],
    "currency": "USD",
    "high52": 762.86,
    "low52": 555.6,
    "name": "Nasdaq 100",
-   "t": 1797534685000
+   "t": 1797535333000
   },
   "BTC-USD": {
-   "price": 46197.56,
-   "change": 2209.0209374999977,
-   "pct": 5.021810190971258,
-   "weekPct": -2.950507659200696,
-   "monthPct": -28.81067751770467,
+   "price": 46098.74,
+   "change": 2110.200937499998,
+   "pct": 4.797160766129951,
+   "weekPct": -3.1581037061156794,
+   "monthPct": -28.962956747337152,
    "spark": [
     60494.71,
     59866.37,
@@ -246,20 +246,20 @@
     45696.64,
     44234.39,
     43988.54,
-    46197.56
+    46098.74
    ],
    "currency": "USD",
    "high52": 97860.6,
    "low52": 40863.93,
    "name": "Bitcoin",
-   "t": 1797534683000
+   "t": 1797535321000
   },
   "GOOGL": {
-   "price": 279.49,
-   "change": 13.490000000000009,
-   "pct": 5.071428571428575,
-   "weekPct": 2.7612282926370626,
-   "monthPct": -0.2533947809062315,
+   "price": 279.645,
+   "change": 13.644999999999982,
+   "pct": 5.129699248120294,
+   "weekPct": 2.818217774855947,
+   "monthPct": -0.19807715305208,
    "spark": [
     280.2,
     282.44,
@@ -282,20 +282,20 @@
     266.59,
     262.57,
     266,
-    279.49
+    279.64
    ],
    "currency": "USD",
    "high52": 408.61,
    "low52": 259,
    "name": "Alphabet (Google)",
-   "t": 1797534684000
+   "t": 1797535333000
   },
   "AMZN": {
-   "price": 259.28,
-   "change": 8.99000671386716,
-   "pct": 3.5918362519550424,
-   "weekPct": 3.7576536209077727,
-   "monthPct": 0.5389837809181319,
+   "price": 259.32,
+   "change": 9.03000671386718,
+   "pct": 3.6078177138883976,
+   "weekPct": 3.7736606640458414,
+   "monthPct": 0.5544942690052918,
    "spark": [
     257.89,
     267.74,
@@ -318,20 +318,20 @@
     253.28,
     250.87,
     250.29,
-    259.28
+    259.32
    ],
    "currency": "USD",
    "high52": 287.2,
    "low52": 196,
    "name": "Amazon",
-   "t": 1797534680000
+   "t": 1797535333000
   },
   "TSLA": {
-   "price": 374.53,
-   "change": 10.970002441406223,
-   "pct": 3.017384342356924,
-   "weekPct": 7.663783958668661,
-   "monthPct": -1.4679923092263985,
+   "price": 373.17,
+   "change": 9.610002441406266,
+   "pct": 2.6433057833480302,
+   "weekPct": 7.272833310699782,
+   "monthPct": -1.8257834887299036,
    "spark": [
     380.11,
     383.72,
@@ -354,20 +354,20 @@
     362.57,
     366.18,
     363.56,
-    374.53
+    373.17
    ],
    "currency": "USD",
    "high52": 498.83,
    "low52": 297.38,
    "name": "Tesla",
-   "t": 1797534684000
+   "t": 1797535333000
   },
   "META": {
-   "price": 706.155,
-   "change": 28.245026855468723,
-   "pct": 4.166486402973577,
-   "weekPct": 8.74964899663843,
-   "monthPct": 14.103932259033567,
+   "price": 705.105,
+   "change": 27.195026855468768,
+   "pct": 4.011598579870834,
+   "weekPct": 8.587946351402657,
+   "monthPct": 13.934268192543945,
    "spark": [
     618.87,
     616.38,
@@ -390,13 +390,13 @@
     659.14,
     657.72,
     677.91,
-    706.16
+    705.1
    ],
    "currency": "USD",
    "high52": 779.82,
    "low52": 520.26,
    "name": "Meta (Facebook)",
-   "t": 1797534681000
+   "t": 1797535333000
   },
   "^GDAXI": {
    "price": 25175.51,
@@ -435,11 +435,11 @@
    "t": 1797526800000
   },
   "NFLX": {
-   "price": 60.445,
-   "change": 0.8450015258789065,
-   "pct": 1.4177878313970336,
-   "weekPct": 0.7584569241586194,
-   "monthPct": 1.2818359432177717,
+   "price": 60.455,
+   "change": 0.8550015258789045,
+   "pct": 1.4345663553165267,
+   "weekPct": 0.7751263685997044,
+   "monthPct": 1.2985919753036677,
    "spark": [
     59.68,
     59.82,
@@ -462,20 +462,20 @@
     59.41,
     58.57,
     59.6,
-    60.44
+    60.46
    ],
    "currency": "USD",
    "high52": 108.95,
    "low52": 56.56,
    "name": "Netflix",
-   "t": 1797534683000
+   "t": 1797535333000
   },
   "AVGO": {
-   "price": 384.3,
-   "change": 23.62000732421876,
-   "pct": 6.548743430149455,
-   "weekPct": 19.10369913788269,
-   "monthPct": 12.499997989913659,
+   "price": 384.4,
+   "change": 23.720007324218727,
+   "pct": 6.5764688382759475,
+   "weekPct": 19.13469151340646,
+   "monthPct": 12.529271994074437,
    "spark": [
     341.6,
     354.05,
@@ -498,20 +498,20 @@
     348.12,
     349.95,
     360.68,
-    384.3
+    384.4
    ],
    "currency": "USD",
    "high52": 495,
    "low52": 278,
    "name": "Broadcom",
-   "t": 1797534685000
+   "t": 1797535333000
   },
   "AMD": {
-   "price": 500.245,
-   "change": 45.794987792968755,
-   "pct": 10.0770132166057,
-   "weekPct": 22.77456988903421,
-   "monthPct": -0.6287129057994907,
+   "price": 499.82,
+   "change": 45.36998779296874,
+   "pct": 9.983493579993523,
+   "weekPct": 22.67026261519271,
+   "monthPct": -0.7131371319587454,
    "spark": [
     503.41,
     530.14,
@@ -534,20 +534,20 @@
     408.5,
     415.79,
     454.45,
-    500.24
+    499.82
    ],
    "currency": "USD",
    "high52": 658.52,
    "low52": 188.22,
    "name": "AMD",
-   "t": 1797534683000
+   "t": 1797535333000
   },
   "INTC": {
-   "price": 57.965,
-   "change": 4.314998474121097,
-   "pct": 8.042867383777597,
-   "weekPct": 8.79317066073881,
-   "monthPct": 5.066162631536884,
+   "price": 57.878,
+   "change": 4.227998474121094,
+   "pct": 7.88070522622754,
+   "weekPct": 8.629882368709401,
+   "monthPct": 4.908468227173147,
    "spark": [
     55.17,
     54.67,
@@ -570,20 +570,20 @@
     51.86,
     51.32,
     53.65,
-    57.97
+    57.88
    ],
    "currency": "USD",
    "high52": 142.35,
    "low52": 34.95,
    "name": "Intel",
-   "t": 1797534684000
+   "t": 1797535333000
   },
   "UBER": {
-   "price": 58.94,
-   "change": 0.6400007629394509,
-   "pct": 1.0977714773838465,
-   "weekPct": -2.6589583110599357,
-   "monthPct": -14.343842332197667,
+   "price": 58.875,
+   "change": 0.5750007629394531,
+   "pct": 0.9862791946212113,
+   "weekPct": -2.766307610513293,
+   "monthPct": -14.438305349646038,
    "spark": [
     68.81,
     68.76,
@@ -606,20 +606,20 @@
     60.23,
     57.61,
     58.3,
-    58.94
+    58.88
    ],
    "currency": "USD",
    "high52": 88.24,
    "low52": 56.13,
    "name": "Uber",
-   "t": 1797534682000
+   "t": 1797535333000
   },
   "PYPL": {
-   "price": 54.02,
-   "change": 0.3500018310546906,
-   "pct": 0.6521368418030051,
-   "weekPct": -0.9897385624982069,
-   "monthPct": -7.038376471162827,
+   "price": 53.995,
+   "change": 0.32500183105468494,
+   "pct": 0.6055558825093056,
+   "weekPct": -1.0355596757143881,
+   "monthPct": -7.081398325813354,
    "spark": [
     58.11,
     57.89,
@@ -642,20 +642,20 @@
     54.39,
     53.05,
     53.67,
-    54.02
+    53.99
    ],
    "currency": "USD",
    "high52": 62.73,
    "low52": 38.46,
    "name": "PayPal",
-   "t": 1797534679000
+   "t": 1797535324000
   },
   "PLTR": {
-   "price": 193.859,
-   "change": 10.898993286132821,
-   "pct": 5.957035901937769,
-   "weekPct": 7.181403899744013,
-   "monthPct": 23.824094930409558,
+   "price": 193.765,
+   "change": 10.804993286132799,
+   "pct": 5.905658553582601,
+   "weekPct": 7.129432869425181,
+   "monthPct": 23.76405405057699,
    "spark": [
     156.56,
     156.67,
@@ -678,20 +678,20 @@
     175.89,
     177.96,
     182.96,
-    193.86
+    193.76
    ],
    "currency": "USD",
    "high52": 212.94,
    "low52": 106.37,
    "name": "Palantir",
-   "t": 1797534683000
+   "t": 1797535332000
   },
   "CRM": {
-   "price": 158.15,
-   "change": 1.3799957275390682,
-   "pct": 0.8802677106142591,
-   "weekPct": -6.652106180350023,
-   "monthPct": -18.697307975337115,
+   "price": 158.27,
+   "change": 1.4999957275390727,
+   "pct": 0.9568129659115983,
+   "weekPct": -6.581276289370836,
+   "monthPct": -18.63561766207148,
    "spark": [
     194.52,
     190.4,
@@ -714,20 +714,20 @@
     164.5,
     161.1,
     156.77,
-    158.15
+    158.27
    ],
    "currency": "USD",
    "high52": 269.11,
    "low52": 146.32,
    "name": "Salesforce",
-   "t": 1797534683000
+   "t": 1797535334000
   },
   "ADBE": {
-   "price": 201.673,
-   "change": 0.3930012207031268,
-   "pct": 0.1952510051105733,
-   "weekPct": -1.1503794840267727,
-   "monthPct": -14.382085592380129,
+   "price": 201.595,
+   "change": 0.31500122070312386,
+   "pct": 0.15649901759415355,
+   "weekPct": -1.1886110291530225,
+   "monthPct": -14.415199580488572,
    "spark": [
     235.55,
     226.2,
@@ -750,20 +750,20 @@
     204.93,
     198.12,
     201.28,
-    201.67
+    201.6
    ],
    "currency": "USD",
    "high52": 359.67,
    "low52": 190.12,
    "name": "Adobe",
-   "t": 1797534685000
+   "t": 1797535321000
   },
   "ORCL": {
-   "price": 120.585,
-   "change": 8.165001831054681,
-   "pct": 7.262944283973637,
-   "weekPct": 24.622775256066866,
-   "monthPct": 4.85652173913043,
+   "price": 120.48,
+   "change": 8.060001831054691,
+   "pct": 7.1695445315183886,
+   "weekPct": 24.514259342795018,
+   "monthPct": 4.765217391304351,
    "spark": [
     115,
     113.89,
@@ -786,20 +786,20 @@
     98.6,
     108.32,
     112.42,
-    120.58
+    120.48
    ],
    "currency": "USD",
    "high52": 250.25,
    "low52": 92.27,
    "name": "Oracle",
-   "t": 1797534685000
+   "t": 1797535334000
   },
   "JPM": {
-   "price": 300.25,
-   "change": 8.239990234375,
-   "pct": 2.821817731860848,
-   "weekPct": -0.9664201947898869,
-   "monthPct": -9.004119355216721,
+   "price": 300.362,
+   "change": 8.351990234375023,
+   "pct": 2.860172581439435,
+   "weekPct": -0.9294784431223237,
+   "monthPct": -8.970175846033648,
    "spark": [
     329.96,
     324.11,
@@ -822,20 +822,20 @@
     294.09,
     290.41,
     292.01,
-    300.25
+    300.36
    ],
    "currency": "USD",
    "high52": 366.5,
    "low52": 279.1,
    "name": "JPMorgan Chase",
-   "t": 1797534681000
+   "t": 1797535332000
   },
   "COIN": {
-   "price": 92.64,
-   "change": 6.070000305175782,
-   "pct": 7.011667236425658,
-   "weekPct": -7.903366763416403,
-   "monthPct": -19.457483303982958,
+   "price": 92.595,
+   "change": 6.02500030517578,
+   "pct": 6.959686180449413,
+   "weekPct": -7.948102822307232,
+   "monthPct": -19.496606935797736,
    "spark": [
     115.02,
     110.51,
@@ -858,20 +858,20 @@
     94.69,
     90.3,
     86.57,
-    92.64
+    92.6
    ],
    "currency": "USD",
    "high52": 263.07,
    "low52": 84.7,
    "name": "Coinbase",
-   "t": 1797534682000
+   "t": 1797535332000
   },
   "MA": {
-   "price": 644.11,
-   "change": 1.4699853515625136,
-   "pct": 0.2287416466537154,
-   "weekPct": -2.898969770696297,
-   "monthPct": -0.2508758332041523,
+   "price": 644.9,
+   "change": 2.2599853515624773,
+   "pct": 0.3516720559019071,
+   "weekPct": -2.779875495058368,
+   "monthPct": -0.12853367411367847,
    "spark": [
     645.73,
     643.37,
@@ -894,20 +894,20 @@
     656.65,
     639.88,
     642.64,
-    644.11
+    644.9
    ],
    "currency": "USD",
    "high52": 682.16,
    "low52": 464.52,
    "name": "Mastercard",
-   "t": 1797534679000
+   "t": 1797535329000
   },
   "V": {
-   "price": 421.475,
-   "change": 2.5150085449218977,
-   "pct": 0.6002980227747028,
-   "weekPct": -2.0986758868960442,
-   "monthPct": 1.1289226936572447,
+   "price": 421.79,
+   "change": 2.8300085449218955,
+   "pct": 0.6754841995993633,
+   "weekPct": -2.0255068564775676,
+   "monthPct": 1.204503951498165,
    "spark": [
     416.77,
     415.22,
@@ -930,20 +930,20 @@
     428.69,
     417.06,
     418.96,
-    421.48
+    421.79
    ],
    "currency": "USD",
    "high52": 442.23,
    "low52": 293.89,
    "name": "Visa",
-   "t": 1797534679000
+   "t": 1797535334000
   },
   "NKE": {
-   "price": 33.88,
-   "change": 0.28999984741211193,
-   "pct": 0.8633517299635062,
-   "weekPct": -0.6160168719504867,
-   "monthPct": -5.495114527112649,
+   "price": 33.805,
+   "change": 0.2149998474121091,
+   "pct": 0.6400709926628111,
+   "weekPct": -0.8360227377888573,
+   "monthPct": -5.704319556937525,
    "spark": [
     35.85,
     36.31,
@@ -966,20 +966,20 @@
     34.52,
     33.8,
     33.59,
-    33.88
+    33.81
    ],
    "currency": "USD",
    "high52": 68.49,
    "low52": 31.97,
    "name": "Nike",
-   "t": 1797534684000
+   "t": 1797535330000
   },
   "BRK-B": {
-   "price": 563.87,
-   "change": 5.7000170898437545,
-   "pct": 1.0211973528431815,
-   "weekPct": 0.056785061478666445,
-   "monthPct": -3.9010855178709543,
+   "price": 563.9,
+   "change": 5.730017089843727,
+   "pct": 1.0265720596383339,
+   "weekPct": 0.06210845792082799,
+   "monthPct": -3.89597269499607,
    "spark": [
     586.76,
     574.62,
@@ -1002,13 +1002,13 @@
     561.38,
     554.25,
     558.17,
-    563.87
+    563.9
    ],
    "currency": "USD",
    "high52": 596.92,
    "low52": 464.01,
    "name": "Berkshire Hathaway",
-   "t": 1797534683000
+   "t": 1797535332000
   },
   "PEP": {
    "price": 136.44,
@@ -1044,14 +1044,14 @@
    "high52": 171.48,
    "low52": 123.47,
    "name": "PepsiCo",
-   "t": 1797534683000
+   "t": 1797535330000
   },
   "DIS": {
-   "price": 126.03,
-   "change": -0.2099978637695301,
-   "pct": -0.16634812050309675,
-   "weekPct": -4.818369825281626,
-   "monthPct": 7.773214784349239,
+   "price": 126.22,
+   "change": -0.019997863769532387,
+   "pct": -0.015841147107046732,
+   "weekPct": -4.674876135420511,
+   "monthPct": 7.935691264623984,
    "spark": [
     116.94,
     122.36,
@@ -1074,20 +1074,20 @@
     132.21,
     129.72,
     126.24,
-    126.03
+    126.22
    ],
    "currency": "USD",
    "high52": 134.39,
    "low52": 92.19,
    "name": "Disney",
-   "t": 1797534685000
+   "t": 1797535330000
   },
   "KO": {
-   "price": 92.781,
-   "change": -0.3589993896484316,
-   "pct": -0.3854406184249242,
-   "weekPct": -2.5204878099221024,
-   "monthPct": -6.082600323756927,
+   "price": 92.84,
+   "change": -0.2999993896484341,
+   "pct": -0.32209511661407203,
+   "weekPct": -2.458499997555191,
+   "monthPct": -6.022877680318097,
    "spark": [
     98.79,
     98.09,
@@ -1110,20 +1110,20 @@
     93.43,
     93.33,
     93.14,
-    92.78
+    92.84
    ],
    "currency": "USD",
    "high52": 100.56,
    "low52": 67.27,
    "name": "Coca-Cola",
-   "t": 1797534685000
+   "t": 1797535334000
   },
   "MCD": {
-   "price": 278.52,
-   "change": -0.4800000000000182,
-   "pct": -0.1720430107526947,
-   "weekPct": -1.6941999153366725,
-   "monthPct": 0.9788966007123137,
+   "price": 278.67,
+   "change": -0.3299999999999841,
+   "pct": -0.11827956989246742,
+   "weekPct": -1.6412562487680133,
+   "monthPct": 1.033279892720465,
    "spark": [
     275.82,
     274.03,
@@ -1146,20 +1146,20 @@
     287.52,
     282.71,
     279,
-    278.52
+    278.67
    ],
    "currency": "USD",
    "high52": 341.75,
    "low52": 229.2,
    "name": "McDonald's",
-   "t": 1797534679000
+   "t": 1797535328000
   },
   "COST": {
-   "price": 1016.83,
-   "change": 3.319990234375041,
-   "pct": 0.32757350222350456,
-   "weekPct": -4.641191085404916,
-   "monthPct": -8.400291847994916,
+   "price": 1016.975,
+   "change": 3.4649902343750227,
+   "pct": 0.3418802183489342,
+   "weekPct": -4.627592915314916,
+   "monthPct": -8.38722972582893,
    "spark": [
     1110.08,
     1096.62,
@@ -1182,20 +1182,20 @@
     1036.56,
     1011.81,
     1013.51,
-    1016.83
+    1016.97
    ],
    "currency": "USD",
    "high52": 1123.67,
    "low52": 846.8,
    "name": "Costco",
-   "t": 1797534680000
+   "t": 1797535327000
   },
   "ASML": {
-   "price": 1387.181,
-   "change": 57.72103906250004,
-   "pct": 4.341690668276816,
-   "weekPct": 11.24056656615933,
-   "monthPct": 0.29433773825317,
+   "price": 1389.19,
+   "change": 59.730039062500055,
+   "pct": 4.49280465884659,
+   "weekPct": 11.401671928928439,
+   "monthPct": 0.4395901058361689,
    "spark": [
     1383.11,
     1395.27,
@@ -1218,20 +1218,20 @@
     1271.57,
     1271.99,
     1329.46,
-    1387.18
+    1389.19
    ],
    "currency": "USD",
    "high52": 1999.96,
    "low52": 1035.15,
    "name": "ASML",
-   "t": 1797534683000
+   "t": 1797535331000
   },
   "TSM": {
-   "price": 354.43,
-   "change": 21.030006103515632,
-   "pct": 6.307740398473172,
-   "weekPct": 9.304258720087581,
-   "monthPct": -1.4623710433161403,
+   "price": 354.55,
+   "change": 21.150006103515636,
+   "pct": 6.343733200571801,
+   "weekPct": 9.341266058762104,
+   "monthPct": -1.4290089817671672,
    "spark": [
     359.69,
     362.62,
@@ -1254,13 +1254,13 @@
     323.2,
     317.41,
     333.4,
-    354.43
+    354.55
    ],
    "currency": "USD",
    "high52": 487.47,
    "low52": 281.75,
    "name": "TSMC",
-   "t": 1797534685000
+   "t": 1797535334000
   },
   "SAP.DE": {
    "price": 183.34,
@@ -1299,11 +1299,11 @@
    "t": 1797525313000
   },
   "LLY": {
-   "price": 1322.93,
-   "change": -8.179985351562436,
-   "pct": -0.6145236262653384,
-   "weekPct": -3.434355329240023,
-   "monthPct": -6.543043031562269,
+   "price": 1323.445,
+   "change": -7.664985351562564,
+   "pct": -0.5758341110737102,
+   "weekPct": -3.396763539042938,
+   "monthPct": -6.506661414365038,
    "spark": [
     1415.55,
     1382.75,
@@ -1326,13 +1326,13 @@
     1363.35,
     1347.48,
     1331.11,
-    1322.93
+    1323.44
    ],
    "currency": "USD",
    "high52": 1475.25,
    "low52": 850.51,
    "name": "Eli Lilly",
-   "t": 1797534679000
+   "t": 1797535334000
   },
   "SIE.DE": {
    "price": 254.65,
@@ -1404,14 +1404,14 @@
    "high52": 64.16,
    "low52": 35.12,
    "name": "Novo Nordisk",
-   "t": 1797534679000
+   "t": 1797535330000
   },
   "WMT": {
-   "price": 119.335,
-   "change": -0.0950003051757875,
-   "pct": -0.07954475837983435,
-   "weekPct": -4.240894423128225,
-   "monthPct": -6.41859854025604,
+   "price": 119.33,
+   "change": -0.10000030517578296,
+   "pct": -0.08373131116156349,
+   "weekPct": -4.244906620118914,
+   "monthPct": -6.422519493935165,
    "spark": [
     127.52,
     127.36,
@@ -1440,7 +1440,7 @@
    "high52": 135.16,
    "low52": 102.15,
    "name": "Walmart",
-   "t": 1797534682000
+   "t": 1797535334000
   },
   "P911.DE": {
    "price": 45,
@@ -2055,11 +2055,11 @@
    "t": 1797525354000
   },
   "SOL-USD": {
-   "price": 57.87,
-   "change": 3.7159281921386693,
-   "pct": 6.861770626081053,
-   "weekPct": 1.3675775396213419,
-   "monthPct": -22.948040792411035,
+   "price": 57.99,
+   "change": 3.835928192138674,
+   "pct": 7.083360611827212,
+   "weekPct": 1.5777746936692947,
+   "monthPct": -22.788264827232,
    "spark": [
     70.93,
     71.58,
@@ -2082,20 +2082,20 @@
     55.79,
     54.87,
     54.15,
-    57.87
+    57.99
    ],
    "currency": "USD",
    "high52": 148.216,
    "low52": 53.003376,
    "name": "Solana",
-   "t": 1797534682000
+   "t": 1797535333000
   },
   "ETH-USD": {
-   "price": 1488.28,
-   "change": 129.44064453124997,
-   "pct": 9.525823932778108,
-   "weekPct": 2.0973756212666514,
-   "monthPct": -18.359210534509902,
+   "price": 1488.86,
+   "change": 130.0206445312499,
+   "pct": 9.568507418332576,
+   "weekPct": 2.1371641542445365,
+   "monthPct": -18.327394170727565,
    "spark": [
     1687.74,
     1661.08,
@@ -2118,13 +2118,13 @@
     1383.44,
     1379.59,
     1358.84,
-    1488.28
+    1488.86
    ],
    "currency": "USD",
    "high52": 3397.8977,
    "low52": 1245.5219,
    "name": "Ethereum",
-   "t": 1797534680000
+   "t": 1797535332000
   },
   "SXR8.DE": {
    "price": 722.78,
@@ -2307,11 +2307,11 @@
    "t": 1797525356000
   },
   "GC=F": {
-   "price": 3726.5,
-   "change": 87.699951171875,
-   "pct": 2.4101338351943453,
-   "weekPct": -0.5152450364819401,
-   "monthPct": -3.5634789325566727,
+   "price": 3728.1,
+   "change": 89.29995117187491,
+   "pct": 2.454104374342689,
+   "weekPct": -0.47253053012433377,
+   "monthPct": -3.5220732076920815,
    "spark": [
     3864.2,
     3741.9,
@@ -2334,20 +2334,20 @@
     3689.6,
     3738.1,
     3638.8,
-    3726.5
+    3728.1
    ],
    "currency": "USD",
    "high52": 5586.2,
    "low52": 3425.2,
    "name": "Gold",
-   "t": 1797534083000
+   "t": 1797534728000
   },
   "EURUSD=X": {
-   "price": 1.0719,
-   "change": -0.0040629011154174055,
-   "pct": -0.37760605976335443,
-   "weekPct": -1.5888620347202194,
-   "monthPct": -2.5385671121778532,
+   "price": 1.0722,
+   "change": -0.0037629011154174385,
+   "pct": -0.34972405754106906,
+   "weekPct": -1.5613190350098167,
+   "monthPct": -2.511289912936932,
    "spark": [
     1.1,
     1.1,
@@ -2376,10 +2376,42 @@
    "high52": 1.2024,
    "low52": 1.067,
    "name": "Euro in US-Dollar",
-   "t": 1797534641000
+   "t": 1797535301000
   }
  },
  "news": [
+  {
+   "id": "https://finance.yahoo.com/technology/ai/articles/clutch-report-b2b-buyers-now-191800327.html?.tsrc=rss",
+   "headline": "Clutch Report: B2B Buyers Now Start Their Provider Search in AI Almost as Often as Google",
+   "url": "https://finance.yahoo.com/technology/ai/articles/clutch-report-b2b-buyers-now-191800327.html?.tsrc=rss",
+   "source": "Yahoo Finance",
+   "datetime": 1797535080000,
+   "sym": "GOOGL"
+  },
+  {
+   "id": "https://www.tikr.com/blog/td-cowens-450-target-says-snowflakes-21-selloff-went-too-far?ref=yahoofinance&tlnk=yf-261217-hjpxxwhj&.tsrc=rss",
+   "headline": "TD Cowen’s $450 Target Says Snowflake’s 21% Selloff Went Too Far",
+   "url": "https://www.tikr.com/blog/td-cowens-450-target-says-snowflakes-21-selloff-went-too-far?ref=yahoofinance&tlnk=yf-261217-hjpxxwhj&.tsrc=rss",
+   "source": "Yahoo Finance",
+   "datetime": 1797534707000,
+   "sym": "MSFT"
+  },
+  {
+   "id": "https://www.tikr.com/blog/bill-ackman-backs-the-bull-case-on-uber-commoditized-robotaxis-help-its-network?ref=yahoofinance&tlnk=yf-261217-rv83gj98&.tsrc=rss",
+   "headline": "Bill Ackman Backs the Bull Case on Uber: Commoditized Robotaxis Help Its Network",
+   "url": "https://www.tikr.com/blog/bill-ackman-backs-the-bull-case-on-uber-commoditized-robotaxis-help-its-network?ref=yahoofinance&tlnk=yf-261217-rv83gj98&.tsrc=rss",
+   "source": "Yahoo Finance",
+   "datetime": 1797534489000,
+   "sym": "GOOGL"
+  },
+  {
+   "id": "https://www.fool.com/investing/2026/12/17/the-semiconductor-sell-off-is-a-buying-opportunity-here-are-my-top-3-picks/?.tsrc=rss",
+   "headline": "The Semiconductor Sell-Off Is a Buying Opportunity. Here Are My Top 3 Picks.",
+   "url": "https://www.fool.com/investing/2026/12/17/the-semiconductor-sell-off-is-a-buying-opportunity-here-are-my-top-3-picks/?.tsrc=rss",
+   "source": "Yahoo Finance",
+   "datetime": 1797534302000,
+   "sym": "NVDA"
+  },
   {
    "id": "https://247wallst.com/investing/2026/12/17/has-got-room-to-go-says-citizens-analyst-pat-walravens-of-oracle-stock-shares-just-climbed-7-but-are-still-down-37-this-year/?.tsrc=rss",
    "headline": "‘Has Got Room to Go,’ Says Citizens Analyst Pat Walravens of Oracle Stock. Shares Just Climbed 7% but Are Still Down 37% This Year",
@@ -2410,6 +2442,14 @@
    "url": "https://finance.yahoo.com/technology/articles/market-chatter-nvidia-proposing-revenue-185315903.html?.tsrc=rss",
    "source": "Yahoo Finance",
    "datetime": 1797533595000,
+   "sym": "NVDA"
+  },
+  {
+   "id": "https://finance.yahoo.com/video/lutnick-deflects-blame-nvidia-allegations-185100564.html?.tsrc=rss",
+   "headline": "Lutnick Deflects Blame for Nvidia Allegations at Senate Hearing",
+   "url": "https://finance.yahoo.com/video/lutnick-deflects-blame-nvidia-allegations-185100564.html?.tsrc=rss",
+   "source": "Yahoo Finance",
+   "datetime": 1797533460000,
    "sym": "NVDA"
   },
   {
@@ -2477,22 +2517,6 @@
    "sym": "META"
   },
   {
-   "id": "https://www.cnn.com/2026/12/17/investing/dow-nvidia-lutnick-stocks?.tsrc=rss",
-   "headline": "Nvidia catapults US stocks after Lutnick hearing provides ‘no smoking gun’",
-   "url": "https://www.cnn.com/2026/12/17/investing/dow-nvidia-lutnick-stocks?.tsrc=rss",
-   "source": "Yahoo Finance",
-   "datetime": 1797531925000,
-   "sym": "NVDA"
-  },
-  {
-   "id": "https://finance.yahoo.com/video/nvidia-shares-rally-lutnick-hearing-182521124.html?.tsrc=rss",
-   "headline": "Nvidia Shares Rally After Lutnick Hearing",
-   "url": "https://finance.yahoo.com/video/nvidia-shares-rally-lutnick-hearing-182521124.html?.tsrc=rss",
-   "source": "Yahoo Finance",
-   "datetime": 1797531921000,
-   "sym": "NVDA"
-  },
-  {
    "id": "https://www.fool.com/coverage/better-buy/2026/12/17/mercadolibre-vs-target-which-stock-is-a-better-buy-for-2027/?.tsrc=rss",
    "headline": "MercadoLibre vs. Target: Which Stock Is a Better Buy for 2027?",
    "url": "https://www.fool.com/coverage/better-buy/2026/12/17/mercadolibre-vs-target-which-stock-is-a-better-buy-for-2027/?.tsrc=rss",
@@ -2557,27 +2581,19 @@
    "sym": "AAPL"
   },
   {
-   "id": "https://finance.yahoo.com/technology/articles/solorack-rents-whole-mac-mini-180000861.html?.tsrc=rss",
-   "headline": "SoloRack Rents Whole Mac mini M6 Machines to Developers From 24 Hours, With Mac Studio M5 Ultra Coming Soon",
-   "url": "https://finance.yahoo.com/technology/articles/solorack-rents-whole-mac-mini-180000861.html?.tsrc=rss",
-   "source": "Yahoo Finance",
-   "datetime": 1797530400000,
-   "sym": "GOOGL"
-  },
-  {
-   "id": "https://www.tikr.com/blog/terawulf-rises-3-on-5-25-billion-anthropic-backed-bond-pricing-significant-positive?ref=yahoofinance&tlnk=yf-261217-43v24gj9&.tsrc=rss",
-   "headline": "TeraWulf Rises 3% on $5.25 Billion Anthropic-Backed Bond Pricing: “Significant Positive”",
-   "url": "https://www.tikr.com/blog/terawulf-rises-3-on-5-25-billion-anthropic-backed-bond-pricing-significant-positive?ref=yahoofinance&tlnk=yf-261217-43v24gj9&.tsrc=rss",
-   "source": "Yahoo Finance",
-   "datetime": 1797530369000,
-   "sym": "GOOGL"
-  },
-  {
    "id": "https://finance.yahoo.com/markets/stocks/articles/micron-stocks-rise-2-01-175825902.html?.tsrc=rss",
    "headline": "Micron Stocks Rise 2.01% Ahead of $61.5 Billion Quarter Test Tonight",
    "url": "https://finance.yahoo.com/markets/stocks/articles/micron-stocks-rise-2-01-175825902.html?.tsrc=rss",
    "source": "Yahoo Finance",
    "datetime": 1797530305000,
+   "sym": "AAPL"
+  },
+  {
+   "id": "https://finance.yahoo.com/markets/stocks/articles/sandisk-stocks-rise-3-39-175602230.html?.tsrc=rss",
+   "headline": "Sandisk Stocks Rise 3.39% as Memory Names Rally Ahead of Micron's Report",
+   "url": "https://finance.yahoo.com/markets/stocks/articles/sandisk-stocks-rise-3-39-175602230.html?.tsrc=rss",
+   "source": "Yahoo Finance",
+   "datetime": 1797530162000,
    "sym": "AAPL"
   },
   {
@@ -2594,14 +2610,6 @@
    "url": "https://www.tikr.com/blog/forget-oracle-iren-has-more-to-lose-if-microsoft-keeps-handing-back-gpus?ref=yahoofinance&tlnk=yf-261217-6ccpp6qf&.tsrc=rss",
    "source": "Yahoo Finance",
    "datetime": 1797530020000,
-   "sym": "MSFT"
-  },
-  {
-   "id": "https://finance.yahoo.com/technology/ai/articles/infotech-names-four-machine-learning-175300862.html?.tsrc=rss",
-   "headline": "Infotech Names Four Machine Learning Platforms as Champions in 2026 Emotional Footprint Report",
-   "url": "https://finance.yahoo.com/technology/ai/articles/infotech-names-four-machine-learning-175300862.html?.tsrc=rss",
-   "source": "Yahoo Finance",
-   "datetime": 1797529980000,
    "sym": "MSFT"
   },
   {
@@ -2795,14 +2803,6 @@
    "source": "Yahoo Finance",
    "datetime": 1797520729000,
    "sym": "QQQ"
-  },
-  {
-   "id": "https://247wallst.com/investing/2026/12/17/apples-lead-over-alphabet-just-hit-a-record-1-7-trillion-is-it-the-safest-big-tech-stock-for-2027/?.tsrc=rss",
-   "headline": "Apple’s Lead Over Alphabet Just Hit a Record $1.7 Trillion. Is It the Safest Big Tech Stock for 2027?",
-   "url": "https://247wallst.com/investing/2026/12/17/apples-lead-over-alphabet-just-hit-a-record-1-7-trillion-is-it-the-safest-big-tech-stock-for-2027/?.tsrc=rss",
-   "source": "Yahoo Finance",
-   "datetime": 1797520650000,
-   "sym": "AAPL"
   },
   {
    "id": "https://finance.yahoo.com/markets/stocks/articles/2-semiconductor-etfs-watch-outsized-151700016.html?.tsrc=rss",
