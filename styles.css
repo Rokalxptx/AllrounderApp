@@ -742,3 +742,95 @@ a.btn { text-decoration: none; }
 .cart-bar { height: 6px; border-radius: 9px; background: var(--line); overflow: hidden; margin: 2px 0 14px; }
 .cart-bar i { display: block; height: 100%; background: var(--accent); border-radius: 9px; transition: width .35s; }
 [data-swipe] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* ================= Glas-Optik ================= */
+:root[data-glass="on"] {
+  --glass: color-mix(in srgb, var(--card) 58%, transparent);
+  --glass-strong: color-mix(in srgb, var(--card) 80%, transparent);
+  --glass-edge: rgba(255,255,255,.65);
+  --glass-hi: inset 0 1px 0 rgba(255,255,255,.7);
+  --glass-shadow: 0 8px 32px color-mix(in srgb, var(--accent) 9%, rgba(16,18,24,.06)), 0 1px 3px rgba(16,18,24,.05);
+  --glass-blur: saturate(170%) blur(22px);
+}
+:root[data-glass="on"][data-mode="dark"] {
+  --glass: color-mix(in srgb, var(--card) 52%, transparent);
+  --glass-strong: color-mix(in srgb, var(--card) 78%, transparent);
+  --glass-edge: rgba(255,255,255,.09);
+  --glass-hi: inset 0 1px 0 rgba(255,255,255,.07);
+  --glass-shadow: 0 10px 34px rgba(0,0,0,.35);
+}
+/* weicher Farbhintergrund hinter dem Glas */
+:root[data-glass="on"] body { background: var(--bg); }
+:root[data-glass="on"] body::before {
+  content: ''; position: fixed; inset: -10vmax; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(42vmax 42vmax at 88% 8%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%),
+    radial-gradient(38vmax 38vmax at 6% 38%, color-mix(in srgb, var(--accent-2) 22%, transparent), transparent 70%),
+    radial-gradient(46vmax 40vmax at 70% 92%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%);
+}
+:root[data-glass="on"][data-mode="dark"] body::before { filter: saturate(1.2) brightness(1.25); }
+:root[data-glass="on"][data-mode="dark"] .tabbar, :root[data-glass="on"][data-mode="dark"] #minihead { background: color-mix(in srgb, var(--card) 90%, transparent); }
+:root[data-glass="on"][data-motion="on"] body::before, :root[data-glass="on"]:not([data-motion]) body::before { animation: glassDrift 28s ease-in-out infinite alternate; }
+@keyframes glassDrift { to { transform: translate3d(3vmax, -2vmax, 0) scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { :root[data-glass="on"] body::before { animation: none !important; } }
+
+/* Flächen aus mattem Glas */
+:root[data-glass="on"] .card,
+:root[data-glass="on"] .quick-actions button,
+:root[data-glass="on"] .tile,
+:root[data-glass="on"] .sresults .srow,
+:root[data-glass="on"] .preset-row button {
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-hi), var(--glass-shadow);
+}
+:root[data-glass="on"] .briefing.brief-up, :root[data-glass="on"] .briefing.brief-down, :root[data-glass="on"] .brief-day { background-color: transparent; }
+:root[data-glass="on"] [data-swipe] { background: transparent; }
+:root[data-glass="on"] [data-swipe][style*="translateX"] { background: var(--glass-strong); }
+:root[data-glass="on"] .seg button.on { background: var(--glass-strong); box-shadow: var(--glass-hi), 0 1px 4px rgba(0,0,0,.08); }
+
+/* Leisten */
+:root[data-glass="on"] .tabbar,
+:root[data-glass="on"] #minihead {
+  background: color-mix(in srgb, var(--card) 84%, transparent); -webkit-backdrop-filter: saturate(180%) blur(30px); backdrop-filter: saturate(180%) blur(30px);
+  border-color: var(--glass-edge);
+}
+@media (max-width: 899px) {
+  :root[data-glass="on"] .tabbar { box-shadow: var(--glass-hi), 0 12px 36px rgba(0,0,0,.14); }
+  :root[data-glass="on"] .tabbar a.active { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+}
+@media (min-width: 900px) {
+  :root[data-glass="on"] .sidebar { background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-right: 1px solid var(--glass-edge); }
+  :root[data-glass="on"] .sidebar a.active { background: var(--glass-strong); box-shadow: var(--glass-hi); }
+}
+
+/* Fenster */
+:root[data-glass="on"] .sheet-backdrop { background: rgba(0,0,0,.22); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+:root[data-glass="on"] .sheet {
+  background: var(--glass-strong); -webkit-backdrop-filter: saturate(180%) blur(30px); backdrop-filter: saturate(180%) blur(30px);
+  border: 1px solid var(--glass-edge); border-bottom: 0; box-shadow: var(--glass-hi), 0 -10px 40px rgba(0,0,0,.12);
+}
+
+/* Eingaben, Chips, Knöpfe */
+:root[data-glass="on"] input[type=text], :root[data-glass="on"] input[type=number], :root[data-glass="on"] input[type=date], :root[data-glass="on"] input[type=time],
+:root[data-glass="on"] input[type=search], :root[data-glass="on"] input[type=url], :root[data-glass="on"] select, :root[data-glass="on"] textarea {
+  background: color-mix(in srgb, var(--bg-2) 55%, transparent); border-color: var(--glass-edge);
+}
+:root[data-glass="on"] .chip:not(.on):not(.red):not(.green):not(.amber) { background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent); }
+:root[data-glass="on"] .btn.ghost { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+:root[data-glass="on"] .btn:not(.ghost):not(.plain):not(.danger) { box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 4px 14px color-mix(in srgb, var(--accent) 28%, transparent); }
+:root[data-glass="on"] .fab { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 28px color-mix(in srgb, var(--accent) 45%, transparent); }
+:root[data-glass="on"] #toast { background: color-mix(in srgb, var(--text) 82%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+
+/* Start-Kopf mit Glanzkante */
+:root[data-glass="on"] .hero {
+  background:
+    linear-gradient(140deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 38%),
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 75%, transparent) 0%, transparent 55%),
+    radial-gradient(90% 120% at 0% 100%, color-mix(in srgb, var(--accent-2) 55%, transparent) 0%, transparent 60%),
+    var(--hero);
+  border: 1px solid rgba(255,255,255,.14);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 14px 40px color-mix(in srgb, var(--accent) 22%, rgba(0,0,0,.15));
+}
+:root[data-glass="on"] .hero .stat { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }

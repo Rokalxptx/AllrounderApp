@@ -26,7 +26,7 @@ export const PRESETS = {
   meer: { label: 'Meer', theme: 'ozean', font: 'rounded', radius: 'round', bg: 'gradient' },
 };
 
-export const designDefaults = { theme: 'standard', font: 'inter', textSize: 'm', radius: 'round', bg: 'plain', density: 'normal', motion: true, particles: true };
+export const designDefaults = { theme: 'standard', font: 'inter', textSize: 'm', radius: 'round', bg: 'plain', density: 'normal', motion: true, particles: true, glass: true };
 
 export function applyDesign() {
   const s = state.settings, r = document.documentElement;
@@ -39,4 +39,5 @@ export function applyDesign() {
   set('bg', d.bg, 'plain');
   set('density', d.density, 'normal');
   set('motion', d.motion ? 'on' : 'off', 'on');
+  r.dataset.glass = d.glass ? 'on' : 'off';
 }

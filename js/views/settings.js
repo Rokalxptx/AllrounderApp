@@ -143,6 +143,7 @@ function designHtml() {
       </div>
       <div>
         <label class="field row nowrap"><input type="checkbox" data-dzc="particles" ${d.particles ? 'checked' : ''}> <span style="margin:0">Schneeflocken und Saison-Deko im Hintergrund</span></label>
+        <label class="field row nowrap"><input type="checkbox" data-dzc="glass" ${d.glass ? 'checked' : ''}> <span style="margin:0">Glas-Optik (matte, durchscheinende Flächen)</span></label>
         <label class="field row nowrap"><input type="checkbox" data-dzc="motion" ${d.motion ? 'checked' : ''}> <span style="margin:0">Animationen</span></label>
       </div>
     </div>`;
