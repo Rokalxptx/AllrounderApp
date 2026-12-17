@@ -4,16 +4,19 @@ import { esc, daysUntil } from '../util.js';
 import { monthSummary, eur } from '../services/money.js';
 import { upcoming } from '../services/birthdays.js';
 import { low } from '../services/pantry.js';
+import { upcomingExams } from '../services/study.js';
 
 export function render(el) {
   const important = state.mail.messages.filter(m => m.score >= 2 && m.unread).length;
   const ms = monthSummary();
+  const nx = upcomingExams()[0];
   const openGoals = state.goals.filter(g => !g.done && g.year === new Date().getFullYear()).length;
   const nb = upcoming(60)[0];
   const lowN = state.pantry.filter(low).length;
   const tiles = [
     ['#/fitness', 'dumbbell', 'amber', 'Fitness', 'Training, Gewicht, Maße'],
     ['#/news', 'news', 'blue', 'Nachrichten', 'Deutschland, Welt, Sport'],
+    ['#/study', 'grad', 'violet', 'Studium', nx ? `${esc(nx.name)} ${daysUntil(nx.examDate) === 0 ? 'heute' : `in ${daysUntil(nx.examDate)} T.`}` : 'Klausur-Arena & Noten'],
     ['#/money', 'wallet', 'green', 'Finanzen', ms.budget ? `${eur(ms.total, 0)} von ${eur(ms.budget, 0)}` : 'Ausgaben & Abos'],
     ['#/goals', 'flag', 'green', 'Ziele', openGoals ? `${openGoals} offen` : 'Jahresziele'],
     ['#/birthdays', 'cake', 'pink', 'Geburtstage', nb ? `${esc(nb.b.name)} ${daysUntil(nb.date) === 0 ? 'heute' : `in ${daysUntil(nb.date)} T.`}` : 'Nie vergessen'],

@@ -28,6 +28,7 @@ import * as money from './views/money.js';
 import * as birthdays from './views/birthdays.js';
 import * as goals from './views/goals.js';
 import * as pantry from './views/pantry.js';
+import * as study from './views/study.js';
 import { parseExpense, addExpense, eur, CATS } from './services/money.js';
 import { loadNews } from './services/news.js';
 import * as search from './views/search.js';
@@ -54,6 +55,7 @@ const ROUTES = {
   habits: { mod: habits, label: 'Gewohnheiten', ico: 'target' },
   fitness: { mod: fitness, label: 'Fitness', ico: 'dumbbell' },
   news: { mod: news, label: 'Nachrichten', ico: 'news' },
+  study: { mod: study, label: 'Studium', ico: 'grad' },
   money: { mod: money, label: 'Finanzen', ico: 'wallet' },
   goals: { mod: goals, label: 'Ziele', ico: 'flag' },
   birthdays: { mod: birthdays, label: 'Geburtstage', ico: 'cake' },
@@ -260,8 +262,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17e';
+const APP_VERSION = '2026.12.17f';
 const WHATS_NEW = [
+  ['grad', 'violet', 'Studium', 'Unter Mehr → Studium: deine Klausur-Arena mit einem Tipp starten, Klausuren mit Countdown, Lernzeit pro Fach und Notenschnitt.'],
   ['utensils', 'amber', '36 neue Rezepte', 'Jetzt 62 High-Protein-Gerichte, z. B. Burrito-Bowl, Protein-Pizza, Zucchini-Lasagne. Mit Filtern für vegetarisch, schnell, 40 g+ Protein und unter 450 kcal.'],
   ['wallet', 'green', 'Finanzen', 'Unter Mehr → Finanzen: Ausgaben in Sekunden erfassen („12,50 Döner“), Monatsbudget mit Betrag pro Tag und Kategorien. Geht auch direkt über das Plus mit „12 € …“.'],
   ['repeat', 'violet', 'Abos & Verträge', 'Netflix, Handy, Gym: Kosten pro Monat und Jahr, nächste Abbuchung, zählt automatisch ins Budget.'],

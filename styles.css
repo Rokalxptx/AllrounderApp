@@ -653,3 +653,11 @@ kbd { display: inline-block; min-width: 44px; text-align: center; padding: 3px 8
 a.btn { text-decoration: none; }
 .cat-bars .bar > i { background: var(--accent); opacity: .75; }
 @media (min-width: 900px) and (max-height: 860px) { .sidebar a { padding: 7px 12px; } .sidebar .brand { padding-bottom: 14px; } }
+/* ---------- Studium ---------- */
+.study-launch { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; margin-bottom: 12px; padding: 16px; border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line)); }
+.study-launch b { display: block; font-size: 16px; }
+.study-launch:hover { border-color: var(--accent); }
+.study-launch > .i { color: var(--muted); flex-shrink: 0; }
+.subj-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.stepper .icon-btn.wide { width: auto; padding: 0 10px; font-weight: 700; font-size: 13px; line-height: 34px; }
+.cal-day .lbl.exam-lbl { background: rgba(217,119,6,.15); color: var(--warn); }

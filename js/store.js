@@ -16,6 +16,7 @@ const defaults = () => ({
   money: { budget: null, expenses: [], subs: [] }, // expenses: {id, amount, note, cat, date}; subs: {id, name, amount, cycle, start, end, paused, note}
   birthdays: [],     // {id, name, day, month, year, note}
   goals: [],         // {id, title, year, kind, target, unit, progress, done, doneAt, log}
+  study: { links: [{ id: 'arena', name: 'Klausur-Arena TWIE25B', url: 'https://claude.ai/artifact/81oacFeMRwJjh7Ja6o8Wv4' }], subjects: [], log: {} }, // subjects: {id, name, examDate, examTime, room, ects, grade}
   pantry: [],        // {id, name, qty, min, unit, category, expiry}
   settings: { mode: 'auto', seasonal: true, seasonOverride: 'auto', city: '', lat: null, lon: null, name: 'Robin', notifications: false },
 });
