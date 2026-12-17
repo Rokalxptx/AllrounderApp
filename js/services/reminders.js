@@ -5,7 +5,7 @@ import { toast } from '../ui.js';
 
 const fired = new Set();
 
-function notify(title, body) {
+export function notify(title, body) {
   if (state.settings.notifications && 'Notification' in window && Notification.permission === 'granted') {
     try {
       navigator.serviceWorker?.ready.then(reg => reg.showNotification(title, { body, icon: 'icons/icon-192.png' }))

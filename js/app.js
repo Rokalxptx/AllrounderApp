@@ -21,8 +21,8 @@ import * as settings from './views/settings.js';
 import * as more from './views/more.js';
 import * as search from './views/search.js';
 import * as focus from './views/focus.js';
-import { startStockScheduler } from './services/stocks.js';
-import { startReminders } from './services/reminders.js';
+import { startStockScheduler, setAlertHook, checkAlerts } from './services/stocks.js';
+import { startReminders, notify } from './services/reminders.js';
 import { startSync } from './services/sync.js';
 import { STATES } from './services/holidays.js';
 import { setCity } from './services/weather.js';
@@ -34,7 +34,7 @@ const ROUTES = {
   todos: { mod: todos, label: 'Aufgaben', ico: 'check', tab: true },
   shopping: { mod: shopping, label: 'Einkauf', ico: 'cart', tab: true },
   meals: { mod: meals, label: 'Essen', ico: 'utensils', tab: true },
-  stocks: { mod: stocks, label: 'Aktien', ico: 'trend' },
+  stocks: { mod: stocks, label: 'Aktien', ico: 'trend', tab: true },
   mail: { mod: mail, label: 'E-Mails', ico: 'mail' },
   notes: { mod: notes, label: 'Notizen', ico: 'note' },
   habits: { mod: habits, label: 'Gewohnheiten', ico: 'target' },
@@ -140,6 +140,7 @@ document.addEventListener('keydown', e => {
 applyMode();
 applySeason();
 navigate();
+setAlertHook(() => checkAlerts(notify));
 startStockScheduler(() => { if (current && (current.mod === stocks || current.mod === dashboard)) refresh(); });
 startReminders();
 focus.startFocusTicker();

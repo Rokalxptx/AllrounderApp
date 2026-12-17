@@ -4,7 +4,6 @@ import { badge } from '../icons.js';
 export function render(el) {
   const important = state.mail.messages.filter(m => m.score >= 2 && m.unread).length;
   const tiles = [
-    ['#/stocks', 'trend', 'green', 'Aktien & News', 'Watchlist, Kurse'],
     ['#/mail', 'mail', 'violet', 'E-Mails', important ? `${important} wichtige neu` : 'Wichtige Mails'],
     ['#/notes', 'note', 'amber', 'Notizen', `${state.notes.length} Notizen`],
     ['#/habits', 'target', 'pink', 'Gewohnheiten', 'Wasser & Routinen'],

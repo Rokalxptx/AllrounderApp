@@ -1,6 +1,7 @@
 // Kurzes Börsen-Briefing aus den vorhandenen Kursen, News und deinem Depot
 import { state } from '../store.js';
 import { fmtNum } from '../util.js';
+import { depot } from './stocks.js';
 
 const sign = n => (n >= 0 ? '+' : '−') + fmtNum(Math.abs(n), Math.abs(n) >= 10 ? 1 : 2);
 const pctTxt = n => `${sign(n)}\u00a0%`;
@@ -48,14 +49,8 @@ export function buildBriefing() {
   if (near.length) items.push({ icon: 'star', text: `Nahe am 52-Wochen-Hoch: ${near.map(x => label(x.k, x.q)).join(', ')}.` });
   if (low.length) items.push({ icon: 'target', text: `Nahe am 52-Wochen-Tief: ${low.map(x => label(x.k, x.q)).join(', ')}.` });
 
-  const h = s.holdings || {};
-  const pos = Object.entries(h).filter(([k, x]) => x.qty > 0 && Q[k]);
-  if (pos.length) {
-    const day = pos.reduce((a, [k, x]) => a + Q[k].change * x.qty, 0);
-    const val = pos.reduce((a, [k, x]) => a + Q[k].price * x.qty, 0);
-    const pl = pos.reduce((a, [k, x]) => a + (Q[k].price - x.price) * x.qty, 0);
-    items.push({ icon: 'dumbbell', text: `Dein Depot heute: <b class="${day >= 0 ? 'up' : 'down'}">${sign(day)} $</b> (${pctTxt(val - day ? day / (val - day) * 100 : 0)}). Seit Kauf: <b class="${pl >= 0 ? 'up' : 'down'}">${sign(pl)} $</b>.` });
-  }
+  const d = depot();
+  if (d.pos.length) items.push({ icon: 'dumbbell', text: `Dein Depot heute: <b class="${d.day >= 0 ? 'up' : 'down'}">${sign(d.day)} ${d.cur}</b> (${pctTxt(d.dayPct)}). Seit Kauf: <b class="${d.pl >= 0 ? 'up' : 'down'}">${sign(d.pl)} ${d.cur}</b>.` });
 
   const btc = Q['BTC-USD'];
   if (btc) items.push({ icon: 'sparkle', text: `Bitcoin steht bei ${fmtNum(btc.price, 0)} $ (<b class="${btc.pct >= 0 ? 'up' : 'down'}">${pctTxt(btc.pct)}</b>${btc.weekPct != null ? `, Woche ${pctTxt(btc.weekPct)}` : ''}).` });
