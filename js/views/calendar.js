@@ -2,6 +2,8 @@ import { state, save, uid } from '../store.js';
 import { esc, today, dkey, parseKey, addDays, startOfWeek, occursOn, DOW, MONTHS, REPEAT_LABELS, fmtDate, relDay, on } from '../util.js';
 import { formSheet, toast, openSheet, tip } from '../ui.js';
 import { holidayOn } from '../services/holidays.js';
+import { bdaysOn } from '../services/birthdays.js';
+const bdayTxt = (b, k) => `${b.name}${b.year ? ` (${Number(k.slice(0, 4)) - b.year})` : ''}`;
 import { importIcs, exportIcs, download } from '../services/ics.js';
 import { refresh } from '../app.js';
 import { addFromText, previewHtml } from '../services/capture.js';
@@ -34,11 +36,11 @@ function monthView() {
   for (let i = 0; i < 42; i++) {
     const d = addDays(first, i), k = dkey(d);
     if (i === 35 && d.getMonth() !== m) break;
-    const evs = eventsOn(k), tds = todosOn(k).filter(t => !t.done), hol = holidayOn(k);
+    const evs = eventsOn(k), tds = todosOn(k).filter(t => !t.done), hol = holidayOn(k), bds = bdaysOn(k);
     cells.push(`<button class="cal-day ${d.getMonth() !== m ? 'out' : ''} ${k === today() ? 'today' : ''} ${k === sel ? 'sel' : ''} ${hol && !hol.informal ? 'hol' : ''}" data-day="${k}" ${hol ? `title="${esc(hol.name)}"` : ''}>
       <span class="n">${d.getDate()}</span>
-      <span class="dots">${evs.slice(0, 3).map(e => `<i class="dot" style="background:${esc(e.color || 'var(--accent)')}"></i>`).join('')}${tds.length ? '<i class="dot" style="background:var(--muted)"></i>' : ''}</span>
-      ${hol ? `<span class="lbl hol-lbl">${esc(hol.name)}</span>` : ''}${evs.slice(0, hol ? 1 : 2).map(e => `<span class="lbl">${esc(e.title)}</span>`).join('')}
+      <span class="dots">${evs.slice(0, 3).map(e => `<i class="dot" style="background:${esc(e.color || 'var(--accent)')}"></i>`).join('')}${tds.length ? '<i class="dot" style="background:var(--muted)"></i>' : ''}${bds.length ? '<i class="dot" style="background:#db2777"></i>' : ''}</span>
+      ${hol ? `<span class="lbl hol-lbl">${esc(hol.name)}</span>` : ''}${bds.slice(0, 1).map(b => `<span class="lbl bday-lbl">${esc(b.name)}</span>`).join('')}${evs.slice(0, (hol ? 1 : 2) - Math.min(1, bds.length)).map(e => `<span class="lbl">${esc(e.title)}</span>`).join('')}
     </button>`);
   }
   return `<section class="card">
@@ -66,18 +68,19 @@ function listView() {
   const days = [];
   for (let i = 0; i < 60; i++) {
     const k = dkey(addDays(start, i));
-    if (eventsOn(k).length || todosOn(k).some(t => !t.done) || holidayOn(k)) days.push(k);
+    if (eventsOn(k).length || todosOn(k).some(t => !t.done) || holidayOn(k) || bdaysOn(k).length) days.push(k);
   }
   return days.length ? `<div class="agenda">${days.map(k => `<section class="card" style="margin-bottom:10px">${dayAgenda(k, true, true)}</section>`).join('')}</div>`
     : '<section class="card"><div class="empty">In den nächsten 60 Tagen ist nichts geplant.</div></section>';
 }
 
 function dayAgenda(k, compact = false, hideDone = false) {
-  const evs = eventsOn(k), tds = todosOn(k), hol = holidayOn(k);
+  const evs = eventsOn(k), tds = todosOn(k), hol = holidayOn(k), bds = bdaysOn(k);
   const title = compact ? `${['Heute', 'Morgen'].includes(relDay(k)) ? relDay(k) + ', ' : ''}${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'short' })}` : `${relDay(k)}${relDay(k) !== fmtDate(k) ? ' · ' + fmtDate(k) : ''}`;
   return `<div class="card-head"><h2 style="${k === today() ? 'color:var(--accent)' : ''}">${esc(title)}</h2><button class="icon-btn" data-add="${k}" aria-label="Termin hinzufügen">${icon('plus', 18)}</button></div>
     ${hol ? `<div class="chip ${hol.informal ? '' : 'green'}" style="margin-bottom:6px">${esc(hol.name)}</div>` : ''}
-    ${!evs.length && !tds.length ? `<div class="empty">Nichts geplant. <a href="#" data-add="${k}" onclick="return false">Termin eintragen</a></div>` : ''}
+    ${bds.map(b => `<a class="chip pink" href="#/birthdays" style="margin:0 6px 6px 0;text-decoration:none">${icon('cake', 13)} Geburtstag: ${esc(bdayTxt(b, k))}</a>`).join('')}
+    ${!evs.length && !tds.length && !bds.length ? `<div class="empty">Nichts geplant. <a href="#" data-add="${k}" onclick="return false">Termin eintragen</a></div>` : ''}
     <ul class="list">
       ${evs.map(e => `<li data-ev="${e.id}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')}"></span>
         <div class="grow"><div class="title">${esc(e.title)}</div>

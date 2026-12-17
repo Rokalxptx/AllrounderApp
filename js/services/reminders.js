@@ -2,6 +2,8 @@
 import { state } from '../store.js';
 import { today, occursOn } from '../util.js';
 import { toast } from '../ui.js';
+import { bdaysOn, turning } from './birthdays.js';
+import { dkey, addDays } from '../util.js';
 
 const fired = new Set();
 
@@ -28,6 +30,16 @@ function check() {
     if (mins >= at && mins <= h * 60 + m && !fired.has(id)) {
       fired.add(id);
       notify(ev.title, Number(ev.remind) ? `in ${ev.remind} Min. (${ev.time} Uhr)` : `jetzt (${ev.time} Uhr)`);
+    }
+  }
+  // Geburtstage: einmal am Tag ab 8 Uhr (heute und morgen)
+  if (now.getHours() >= 8 && localStorage.getItem('hub.bdayNote') !== k) {
+    const tom = dkey(addDays(now, 1));
+    const t = bdaysOn(k), m = bdaysOn(tom);
+    if (t.length || m.length) {
+      localStorage.setItem('hub.bdayNote', k);
+      for (const b of t) notify(`${b.name} hat heute Geburtstag`, turning(b) ? `wird ${turning(b)}` : 'Nicht vergessen zu gratulieren');
+      for (const b of m) notify(`Morgen: Geburtstag von ${b.name}`, turning(b) ? `wird ${turning(b)}` : 'Geschenk schon besorgt?');
     }
   }
   // Wasser-Erinnerung alle 2 Std. zwischen 9 und 21 Uhr

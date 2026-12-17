@@ -4,6 +4,15 @@ import { formSheet, toast, withUndo, tip, registerSwipe } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { CATEGORIES, CAT_ICON, addItem, parseItem, fmtQty, frequent } from '../services/shopping.js';
+import { stockFromShopping, unstockFromShopping } from '../services/pantry.js';
+
+// Abhaken füllt passenden Vorrat auf, Zurücknehmen zieht wieder ab
+function setDone(i, done) {
+  if (i.done === done) return;
+  i.done = done;
+  if (done) stockFromShopping(i); else unstockFromShopping(i);
+  save();
+}
 
 // Beim Einkaufen: Bildschirm an lassen
 let awake = null;
@@ -26,7 +35,7 @@ export function render(el) {
 
   el.innerHTML = `
     <div class="page-head"><div><h1>Einkaufsliste</h1><p class="sub">${open.length} Artikel offen${done.length ? ` · ${done.length} im Wagen` : ''}</p></div>
-      <div class="row">${'wakeLock' in navigator ? `<button class="btn ${awake ? '' : 'ghost'} sm" data-awake aria-pressed="${!!awake}">${icon('sun', 15)} ${awake ? 'Bildschirm bleibt an' : 'Bildschirm an lassen'}</button>` : ''}<button class="btn ghost sm" data-share>${icon('share', 15)} Teilen</button></div></div>
+      <div class="row">${'wakeLock' in navigator ? `<button class="btn ${awake ? '' : 'ghost'} sm" data-awake aria-pressed="${!!awake}">${icon('sun', 15)} ${awake ? 'Bildschirm bleibt an' : 'Bildschirm an lassen'}</button>` : ''}<a class="btn ghost sm" href="#/pantry">${icon('pantry', 15)} Vorrat</a><button class="btn ghost sm" data-share>${icon('share', 15)} Teilen</button></div></div>
     ${tip('shopping', 'Mehrere Artikel auf einmal mit Komma: <b>„Milch, 2 kg Kartoffeln, Brot“</b>. Die Liste sortiert sich selbst nach Supermarkt-Bereichen. Abhaken legt den Artikel „in den Wagen“.')}
     <form class="quick-add" data-quick><input id="shop-quick" type="text" placeholder="z. B. „2 kg Kartoffeln“ oder „Milch“" autocomplete="off" list="shop-suggest"><button class="btn" aria-label="Hinzufügen">${icon('plus', 18)}</button></form>
     ${freq.length ? `<div class="group-label" style="margin:2px 0 6px">Oft gekauft · antippen zum Hinzufügen</div><div class="chips">${freq.map(f => `<button class="chip" data-again="${esc(f.name)}">${icon('plus', 13)} ${esc(f.name)}</button>`).join('')}</div>` : ''}
@@ -68,7 +77,7 @@ function bind(el) {
   on(el, 'click', '[data-again]', (e, t) => { const h = Object.values(state.shopHistory || {}).find(x => x.name === t.dataset.again); addItem({ name: t.dataset.again, category: h?.category }); save(); refresh(); toast(`${t.dataset.again} hinzugefügt`); });
   on(el, 'change', '[data-toggle]', (e, t) => {
     const i = state.shopping.find(x => x.id === t.dataset.toggle);
-    i.done = !i.done; save(); setTimeout(refresh, 180);
+    if (i) setDone(i, !i.done); setTimeout(refresh, 180);
   });
   on(el, 'click', '[data-clear]', () => { withUndo('Aus der Liste entfernt', () => { state.shopping = state.shopping.filter(i => !i.done); }); refresh(); });
   on(el, 'click', '[data-edit]', (e, t) => editItem(state.shopping.find(x => x.id === t.dataset.edit)));
@@ -95,6 +104,6 @@ function editItem(i) {
 }
 
 registerSwipe('shop', {
-  right: id => { const i = state.shopping.find(x => x.id === id); if (i) { i.done = !i.done; save(); refresh(); } },
+  right: id => { const i = state.shopping.find(x => x.id === id); if (i) { setDone(i, !i.done); refresh(); } },
   left: id => { withUndo('Artikel entfernt', () => { state.shopping = state.shopping.filter(x => x.id !== id); }); refresh(); },
 });

@@ -26,7 +26,7 @@ export function render(el) {
         <label class="field"><span>Dein Name</span><input type="text" id="set-name" value="${esc(s.name)}"></label>
         <label class="field row nowrap"><input type="checkbox" id="set-tips" ${s.tipsOff ? '' : 'checked'}> <span style="margin:0">Tipps anzeigen</span></label>
         <button class="btn ghost sm" data-whatsnew style="margin-bottom:10px">${icon('sparkle', 15)} Was ist neu?</button>
-        <label class="field"><span>Startseite beim Öffnen</span><select id="set-start">${[['', 'Start'], ['calendar', 'Kalender'], ['todos', 'Aufgaben'], ['shopping', 'Einkauf'], ['meals', 'Essen'], ['stocks', 'Aktien'], ['last', 'Zuletzt geöffnete Seite']].map(([k, l]) => `<option value="${k}" ${(s.startPage || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="field"><span>Startseite beim Öffnen</span><select id="set-start">${[['', 'Start'], ['calendar', 'Kalender'], ['todos', 'Aufgaben'], ['shopping', 'Einkauf'], ['meals', 'Essen'], ['stocks', 'Aktien'], ['money', 'Finanzen'], ['fitness', 'Fitness'], ['last', 'Zuletzt geöffnete Seite']].map(([k, l]) => `<option value="${k}" ${(s.startPage || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       </section>
 
       <section class="card">

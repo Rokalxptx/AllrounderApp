@@ -24,6 +24,11 @@ import * as more from './views/more.js';
 import * as review from './views/review.js';
 import * as news from './views/news.js';
 import * as fitness from './views/fitness.js';
+import * as money from './views/money.js';
+import * as birthdays from './views/birthdays.js';
+import * as goals from './views/goals.js';
+import * as pantry from './views/pantry.js';
+import { parseExpense, addExpense, eur, CATS } from './services/money.js';
 import { loadNews } from './services/news.js';
 import * as search from './views/search.js';
 import * as focus from './views/focus.js';
@@ -49,6 +54,10 @@ const ROUTES = {
   habits: { mod: habits, label: 'Gewohnheiten', ico: 'target' },
   fitness: { mod: fitness, label: 'Fitness', ico: 'dumbbell' },
   news: { mod: news, label: 'Nachrichten', ico: 'news' },
+  money: { mod: money, label: 'Finanzen', ico: 'wallet' },
+  goals: { mod: goals, label: 'Ziele', ico: 'flag' },
+  birthdays: { mod: birthdays, label: 'Geburtstage', ico: 'cake' },
+  pantry: { mod: pantry, label: 'Vorrat', ico: 'pantry' },
   focus: { mod: focus, label: 'Fokus', ico: 'clock' },
   review: { mod: review, label: 'Rückblick', ico: 'chart' },
   search: { mod: search, label: 'Suche', ico: 'search' },
@@ -118,9 +127,9 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyMode)
 // Schnell hinzufügen
 function quickAdd() {
   if (document.querySelector('.sheet-backdrop')) return;
-  const opts = [['todo', 'check', 'green', 'Aufgabe'], ['event', 'calendar', '', 'Termin'], ['shop', 'cart', 'blue', 'Einkauf'], ['note', 'note', 'amber', 'Notiz']];
+  const opts = [['todo', 'check', 'green', 'Aufgabe'], ['event', 'calendar', '', 'Termin'], ['shop', 'cart', 'blue', 'Einkauf'], ['note', 'note', 'amber', 'Notiz'], ['expense', 'wallet', 'green', 'Ausgabe'], ['bday', 'cake', 'pink', 'Geburtstag']];
   openSheet('Hinzufügen', `<form class="capture" data-cap>
-      <input id="cap-in" type="text" autocomplete="off" enterkeyhint="done" placeholder="Einfach eintippen … z. B. „Zahnarzt Freitag 15 Uhr“" autofocus>
+      <input id="cap-in" type="text" autocomplete="off" enterkeyhint="done" placeholder="Einfach eintippen … z. B. „Zahnarzt Freitag 15 Uhr“ oder „12 € Döner“" autofocus>
       <div class="nl-preview" id="cap-prev"><span class="muted small">Datum, Uhrzeit und Wiederholung werden erkannt: „morgen“, „Freitag 15 Uhr“, „jeden Montag“, „in 3 Tagen“, „!!“, „#Kategorie“.</span></div>
       <div class="row nowrap" style="gap:8px;margin-top:10px"><button type="submit" class="btn" style="flex:1" data-as="">Speichern</button><button type="button" class="btn ghost" data-as="todo">Als Aufgabe</button><button type="button" class="btn ghost" data-as="event">Als Termin</button></div>
     </form>
@@ -128,9 +137,20 @@ function quickAdd() {
     <div class="quick-grid">${opts.map(([k, ic, tone, l]) => `<button type="button" data-q="${k}"><span class="ib lg ${tone}">${icon(ic, 22)}</span>${l}</button>`).join('')}</div>`, {
     onMount(el, close) {
       const inp = el.querySelector('#cap-in'), prev = el.querySelector('#cap-prev'), hint = prev.innerHTML;
-      inp.addEventListener('input', () => { prev.innerHTML = inp.value.trim() ? previewHtml(inp.value) : hint; });
+      // Mit €-Zeichen wird es eine Ausgabe
+      const isMoney = v => /€|\beuro?\b/i.test(v) && parseExpense(v);
+      inp.addEventListener('input', () => {
+        const v = inp.value.trim(), x = isMoney(v);
+        prev.innerHTML = !v ? hint : x ? `<span class="nl-kind">Ausgabe</span> <b>${eur(x.amount)}</b> ${esc(x.note)} <span class="nl-chip">${esc(CATS[x.cat][0])}</span>` : previewHtml(inp.value);
+      });
       const go = kind => {
         if (!inp.value.trim()) { inp.focus(); return; }
+        const x = !kind && isMoney(inp.value.trim());
+        if (x) {
+          const e = addExpense(x); close(); refresh();
+          toast(`Ausgabe gespeichert · ${eur(x.amount)}`, { action: 'Öffnen', onAction: () => money.editExpense(e) });
+          return;
+        }
         const r = addFromText(inp.value, kind || undefined);
         if (!r) return;
         close(); refresh();
@@ -152,6 +172,8 @@ export function quickAddType(k) {
         if (k === 'todo') editTodo(null);
         else if (k === 'event') editEvent(null);
         else if (k === 'note') editNote(null);
+        else if (k === 'expense') money.editExpense(null);
+        else if (k === 'bday') birthdays.editBday(null);
         else formSheet('Auf die Einkaufsliste', [{ name: 'text', label: 'Artikel (mehrere mit Komma trennen)', placeholder: 'z. B. 2 kg Kartoffeln, Milch', autofocus: true }], d => {
           const parts = d.text.split(/[,;]\s*/).filter(Boolean);
           parts.forEach(p => addItem(parseItem(p)));
@@ -238,14 +260,14 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17c';
+const APP_VERSION = '2026.12.17d';
 const WHATS_NEW = [
-  ['sunrise', 'amber', 'Dein Tag auf einen Blick', 'Oben auf der Startseite: Wetter, Termine, Aufgaben, Training, Börse und Schlagzeilen. Abends als Ausblick auf morgen.'],
-  ['dumbbell', 'amber', 'Fitness', 'Unter Mehr → Fitness: fertigen Trainingsplan wählen, Trainings abhaken, Gewichte mitschreiben.'],
-  ['scale', 'blue', 'Gewicht und Maße', 'Im Fitness-Bereich unter „Körper“: Verlauf als Diagramm und das passende Proteinziel zu deinem Gewicht.'],
-  ['news', 'blue', 'Nachrichten', 'Schlagzeilen aus Deutschland, Welt, Wirtschaft, Tech und Sport, alle 2 Stunden neu.'],
-  ['utensils', 'amber', 'Kochmodus', 'Im Rezept „Kochmodus starten“: Schritt für Schritt, der Bildschirm bleibt an.'],
-  ['chart', 'green', 'Wochenrückblick', 'Unter Mehr → Rückblick: deine Woche in Zahlen, jetzt auch mit Trainings.'],
+  ['wallet', 'green', 'Finanzen', 'Unter Mehr → Finanzen: Ausgaben in Sekunden erfassen („12,50 Döner“), Monatsbudget mit Betrag pro Tag und Kategorien. Geht auch direkt über das Plus mit „12 € …“.'],
+  ['repeat', 'violet', 'Abos & Verträge', 'Netflix, Handy, Gym: Kosten pro Monat und Jahr, nächste Abbuchung, zählt automatisch ins Budget.'],
+  ['cake', 'pink', 'Geburtstage', 'Mit Alter, Countdown, Kalender-Eintrag, Erinnerung am Vortag und einer Geschenk-Aufgabe per Tipp.'],
+  ['flag', 'green', 'Jahresziele', 'Ziele wie „24 Bücher lesen“ hochzählen und sehen, ob du im Plan liegst.'],
+  ['pantry', 'amber', 'Vorrat', 'Was du zu Hause hast, mit Mindestbestand und Haltbarkeit. Fehlendes landet per Tipp auf der Einkaufsliste, Eingekauftes füllt den Vorrat auf.'],
+  ['sunrise', 'amber', 'Briefing erweitert', 'Zeigt jetzt auch Geburtstage, Abbuchungen und ablaufende Lebensmittel.'],
 ];
 function whatsNew() {
   openSheet('Neu in deiner App', `<ul class="whatsnew">${WHATS_NEW.map(([ic, tone, t, d]) => `<li>${badge(ic, tone)}<div><b>${t}</b><span class="small muted">${d}</span></div></li>`).join('')}</ul>

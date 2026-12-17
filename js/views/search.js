@@ -8,6 +8,12 @@ import { editNote } from './notes.js';
 import { openRecipe } from './meals.js';
 import { openDetail } from './stocks.js';
 import { getUniverse } from '../services/stocks.js';
+import { editBday } from './birthdays.js';
+import { editGoal } from './goals.js';
+import { editPantry } from './pantry.js';
+import { editExpense } from './money.js';
+import { bdayLabel } from '../services/birthdays.js';
+import { eur, CATS } from '../services/money.js';
 
 let q = '';
 let uni = [];
@@ -22,6 +28,11 @@ const PAGES = [
   ['Proteinziel und Kalorien', 'protein kalorien ziel ernährung portionen', '#/settings', 'dumbbell'],
   ['Fitness und Training', 'fitness training sport gym trainingsplan workout übung gewicht körper maße abnehmen muskel', '#/fitness', 'dumbbell'],
   ['Nachrichten', 'nachrichten news tagesschau schlagzeilen sport politik welt', '#/news', 'news'],
+  ['Finanzen und Budget', 'geld ausgaben budget finanzen kosten konto sparen euro', '#/money', 'wallet'],
+  ['Abos und Verträge', 'abo abos vertrag verträge netflix spotify handy kündigen fixkosten', '#/money', 'repeat'],
+  ['Geburtstage', 'geburtstag geburtstage geschenk jahrestag', '#/birthdays', 'cake'],
+  ['Jahresziele', 'ziel ziele vorsatz vorsätze jahr', '#/goals', 'flag'],
+  ['Vorrat', 'vorrat vorräte zuhause kühlschrank haltbar mhd ablauf', '#/pantry', 'pantry'],
   ['Wochenrückblick', 'rückblick statistik woche zahlen', '#/review', 'chart'],
   ['Fokus-Timer', 'fokus timer pomodoro konzentration', '#/focus', 'clock'],
   ['Gewohnheiten und Wasser', 'gewohnheit habit wasser trinken', '#/habits', 'target'],
@@ -43,13 +54,18 @@ function results(query) {
     ...state.notes.filter(n => has(n.title, n.body)).map(n => ({ type: 'note', id: n.id, ico: ['note', 'amber'], title: n.title || 'Notiz', meta: (n.body || '').slice(0, 60) })),
     ...allRecipes().filter(r => has(r.name, ...r.ingredients.map(i => i.name))).map(r => ({ type: 'recipe', id: r.id, ico: [slotOf(r).icon, slotOf(r).tone], title: r.name, meta: `${r.protein} g Protein` })),
     ...stockHits.map(x => { const qq = st.quotes[x.sym]; return { type: 'stock', id: x.sym, ico: ['trend', 'green'], title: x.name, meta: `${x.sym}${qq ? ` · ${qq.pct >= 0 ? '+' : '−'}${Math.abs(qq.pct).toFixed(2).replace('.', ',')} %` : ''}${st.watchlist.includes(x.sym) ? ' · Watchlist' : ''}` }; }),
+    ...state.birthdays.filter(b => has(b.name, b.note)).map(b => ({ type: 'bday', id: b.id, ico: ['cake', 'pink'], title: b.name, meta: `Geburtstag · ${bdayLabel(b)}` })),
+    ...state.goals.filter(g => has(g.title)).map(g => ({ type: 'goal', id: g.id, ico: ['flag', 'green'], title: g.title, meta: `Ziel ${g.year}${g.done ? ' · erreicht' : ''}` })),
+    ...state.pantry.filter(i => has(i.name)).map(i => ({ type: 'pantry', id: i.id, ico: ['pantry', 'amber'], title: i.name, meta: `Vorrat · ${String(i.qty ?? 0).replace('.', ',')}${i.unit ? ' ' + i.unit : ''}` })),
+    ...state.money.subs.filter(x => has(x.name, x.note)).map(x => ({ type: 'page', id: '#/money', ico: ['repeat', 'violet'], title: x.name, meta: `Abo · ${eur(x.amount)}` })),
+    ...state.money.expenses.filter(x => has(x.note)).slice(-10).reverse().map(x => ({ type: 'exp', id: x.id, ico: ['wallet', 'green'], title: x.note, meta: `${eur(x.amount)} · ${CATS[x.cat]?.[0] || ''} · ${relDay(x.date)}` })),
     ...state.mail.messages.filter(m => has(m.subject, m.from, m.snippet)).map(m => ({ type: 'mail', id: m.id, ico: ['mail', 'violet'], title: m.subject, meta: m.from })),
   ].slice(0, 50);
 }
 
 function listHtml() {
   const r = results(q);
-  if (!q.trim()) return '<div class="empty">Termine, Aufgaben, Einkauf, Notizen, Rezepte, Aktien, Mails und Einstellungen durchsuchen. Tipp: „/“ öffnet die Suche.</div>';
+  if (!q.trim()) return '<div class="empty">Termine, Aufgaben, Einkauf, Vorrat, Notizen, Rezepte, Geburtstage, Ziele, Ausgaben, Aktien, Mails und Einstellungen durchsuchen. Tipp: „/“ öffnet die Suche.</div>';
   if (!r.length) return '<div class="empty">Nichts gefunden.</div>';
   return `<ul class="list">${r.map(x => `<li data-hit="${x.type}:${x.id}" style="cursor:pointer">${badge(...x.ico)}<div class="grow"><div class="title">${esc(x.title)}</div><div class="meta title">${esc(x.meta || '')}</div></div></li>`).join('')}</ul>`;
 }
@@ -73,5 +89,9 @@ export function render(el) {
     else if (type === 'recipe') openRecipe(id);
     else if (type === 'shop') location.hash = '#/shopping';
     else if (type === 'mail') location.hash = '#/mail';
+    else if (type === 'bday') editBday(state.birthdays.find(x => x.id === id));
+    else if (type === 'goal') editGoal(state.goals.find(x => x.id === id));
+    else if (type === 'pantry') editPantry(state.pantry.find(x => x.id === id));
+    else if (type === 'exp') editExpense(state.money.expenses.find(x => x.id === id));
   });
 }

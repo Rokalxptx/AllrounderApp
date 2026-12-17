@@ -10,7 +10,7 @@ const KEYWORDS = {
   'Milchprodukte': 'milch joghurt skyr quark käse feta mozzarella parmesan cheddar butter sahne frischkäse hüttenkäse ei eier tofu kefir buttermilch schmand',
   'Fleisch & Fisch': 'hähnchen huhn pute rind schwein hack steak wurst schinken salami lachs thunfisch fisch kabeljau garnele shrimp aufschnitt speck fleisch',
   'Tiefkühl': 'tk tiefkühl pizza eis gefroren',
-  'Vorrat': 'reis nudeln pasta spaghetti mehl zucker haferflocken müsli linsen bohnen kichererbsen dose konserve öl essig sauce soße senf ketchup mayo honig marmelade nuss mandel erdnuss chia quinoa couscous protein brühe',
+  'Vorrat': 'reis nudeln pasta spaghetti mehl zucker haferflocken müsli linsen bohnen kichererbsen dose konserve öl olivenöl rapsöl speiseöl sonnenblumenöl essig sauce soße senf ketchup mayo honig marmelade nuss mandel erdnuss chia quinoa couscous protein brühe',
   'Gewürze': 'salz pfeffer paprikapulver curry zimt oregano kreuzkümmel gewürz chili',
   'Getränke': 'wasser saft cola limo kaffee tee bier wein sprudel getränk',
   'Süßes & Snacks': 'schokolade chips keks kekse gummibärchen riegel süß snack',
@@ -20,9 +20,11 @@ const KEYWORDS = {
 export function guessCategory(name) {
   const n = name.toLowerCase();
   if (/\b(tk|tiefkühl)\b|\(tk\)/.test(n)) return 'Tiefkühl';
-  for (const [cat, words] of Object.entries(KEYWORDS)) {
-    if (words.split(' ').some(w => n.includes(w))) return cat;
-  }
+  const tokens = n.split(/[^a-zäöüß]+/).filter(Boolean);
+  const lists = Object.entries(KEYWORDS).map(([cat, words]) => [cat, words.split(' ')]);
+  // Erst ganze Wörter („Reis“ ist kein „Ei“), dann längere Wortteile („Hähnchenbrust“)
+  for (const [cat, words] of lists) if (words.some(w => tokens.includes(w))) return cat;
+  for (const [cat, words] of lists) if (words.some(w => w.length >= 4 && n.includes(w))) return cat;
   return 'Sonstiges';
 }
 

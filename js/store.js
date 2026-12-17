@@ -13,6 +13,10 @@ const defaults = () => ({
   habits: [],        // {id, name, emoji, log: {'YYYY-MM-DD': true}}
   water: { goal: 8, log: {} },
   fitness: { workouts: [], plan: {}, sessions: [], body: [], goalWeight: null },
+  money: { budget: null, expenses: [], subs: [] }, // expenses: {id, amount, note, cat, date}; subs: {id, name, amount, cycle, start, end, paused, note}
+  birthdays: [],     // {id, name, day, month, year, note}
+  goals: [],         // {id, title, year, kind, target, unit, progress, done, doneAt, log}
+  pantry: [],        // {id, name, qty, min, unit, category, expiry}
   settings: { mode: 'auto', seasonal: true, seasonOverride: 'auto', city: '', lat: null, lon: null, name: 'Robin', notifications: false },
 });
 

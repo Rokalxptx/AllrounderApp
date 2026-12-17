@@ -1,11 +1,23 @@
 import { state } from '../store.js';
 import { badge } from '../icons.js';
+import { esc, daysUntil } from '../util.js';
+import { monthSummary, eur } from '../services/money.js';
+import { upcoming } from '../services/birthdays.js';
+import { low } from '../services/pantry.js';
 
 export function render(el) {
   const important = state.mail.messages.filter(m => m.score >= 2 && m.unread).length;
+  const ms = monthSummary();
+  const openGoals = state.goals.filter(g => !g.done && g.year === new Date().getFullYear()).length;
+  const nb = upcoming(60)[0];
+  const lowN = state.pantry.filter(low).length;
   const tiles = [
     ['#/fitness', 'dumbbell', 'amber', 'Fitness', 'Training, Gewicht, Maße'],
     ['#/news', 'news', 'blue', 'Nachrichten', 'Deutschland, Welt, Sport'],
+    ['#/money', 'wallet', 'green', 'Finanzen', ms.budget ? `${eur(ms.total, 0)} von ${eur(ms.budget, 0)}` : 'Ausgaben & Abos'],
+    ['#/goals', 'flag', 'green', 'Ziele', openGoals ? `${openGoals} offen` : 'Jahresziele'],
+    ['#/birthdays', 'cake', 'pink', 'Geburtstage', nb ? `${esc(nb.b.name)} ${daysUntil(nb.date) === 0 ? 'heute' : `in ${daysUntil(nb.date)} T.`}` : 'Nie vergessen'],
+    ['#/pantry', 'pantry', 'amber', 'Vorrat', lowN ? `${lowN} nachkaufen` : 'Was du zu Hause hast'],
     ['#/mail', 'mail', 'violet', 'E-Mails', important ? `${important} wichtige neu` : 'Wichtige Mails'],
     ['#/notes', 'note', 'amber', 'Notizen', `${state.notes.length} Notizen`],
     ['#/habits', 'target', 'pink', 'Gewohnheiten', 'Wasser & Routinen'],

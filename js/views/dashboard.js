@@ -16,6 +16,10 @@ import { habitIcon } from './habits.js';
 import { buildBriefing } from '../services/briefing.js';
 import { topNews, newsFeed, NEWS_LABELS } from '../services/news.js';
 import { F, plannedFor, sessionOn, weekSessions, latestBody } from '../services/fitness.js';
+import { monthSummary, eur, M, nextCharge } from '../services/money.js';
+import { upcoming as upcomingBdays, bdaysOn, turning } from '../services/birthdays.js';
+import { G, pct, yearProgress } from '../services/goals.js';
+import { expiringSoon } from '../services/pantry.js';
 
 function greeting() {
   const h = new Date().getHours();
@@ -54,6 +58,12 @@ function briefCard() {
     const w = plannedFor(d), done = !evening && sessionOn(today());
     lines.push(`<li>${icon('dumbbell', 16)}<span>${done ? `Training „${esc(done.name)}“ erledigt.` : w ? `Training ${evening ? 'morgen' : 'heute'}: <a href="#/fitness"><b>${esc(w.name)}</b></a>.` : `${evening ? 'Morgen' : 'Heute'} ist Ruhetag.`}</span></li>`);
   }
+  const bd = bdaysOn(k);
+  if (bd.length) lines.push(`<li>${icon('cake', 16)}<span><a href="#/birthdays"><b>${bd.map(x => esc(x.name)).join(', ')}</b></a> ${bd.length > 1 ? 'haben' : 'hat'} ${evening ? 'morgen' : 'heute'} Geburtstag${bd.length === 1 && turning(bd[0]) ? ` (wird ${turning(bd[0])})` : ''}.</span></li>`);
+  const charges = M().subs.filter(x => nextCharge(x) === k);
+  if (charges.length) lines.push(`<li>${icon('repeat', 16)}<span>${evening ? 'Morgen' : 'Heute'} abgebucht: <a href="#/money">${charges.map(x => `${esc(x.name)} ${eur(x.amount)}`).join(', ')}</a>.</span></li>`);
+  const exp = expiringSoon(evening ? 2 : 1);
+  if (exp.length) lines.push(`<li>${icon('pantry', 16)}<span>Bald verbrauchen: <a href="#/pantry">${exp.slice(0, 3).map(i => esc(i.name)).join(', ')}${exp.length > 3 ? ` und ${exp.length - 3} weitere` : ''}</a>.</span></li>`);
   const b = buildBriefing();
   const dax = state.stocks.quotes['^GDAXI'];
   if (b.items.length) lines.push(`<li>${icon('trend', 16)}<span>Börse: <a href="#/stocks">${esc(b.headline)}</a>${dax ? `, DAX <b class="${dax.pct >= 0 ? 'up' : 'down'}">${dax.pct >= 0 ? '+' : '−'}${fmtNum(Math.abs(dax.pct))} %</b>` : ''}.</span></li>`);
@@ -77,6 +87,31 @@ function fitnessCard() {
       ${!done && w ? `<a class="btn sm" href="#/fitness">Starten</a>` : done ? `<span class="chip green">${icon('check', 13)} Erledigt</span>` : ''}</div>
     <div class="fweek mini">${week.map(({ k: d, s }, i) => `<div class="fday ${s ? 'done' : ''} ${d === today() ? 'today' : ''}"><span class="meta">${DOW[i]}</span><span class="dot-lg">${s ? icon('check', 12) : ''}</span></div>`).join('')}</div>
     ${b?.weight ? `<div class="small muted" style="margin-top:8px">Gewicht ${fmtNum(b.weight, Number.isInteger(b.weight) ? 0 : 1)} kg · eingetragen ${esc(relDay(b.date))}</div>` : ''}
+  </section>`;
+}
+
+function moneyCard() {
+  const s = monthSummary();
+  const nexts = M().subs.map(x => ({ x, d: nextCharge(x) })).filter(y => y.d && daysUntil(y.d) <= 7).sort((a, b) => a.d.localeCompare(b.d));
+  const used = s.budget ? Math.min(100, (s.total + s.pendingSubs) / s.budget * 100) : 0;
+  return `<section class="card" data-card="money"><div class="card-head"><h2>${badge('wallet', 'green')}Finanzen</h2><a href="#/money">Öffnen</a></div>
+    <div class="money-mini"><span class="kpi">${eur(s.total)}</span><span class="small muted">im ${esc(new Date().toLocaleDateString('de-DE', { month: 'long' }))}${s.budget ? ` von ${eur(s.budget, 0)}` : ''}</span></div>
+    ${s.budget ? `<div class="bar budget ${s.left < 0 ? 'over' : used > 85 ? 'warn' : ''}" style="margin-top:8px"><i style="width:${used}%"></i></div>
+      <div class="small muted" style="margin-top:6px">${s.left < 0 ? `<b style="color:var(--bad)">${eur(-s.left)} drüber</b>` : `Noch ${eur(s.left)} frei · ${eur(s.perDay, 0)} pro Tag`}</div>` : ''}
+    ${nexts.length ? `<div class="group-label">Nächste Abbuchungen</div><ul class="list">${nexts.slice(0, 3).map(({ x, d }) => `<li>${badge('repeat', 'violet')}<span class="grow title">${esc(x.name)}</span><span class="meta">${esc(relDay(d))}</span><b>${eur(x.amount)}</b></li>`).join('')}</ul>` : ''}
+    <a class="btn ghost sm" href="#/money" style="margin-top:10px">${icon('plus', 15)} Ausgabe erfassen</a>
+  </section>`;
+}
+
+function goalsCard() {
+  const y = new Date().getFullYear();
+  const open = G().filter(g => g.year === y && !g.done).sort((a, b) => pct(b) - pct(a));
+  const all = G().filter(g => g.year === y);
+  if (!all.length) return '';
+  const yp = yearProgress(y);
+  return `<section class="card" data-card="goals"><div class="card-head"><h2>${badge('flag', 'green')}Ziele ${y}</h2><a href="#/goals">${all.length - open.length} / ${all.length} erreicht</a></div>
+    ${open.length ? `<ul class="list">${open.slice(0, 4).map(g => `<li><a href="#/goals" class="grow" style="text-decoration:none;color:inherit"><div class="row nowrap"><span class="grow title">${esc(g.title)}</span><span class="meta">${g.kind === 'count' ? `${Math.round(pct(g) * 100)} %` : 'offen'}</span></div>
+      ${g.kind === 'count' ? `<div class="bar goal-bar thin"><i style="width:${pct(g) * 100}%"></i><em style="left:${yp * 100}%"></em></div>` : ''}</a></li>`).join('')}</ul>` : '<div class="empty">Alle Ziele erreicht. Stark!</div>'}
   </section>`;
 }
 
@@ -122,6 +157,7 @@ export function render(el) {
   const countdowns = state.events.filter(e => e.countdown).map(e => ({ title: e.title, date: nextOccurrence(e) })).filter(x => x.date);
   const nh = nextHoliday();
   if (nh) countdowns.push({ title: nh.name, date: nh.date, holiday: true });
+  for (const { b, date } of upcomingBdays(45).slice(0, 3)) countdowns.push({ title: b.name, date, bday: true, age: turning(b) });
   countdowns.sort((a, b) => a.date.localeCompare(b.date));
 
   const nowHm = new Date().toTimeString().slice(0, 5);
@@ -147,6 +183,8 @@ export function render(el) {
       ${briefCard()}
       ${fitnessCard()}
       ${newsCard()}
+      ${moneyCard()}
+      ${goalsCard()}
       <section class="card" data-card="today">
         <div class="card-head"><h2>${badge('calendar')}Heute</h2><a href="#/calendar">Kalender</a></div>
         ${hol ? `<div class="chip green" style="margin-bottom:8px">${esc(hol.name)}</div>` : ''}
@@ -197,7 +235,7 @@ export function render(el) {
         <div class="card-head"><h2>${badge('clock', 'pink')}Countdowns</h2></div>
         <div class="cd-grid">${countdowns.slice(0, 4).map(c => { const n = daysUntil(c.date); return `
           <div class="cd"><div class="cd-n">${n === 0 ? 'Heute' : n}</div><div class="cd-u">${n === 0 ? '' : n === 1 ? 'Tag' : 'Tage'}</div>
-          <div class="cd-t title">${esc(c.title)}</div><div class="meta">${fmtDate(c.date, { day: 'numeric', month: 'short' })}${c.holiday ? ' · Feiertag' : ''}</div></div>`; }).join('')}</div>
+          <div class="cd-t title">${esc(c.title)}</div><div class="meta">${fmtDate(c.date, { day: 'numeric', month: 'short' })}${c.holiday ? ' · Feiertag' : c.bday ? ` · Geburtstag${c.age ? ` (${c.age})` : ''}` : ''}</div></div>`; }).join('')}</div>
         <p class="small muted" style="margin:10px 0 0">Eigene Countdowns: beim Termin „Countdown auf der Startseite zeigen“ anhaken.</p>
       </section>` : ''}
 
@@ -251,8 +289,8 @@ async function loadWeather(el) {
     <div class="small" style="opacity:.8;white-space:nowrap">${esc(wxText(code))} · ${esc(w.city)}</div></a>`;
 }
 
-export const CARDS = { brief: 'Dein Tag (Briefing)', today: 'Heute & Demnächst', fitness: 'Fitness', news: 'Nachrichten', todos: 'Aufgaben', meals: 'Essen heute', shopping: 'Einkaufsliste', stocks: 'Börsen-Briefing', weather: 'Wetter', mail: 'Wichtige E-Mails', countdown: 'Countdowns', water: 'Wasser', habits: 'Gewohnheiten' };
-const DEFAULT_ORDER = ['brief', 'today', 'todos', 'weather', 'fitness', 'meals', 'shopping', 'stocks', 'news', 'countdown', 'mail', 'water', 'habits'];
+export const CARDS = { brief: 'Dein Tag (Briefing)', today: 'Heute & Demnächst', fitness: 'Fitness', news: 'Nachrichten', money: 'Finanzen', goals: 'Jahresziele', todos: 'Aufgaben', meals: 'Essen heute', shopping: 'Einkaufsliste', stocks: 'Börsen-Briefing', weather: 'Wetter', mail: 'Wichtige E-Mails', countdown: 'Countdowns', water: 'Wasser', habits: 'Gewohnheiten' };
+const DEFAULT_ORDER = ['brief', 'today', 'todos', 'weather', 'fitness', 'meals', 'money', 'shopping', 'stocks', 'news', 'countdown', 'goals', 'mail', 'water', 'habits'];
 const order = () => {
   const o = (state.settings.dashOrder || []).filter(k => CARDS[k]);
   if (o.length && !o.includes('brief')) o.unshift('brief'); // Briefing für bestehende Nutzer oben einfügen
