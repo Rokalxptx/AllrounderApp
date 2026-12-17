@@ -1,6 +1,6 @@
 import { state, save, uid } from '../store.js';
 import { esc, today, dkey, addDays, relDay, nextDate, REPEAT_LABELS, on } from '../util.js';
-import { formSheet, toast, withUndo, tip, registerSwipe } from '../ui.js';
+import { formSheet, openSheet, toast, withUndo, tip, registerSwipe } from '../ui.js';
 import { refresh } from '../app.js';
 import { parseNatural } from '../services/natural.js';
 import { previewHtml } from '../services/capture.js';
@@ -19,6 +19,36 @@ export function categories() {
 export function parseQuick(text) {
   const p = parseNatural(text);
   return { title: p.title, due: p.date, priority: p.priority, category: p.category, repeat: p.repeat };
+}
+
+// Lange drücken (oder Rechtsklick): Schnellmenü
+const ymdIn = n => dkey(addDays(new Date(), n));
+export function todoMenu(id) {
+  const t = state.todos.find(x => x.id === id);
+  if (!t) return;
+  navigator.vibrate?.(10);
+  const dow = new Date().getDay();
+  const sat = dow === 6 ? 7 : (6 - dow + 7) % 7 || 7, mon = dow === 0 ? 1 : 8 - dow;
+  const acts = [
+    ['today', 'calendar', 'Heute'], ['tomorrow', 'sunrise', 'Morgen'], ['weekend', 'sun', 'Am Wochenende'], ['week', 'right', 'Nächste Woche'],
+    ['prio', 'flag', t.priority === 3 ? 'Priorität entfernen' : 'Wichtig markieren'], ['dup', 'repeat', 'Duplizieren'], ['edit', 'note', 'Bearbeiten'], ['del', 'trash', 'Löschen'],
+  ];
+  const { el, close } = openSheet(t.title.length > 40 ? t.title.slice(0, 39) + '…' : t.title, `<div class="menu-list">${acts.map(([k, ic, l]) => `<button type="button" data-act="${k}" class="${k === 'del' ? 'danger' : ''}">${icon(ic, 18)}<span>${l}</span></button>`).join('')}</div>`);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const a = b.dataset.act; close();
+    const prev = { due: t.due, priority: t.priority };
+    const undo = msg => toast(msg, { action: 'Rückgängig', onAction: () => { Object.assign(t, prev); save(); refresh(); } });
+    if (a === 'today') { t.due = today(); undo('Auf heute gelegt'); }
+    else if (a === 'tomorrow') { t.due = ymdIn(1); undo('Auf morgen verschoben'); }
+    else if (a === 'weekend') { t.due = ymdIn(sat); undo('Aufs Wochenende verschoben'); }
+    else if (a === 'week') { t.due = ymdIn(mon); undo('Auf nächste Woche verschoben'); }
+    else if (a === 'prio') { t.priority = t.priority === 3 ? 0 : 3; undo(t.priority === 3 ? 'Als wichtig markiert' : 'Priorität entfernt'); }
+    else if (a === 'dup') { state.todos.push({ ...t, id: uid(), done: false, doneAt: null, createdAt: Date.now(), subtasks: (t.subtasks || []).map(x => ({ ...x, id: uid(), done: false })) }); toast('Dupliziert'); }
+    else if (a === 'edit') { editTodo(t); return; }
+    else if (a === 'del') { withUndo('Aufgabe gelöscht', () => { state.todos = state.todos.filter(x => x.id !== id); }); refresh(); return; }
+    save(); refresh();
+  });
 }
 
 export function snoozeTodo(id) {
@@ -78,7 +108,7 @@ export function render(el) {
   el.innerHTML = `
     <div class="page-head"><div><h1>Aufgaben</h1><p class="sub">${state.todos.filter(t => !t.done).length} offen</p></div>
       <button class="btn" data-new>${icon('plus', 17)} Neu</button></div>
-    ${tip('todos', 'Schnell eingeben: <b>„morgen“</b>, <b>„Freitag“</b>, <b>„in 3 Tagen“</b> oder <b>„24.12.“</b> setzt das Datum, <b>„jeden Montag“</b> wiederholt, <b>!!</b> die Priorität, <b>#Kategorie</b> die Kategorie. Auf dem iPhone: nach rechts wischen = erledigt, nach links = löschen.')}
+    ${tip('todos', 'Schnell eingeben: <b>„morgen“</b>, <b>„Freitag“</b>, <b>„in 3 Tagen“</b> oder <b>„24.12.“</b> setzt das Datum, <b>„jeden Montag“</b> wiederholt, <b>!!</b> die Priorität, <b>#Kategorie</b> die Kategorie. Auf dem iPhone: nach rechts wischen = erledigt, nach links = löschen, lange drücken = Schnellmenü.')}
     <form class="quick-add" data-quick><input id="todo-quick" type="text" placeholder="Schnell hinzufügen … z. B. „Steuer machen morgen !! #Finanzen“" autocomplete="off"><button class="btn" aria-label="Hinzufügen">${icon('plus', 18)}</button></form>
     <div class="nl-preview inline" id="todo-prev"></div>
     <div class="chips">${[['today', 'Heute'], ['upcoming', 'Geplant'], ['all', 'Alle offenen'], ['done', 'Erledigt']].map(([k2, l]) => `<button class="chip ${filter === k2 ? 'on' : ''}" data-filter="${k2}">${l}</button>`).join('')}</div>
@@ -136,6 +166,18 @@ function bind(el) {
     const s = state.todos.find(x => x.id === tid)?.subtasks.find(x => x.id === sid);
     if (s) { s.done = !s.done; save(); refresh(); }
   });
+  // Lange drücken = Menü
+  let lpT = null, lpXY = null, lpFired = false;
+  el.addEventListener('touchstart', e => {
+    const li = e.target.closest('[data-swipe^="todo:"]'); lpFired = false;
+    if (!li || e.target.closest('input, button')) return;
+    lpXY = [e.touches[0].clientX, e.touches[0].clientY];
+    lpT = setTimeout(() => { lpFired = true; todoMenu(li.dataset.swipe.slice(5)); }, 480);
+  }, { passive: true });
+  el.addEventListener('touchmove', e => { if (lpT && lpXY && Math.hypot(e.touches[0].clientX - lpXY[0], e.touches[0].clientY - lpXY[1]) > 10) { clearTimeout(lpT); lpT = null; } }, { passive: true });
+  el.addEventListener('touchend', e => { clearTimeout(lpT); lpT = null; if (lpFired && e.cancelable) e.preventDefault(); });
+  el.addEventListener('click', e => { if (lpFired) { e.stopPropagation(); e.preventDefault(); lpFired = false; } }, true);
+  el.addEventListener('contextmenu', e => { const li = e.target.closest('[data-swipe^="todo:"]'); if (!li || e.target.closest('input')) return; e.preventDefault(); todoMenu(li.dataset.swipe.slice(5)); });
   on(el, 'click', '[data-later]', (e, t) => { e.stopPropagation(); snoozeTodo(t.dataset.later); });
   on(el, 'click', '[data-edit]', (e, t) => editTodo(state.todos.find(x => x.id === t.dataset.edit)));
   on(el, 'click', '[data-new]', () => editTodo(null));

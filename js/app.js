@@ -254,6 +254,8 @@ $('#tabbar').addEventListener('click', e => {
   if (a.getAttribute('href') === '#/' + routeName() && window.scrollY > 0) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 });
 $('#fab').addEventListener('click', quickAdd);
+// Kurzes Vibrieren beim Abhaken (nur wo das Gerät es unterstützt)
+document.addEventListener('change', e => { if (e.target.matches?.('input.check') && e.target.checked) navigator.vibrate?.(8); });
 
 // Tastenkürzel: "/" Suche, "n" Neu, "g" + Buchstabe zum Wechseln
 document.addEventListener('keydown', e => {
@@ -333,8 +335,11 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17k';
+const APP_VERSION = '2026.12.17l';
 const WHATS_NEW = [
+  ['check', 'green', 'Schnellmenü für Aufgaben', 'Eine Aufgabe lange drücken (am Computer: Rechtsklick): verschieben, wichtig markieren, duplizieren oder löschen.'],
+  ['calendar', 'blue', 'Kalender wischen', 'Im Kalender nach links oder rechts wischen, um Monat oder Woche zu wechseln.'],
+  ['cart', 'blue', 'Einkaufs-Fortschritt', 'Ein Balken zeigt, wie viel schon im Wagen ist.'],
   ['calendar', 'blue', 'Datum mit einem Tipp', 'Beim Bearbeiten von Aufgaben und Terminen: Heute, Morgen, Wochenende oder Nächste Woche direkt antippen.'],
   ['search', 'violet', 'Zuletzt gesucht', 'Die Suche merkt sich deine letzten Suchbegriffe zum schnellen Wiederholen.'],
   ['sparkle', 'amber', 'Kleine Feier', 'Hast du alles vom Tag abgehakt, gibt es kurz Konfetti.'],

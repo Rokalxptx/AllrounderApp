@@ -113,6 +113,18 @@ function bind(el) {
     else cursor = addDays(cursor, 7 * n);
     refresh();
   });
+  // Wischen über Monat/Woche: links = weiter, rechts = zurück
+  let sw = null;
+  el.addEventListener('touchstart', e => {
+    const card = e.target.closest('section');
+    sw = card && card.querySelector('[data-nav]') && e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, card } : null;
+  }, { passive: true });
+  el.addEventListener('touchend', e => {
+    if (!sw) return;
+    const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) sw.card.querySelector(`[data-nav="${dx < 0 ? 1 : -1}"]`)?.click();
+    sw = null;
+  }, { passive: true });
   on(el, 'click', '[data-today]', () => { cursor = new Date(); sel = today(); refresh(); });
   on(el, 'click', '[data-day]', (e, t) => { sel = t.dataset.day; refresh(); });
   on(el, 'click', '[data-add]', (e, t) => editEvent(null, t.dataset.add || sel));
