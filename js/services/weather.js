@@ -2,14 +2,14 @@
 import { state, save } from '../store.js';
 
 const CODES = {
-  0: ['☀️', 'Klar'], 1: ['🌤️', 'Überwiegend klar'], 2: ['⛅', 'Teilweise bewölkt'], 3: ['☁️', 'Bewölkt'],
-  45: ['🌫️', 'Nebel'], 48: ['🌫️', 'Reifnebel'], 51: ['🌦️', 'Nieselregen'], 53: ['🌦️', 'Nieselregen'], 55: ['🌧️', 'Nieselregen'],
-  61: ['🌧️', 'Leichter Regen'], 63: ['🌧️', 'Regen'], 65: ['🌧️', 'Starker Regen'], 66: ['🌧️', 'Eisregen'], 67: ['🌧️', 'Eisregen'],
-  71: ['🌨️', 'Leichter Schnee'], 73: ['🌨️', 'Schnee'], 75: ['❄️', 'Starker Schnee'], 77: ['🌨️', 'Schneegriesel'],
-  80: ['🌦️', 'Schauer'], 81: ['🌧️', 'Schauer'], 82: ['⛈️', 'Starke Schauer'], 85: ['🌨️', 'Schneeschauer'], 86: ['🌨️', 'Schneeschauer'],
-  95: ['⛈️', 'Gewitter'], 96: ['⛈️', 'Gewitter mit Hagel'], 99: ['⛈️', 'Gewitter mit Hagel'],
+  0: ['sun', 'Klar'], 1: ['sun', 'Überwiegend klar'], 2: ['cloudsun', 'Teilweise bewölkt'], 3: ['cloud', 'Bewölkt'],
+  45: ['fog', 'Nebel'], 48: ['fog', 'Reifnebel'], 51: ['rain', 'Nieselregen'], 53: ['rain', 'Nieselregen'], 55: ['rain', 'Nieselregen'],
+  61: ['rain', 'Leichter Regen'], 63: ['rain', 'Regen'], 65: ['rain', 'Starker Regen'], 66: ['rain', 'Eisregen'], 67: ['rain', 'Eisregen'],
+  71: ['snowcloud', 'Leichter Schnee'], 73: ['snowcloud', 'Schnee'], 75: ['snowcloud', 'Starker Schnee'], 77: ['snowcloud', 'Schneegriesel'],
+  80: ['rain', 'Schauer'], 81: ['rain', 'Schauer'], 82: ['storm', 'Starke Schauer'], 85: ['snowcloud', 'Schneeschauer'], 86: ['snowcloud', 'Schneeschauer'],
+  95: ['storm', 'Gewitter'], 96: ['storm', 'Gewitter mit Hagel'], 99: ['storm', 'Gewitter mit Hagel'],
 };
-export const wxIcon = c => (CODES[c] || ['🌡️', ''])[0];
+export const wxIcon = c => (CODES[c] || ['cloud', ''])[0];
 export const wxText = c => (CODES[c] || ['', 'Wetter'])[1];
 
 let cache = null;

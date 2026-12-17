@@ -91,10 +91,11 @@ export const RECIPES = [
 ];
 
 export const MEAL_SLOTS = [
-  { key: 'breakfast', label: 'Frühstück' },
-  { key: 'lunch', label: 'Mittag' },
-  { key: 'dinner', label: 'Abend' },
-  { key: 'snack', label: 'Snack' },
+  { key: 'breakfast', label: 'Frühstück', icon: 'sunrise', tone: 'amber' },
+  { key: 'lunch', label: 'Mittag', icon: 'sun', tone: 'blue' },
+  { key: 'dinner', label: 'Abend', icon: 'moon', tone: 'violet' },
+  { key: 'snack', label: 'Snack', icon: 'apple', tone: 'green' },
 ];
 
 export const recipeById = id => RECIPES.find(r => r.id === id);
+export const slotOf = r => MEAL_SLOTS.find(s => s.key === r.type);

@@ -1,8 +1,8 @@
 // Service Worker: App offline verfügbar machen. Externe Daten (Kurse, Wetter, Gmail) werden nicht gecacht.
-const VERSION = 'hub-v1';
+const VERSION = 'hub-v2';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
-  'js/app.js', 'js/store.js', 'js/util.js', 'js/ui.js', 'js/seasons.js',
+  'js/app.js', 'js/icons.js', 'js/store.js', 'js/util.js', 'js/ui.js', 'js/seasons.js',
   'js/data/recipes.js',
   'js/services/stocks.js', 'js/services/weather.js', 'js/services/reminders.js', 'js/services/gmail.js', 'js/services/meals.js', 'js/services/shopping.js',
   'js/views/dashboard.js', 'js/views/calendar.js', 'js/views/todos.js', 'js/views/shopping.js', 'js/views/meals.js', 'js/views/stocks.js',

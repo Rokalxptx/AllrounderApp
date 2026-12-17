@@ -13,7 +13,7 @@ function notify(title, body) {
       return;
     } catch { /* weiter zum Toast */ }
   }
-  toast(`🔔 ${title}${body ? ' · ' + body : ''}`);
+  toast(`${title}${body ? ' · ' + body : ''}`);
 }
 
 function check() {
@@ -34,7 +34,7 @@ function check() {
   const w = state.water;
   if (w.remind && now.getHours() >= 9 && now.getHours() <= 21 && now.getMinutes() === 0 && now.getHours() % 2 === 1) {
     const id = `water@${k}@${now.getHours()}`;
-    if (!fired.has(id) && (w.log[k] || 0) < w.goal) { fired.add(id); notify('Zeit für ein Glas Wasser 💧', `${w.log[k] || 0} von ${w.goal} Gläsern`); }
+    if (!fired.has(id) && (w.log[k] || 0) < w.goal) { fired.add(id); notify('Zeit für ein Glas Wasser', `${w.log[k] || 0} von ${w.goal} Gläsern`); }
   }
 }
 

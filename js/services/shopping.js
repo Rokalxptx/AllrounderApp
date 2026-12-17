@@ -2,7 +2,7 @@
 import { state, save, uid } from '../store.js';
 
 export const CATEGORIES = ['Obst & Gemüse', 'Brot & Backwaren', 'Milchprodukte', 'Fleisch & Fisch', 'Tiefkühl', 'Vorrat', 'Gewürze', 'Getränke', 'Süßes & Snacks', 'Drogerie & Haushalt', 'Sonstiges'];
-export const CAT_ICON = { 'Obst & Gemüse': '🥬', 'Brot & Backwaren': '🥖', 'Milchprodukte': '🧀', 'Fleisch & Fisch': '🥩', 'Tiefkühl': '🧊', 'Vorrat': '🥫', 'Gewürze': '🧂', 'Getränke': '🧃', 'Süßes & Snacks': '🍫', 'Drogerie & Haushalt': '🧴', 'Sonstiges': '🛍️' };
+export const CAT_ICON = { 'Obst & Gemüse': ['leaf', 'green'], 'Brot & Backwaren': ['wheat', 'amber'], 'Milchprodukte': ['milk', 'blue'], 'Fleisch & Fisch': ['fish', 'red'], 'Tiefkühl': ['snow', 'blue'], 'Vorrat': ['box', 'amber'], 'Gewürze': ['sparkle', 'violet'], 'Getränke': ['cup', 'blue'], 'Süßes & Snacks': ['cookie', 'pink'], 'Drogerie & Haushalt': ['spray', 'violet'], 'Sonstiges': ['bag', 'gray'] };
 
 const KEYWORDS = {
   'Obst & Gemüse': 'apfel banane birne beere erdbeer himbeer heidelbeer traube zitrone limette orange mandarine kiwi mango ananas avocado tomate gurke paprika zucchini aubergine brokkoli blumenkohl spinat salat rucola karotte möhre kartoffel süßkartoffel zwiebel knoblauch lauch porree sellerie pilz champignon kräuter petersilie schnittlauch basilikum ingwer kohl kürbis spargel radieschen obst gemüse',

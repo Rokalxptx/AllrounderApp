@@ -2,6 +2,7 @@ import { state, save, uid } from '../store.js';
 import { esc, today, dkey, parseKey, addDays, startOfWeek, occursOn, DOW, MONTHS, REPEAT_LABELS, fmtDate, relDay, on } from '../util.js';
 import { formSheet } from '../ui.js';
 import { refresh } from '../app.js';
+import { icon, badge } from '../icons.js';
 import { editTodo, toggleTodo } from './todos.js';
 
 let sel = today();
@@ -16,7 +17,7 @@ const todosOn = k => state.todos.filter(t => t.due === k);
 export function render(el) {
   const head = `<div class="page-head"><div><h1>Kalender</h1></div>
     <div class="row"><div class="seg">${[['month', 'Monat'], ['week', 'Woche']].map(([k, l]) => `<button data-mode="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <button class="btn" data-add>＋ Termin</button></div></div>`;
+    <button class="btn" data-add>${icon('plus', 17)} Termin</button></div></div>`;
   el.innerHTML = head + (mode === 'month' ? monthView() : weekView());
   bind(el);
 }
@@ -36,9 +37,9 @@ function monthView() {
     </button>`);
   }
   return `<section class="card">
-      <div class="card-head"><button class="icon-btn" data-nav="-1" aria-label="Zurück">‹</button>
+      <div class="card-head"><button class="icon-btn" data-nav="-1" aria-label="Zurück">${icon('left')}</button>
         <h2>${MONTHS[m]} ${y}</h2>
-        <div class="row nowrap"><button class="btn plain sm" data-today>Heute</button><button class="icon-btn" data-nav="1" aria-label="Weiter">›</button></div></div>
+        <div class="row nowrap"><button class="btn plain sm" data-today>Heute</button><button class="icon-btn" data-nav="1" aria-label="Weiter">${icon('right')}</button></div></div>
       <div class="cal-grid">${DOW.map(d => `<div class="dow">${d}</div>`).join('')}${cells.join('')}</div>
     </section>
     <section class="card" style="margin-top:14px">${dayAgenda(sel)}</section>`;
@@ -48,21 +49,21 @@ function weekView() {
   const start = startOfWeek(cursor);
   const days = [...Array(7)].map((_, i) => dkey(addDays(start, i)));
   return `<section class="card" style="margin-bottom:14px">
-      <div class="card-head"><button class="icon-btn" data-nav="-1">‹</button>
+      <div class="card-head"><button class="icon-btn" data-nav="-1" aria-label="Zurück">${icon('left')}</button>
       <h2>${fmtDate(days[0], { day: 'numeric', month: 'short' })} – ${fmtDate(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}</h2>
-      <div class="row nowrap"><button class="btn plain sm" data-today>Heute</button><button class="icon-btn" data-nav="1">›</button></div></div></section>
+      <div class="row nowrap"><button class="btn plain sm" data-today>Heute</button><button class="icon-btn" data-nav="1" aria-label="Weiter">${icon('right')}</button></div></div></section>
     <div class="grid cols-2">${days.map(k => `<section class="card">${dayAgenda(k, true)}</section>`).join('')}</div>`;
 }
 
 function dayAgenda(k, compact = false) {
   const evs = eventsOn(k), tds = todosOn(k);
   const title = compact ? `${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'short' })}` : `${relDay(k)}${relDay(k) !== fmtDate(k) ? ' · ' + fmtDate(k) : ''}`;
-  return `<div class="card-head"><h2 style="${k === today() ? 'color:var(--accent)' : ''}">${esc(title)}</h2><button class="icon-btn" data-add="${k}" aria-label="Termin hinzufügen">＋</button></div>
+  return `<div class="card-head"><h2 style="${k === today() ? 'color:var(--accent)' : ''}">${esc(title)}</h2><button class="icon-btn" data-add="${k}" aria-label="Termin hinzufügen">${icon('plus', 18)}</button></div>
     ${!evs.length && !tds.length ? '<div class="empty">Nichts geplant</div>' : ''}
     <ul class="list">
       ${evs.map(e => `<li data-ev="${e.id}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')}"></span>
         <div class="grow"><div class="title">${esc(e.title)}</div>
-        <div class="meta">${e.allDay ? 'Ganztägig' : esc(e.time || '') + (e.endTime ? '–' + esc(e.endTime) : '') + ' Uhr'}${e.repeat && e.repeat !== 'none' ? ' · 🔁 ' + REPEAT_LABELS[e.repeat] : ''}${e.remind !== '' && e.remind != null && !e.allDay ? ' · 🔔' : ''}</div></div></li>`).join('')}
+        <div class="meta">${e.allDay ? 'Ganztägig' : esc(e.time || '') + (e.endTime ? '–' + esc(e.endTime) : '') + ' Uhr'}${e.repeat && e.repeat !== 'none' ? ' · ' + REPEAT_LABELS[e.repeat] : ''}${e.remind !== '' && e.remind != null && !e.allDay ? ' · Erinnerung' : ''}</div></div></li>`).join('')}
       ${tds.map(t => `<li class="${t.done ? 'done' : ''}"><input type="checkbox" class="check" data-todo="${t.id}" ${t.done ? 'checked' : ''}>
         <div class="grow" data-edittodo="${t.id}" style="cursor:pointer"><div class="title">${esc(t.title)}</div><div class="meta">Aufgabe</div></div></li>`).join('')}
     </ul>`;

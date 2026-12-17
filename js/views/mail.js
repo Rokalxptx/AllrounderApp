@@ -2,6 +2,7 @@ import { state, save } from '../store.js';
 import { esc, timeAgo, on, fmtDate } from '../util.js';
 import { toast, formSheet } from '../ui.js';
 import { refresh } from '../app.js';
+import { icon, badge } from '../icons.js';
 import { fetchMail, isConnected, disconnect, score, findDate, gmailLink, senderName } from '../services/gmail.js';
 import { editEvent } from './calendar.js';
 
@@ -17,11 +18,11 @@ export function render(el) {
   el.innerHTML = `
     <div class="page-head"><div><h1>E-Mails</h1>
       <p class="sub">${m.lastUpdate ? `Abgerufen ${timeAgo(m.lastUpdate)}` : 'Nur lesen · Gmail'}</p></div>
-      ${m.clientId ? `<button class="btn" data-fetch ${loading ? 'disabled' : ''}>${loading ? 'Lädt …' : '↻ Abrufen'}</button>` : ''}</div>
+      ${m.clientId ? `<button class="btn" data-fetch ${loading ? 'disabled' : ''}>${loading ? 'Lädt …' : `${icon('refresh', 17)} Abrufen`}</button>` : ''}</div>
     ${!m.clientId ? setupCard() : ''}
     ${m.clientId ? `
       <div class="chips"><button class="chip ${!showAll ? 'on' : ''}" data-all="0">Wichtig (${important.length})</button><button class="chip ${showAll ? 'on' : ''}" data-all="1">Alle der letzten 7 Tage</button>
-        <button class="chip" data-rules>⚙︎ Regeln</button></div>
+        <button class="chip" data-rules>Regeln</button></div>
       <section class="card">
         ${shown.length ? `<ul class="list">${shown.map(x => { const d = findDate(x.subject + ' ' + x.snippet); return `
           <li class="mail-item" style="align-items:flex-start">
@@ -31,12 +32,12 @@ export function render(el) {
               <div class="meta" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(x.snippet)}</div>
               <div class="row" style="gap:6px;margin-top:6px">
                 ${(x.why || []).map(w => `<span class="chip">${esc(w)}</span>`).join('')}
-                <a class="btn ghost sm" href="${gmailLink(x.id)}" target="_blank" rel="noopener">Öffnen</a>
-                ${d ? `<button class="btn ghost sm" data-cal="${x.id}" data-date="${d}">📅 ${fmtDate(d, { day: 'numeric', month: 'short' })} in Kalender</button>` : ''}
+                <a class="btn ghost sm" href="${gmailLink(x.id)}" target="_blank" rel="noopener">${icon('external', 15)} Öffnen</a>
+                ${d ? `<button class="btn ghost sm" data-cal="${x.id}" data-date="${d}">${icon('calendar', 15)} ${fmtDate(d, { day: 'numeric', month: 'short' })} in Kalender</button>` : ''}
               </div>
             </div>
           </li>`; }).join('')}</ul>`
-        : `<div class="empty">${m.lastUpdate ? 'Keine wichtigen Mails 🎉' : 'Tippe auf „Abrufen“, um dich mit Gmail zu verbinden.'}</div>`}
+        : `<div class="empty">${m.lastUpdate ? 'Keine wichtigen Mails.' : 'Tippe auf „Abrufen“, um dich mit Gmail zu verbinden.'}</div>`}
       </section>
       <div class="row" style="margin-top:12px"><button class="btn plain sm" data-disconnect>Verbindung trennen</button></div>` : ''}`;
   bind(el);

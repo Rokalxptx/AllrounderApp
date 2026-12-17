@@ -11,13 +11,13 @@ function easter(y) {
 
 export const SEASONS = {
   none: { label: 'Standard', particles: [], deco: '' },
-  christmas: { label: 'Weihnachten', particles: ['❄', '❅', '❆', '•'], deco: '🎄', greet: 'Frohe Weihnachtszeit' },
-  newyear: { label: 'Silvester / Neujahr', particles: ['✨', '🎉', '•', '✦'], deco: '🎆', greet: 'Guten Rutsch' },
-  valentine: { label: 'Valentinstag', particles: ['💕', '♥', '•'], deco: '💝' },
-  easter: { label: 'Ostern', particles: ['🌷', '🥚', '•', '🐣'], deco: '🐰', greet: 'Frohe Ostern' },
-  summer: { label: 'Sommer', particles: [], deco: '☀️' },
-  autumn: { label: 'Herbst', particles: ['🍂', '🍁'], deco: '🍁' },
-  halloween: { label: 'Halloween', particles: ['🦇', '🎃', '•'], deco: '🎃', greet: 'Happy Halloween' },
+  christmas: { label: 'Weihnachten', particles: ['#ffffff'], deco: 'snow', greet: 'Frohe Weihnachtszeit' },
+  newyear: { label: 'Silvester / Neujahr', particles: ['#f5c451', '#c4b5fd', '#ffffff'], deco: 'sparkle', greet: 'Guten Rutsch' },
+  valentine: { label: 'Valentinstag', particles: ['#f9a8d4', '#fb7185'], deco: 'heart' },
+  easter: { label: 'Ostern', particles: ['#f9a8d4', '#a7f3d0', '#fde68a'], deco: 'flower', greet: 'Frohe Ostern' },
+  summer: { label: 'Sommer', particles: [], deco: 'sun' },
+  autumn: { label: 'Herbst', particles: ['#ea580c', '#ca8a04'], deco: 'leaf' },
+  halloween: { label: 'Halloween', particles: ['#f97316', '#a78bfa'], deco: 'moon', greet: 'Happy Halloween' },
 };
 
 export function detectSeason(d = new Date()) {
@@ -56,9 +56,11 @@ export function applySeason() {
   for (let i = 0; i < count; i++) {
     const p = document.createElement('span');
     p.className = 'p';
-    p.textContent = parts[i % parts.length];
-    const size = 8 + Math.random() * 14;
-    p.style.cssText = `left:${Math.random() * 100}%;font-size:${size}px;opacity:${.35 + Math.random() * .5};animation-duration:${9 + Math.random() * 14}s;animation-delay:-${Math.random() * 20}s;--drift:${(Math.random() * 80 - 40).toFixed(0)}px;color:${season === 'christmas' ? '#bcd7ff' : 'var(--accent)'}`;
+    const size = 3 + Math.random() * 5;
+    const col = parts[i % parts.length];
+    const dark = document.documentElement.dataset.mode === 'dark';
+    const c = col === '#ffffff' && !dark ? '#b9c6dd' : col;
+    p.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;background:${c};opacity:${.25 + Math.random() * .5};animation-duration:${10 + Math.random() * 14}s;animation-delay:-${Math.random() * 20}s;--drift:${(Math.random() * 80 - 40).toFixed(0)}px`;
     frag.appendChild(p);
   }
   layer.appendChild(frag);

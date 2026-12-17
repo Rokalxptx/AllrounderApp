@@ -2,6 +2,10 @@ import { state, save, uid } from '../store.js';
 import { esc, today, dkey, addDays, DOW, on } from '../util.js';
 import { formSheet, toast } from '../ui.js';
 import { refresh } from '../app.js';
+import { icon, badge } from '../icons.js';
+
+const HABIT_ICONS = ['dumbbell', 'target', 'drop', 'note', 'moon', 'sun', 'apple', 'leaf', 'heart', 'flame', 'clock', 'star'];
+export const habitIcon = h => HABIT_ICONS.includes(h.icon) ? h.icon : 'target';
 import { requestNotifications } from '../services/reminders.js';
 
 function streak(h) {
@@ -18,9 +22,9 @@ export function render(el) {
   const glasses = w.log[k] || 0;
   el.innerHTML = `
     <div class="page-head"><div><h1>Gewohnheiten</h1><p class="sub">Kleine Dinge, jeden Tag</p></div>
-      <button class="btn" data-new>＋ Gewohnheit</button></div>
+      <button class="btn" data-new>${icon('plus', 17)} Gewohnheit</button></div>
     <section class="card" style="margin-bottom:14px">
-      <div class="card-head"><h2>💧 Wasser heute</h2><span class="muted small">${glasses} / ${w.goal} Gläser (à 250 ml)</span></div>
+      <div class="card-head"><h2>${badge('drop', 'blue')}Wasser heute</h2><span class="muted small">${glasses} / ${w.goal} Gläser (à 250 ml)</span></div>
       <div class="water">${[...Array(w.goal)].map((_, i) => `<button data-water="${i + 1}" class="${i < glasses ? 'on' : ''}" aria-label="${i + 1} Gläser"></button>`).join('')}</div>
       <div class="row" style="margin-top:12px">
         <label class="row nowrap small muted">Ziel <input type="number" min="1" max="20" value="${w.goal}" data-goal style="width:64px;padding:6px 8px"></label>
@@ -30,8 +34,8 @@ export function render(el) {
     <section class="card">
       ${state.habits.length ? `<ul class="list">${state.habits.map(h => `
         <li style="flex-wrap:wrap">
-          <span style="font-size:24px">${esc(h.emoji || '⭐')}</span>
-          <div class="grow" data-edit="${h.id}" style="cursor:pointer"><div class="title">${esc(h.name)}</div><div class="meta">🔥 ${streak(h)} Tage in Folge</div></div>
+          ${badge(habitIcon(h), 'pink').replace('class="ib', 'class="ib lg')}
+          <div class="grow" data-edit="${h.id}" style="cursor:pointer"><div class="title">${esc(h.name)}</div><div class="meta meta-ico">${icon('flame', 13)} ${streak(h)} Tage in Folge</div></div>
           <div class="habit-days">${days.map(d => { const dk = dkey(d); return `<button data-hday="${h.id}:${dk}" class="${h.log[dk] ? 'on' : ''}" title="${dk}">${DOW[(d.getDay() + 6) % 7]}</button>`; }).join('')}</div>
         </li>`).join('')}</ul>`
         : '<div class="empty">Lege Gewohnheiten an, z. B. „Training“, „10 Min. lesen“ oder „Vitamine“.</div>'}
@@ -60,15 +64,15 @@ export function render(el) {
 
 function editHabit(h) {
   const isNew = !h;
+  const cur = h ? habitIcon(h) : 'dumbbell';
+  const picker = `<span class="small muted" style="display:block;margin-bottom:6px">Symbol</span><div class="icon-picker">${HABIT_ICONS.map(n => `<label><input type="radio" name="icon" value="${n}" ${n === cur ? 'checked' : ''}><span>${icon(n, 20)}</span></label>`).join('')}</div>`;
   formSheet(isNew ? 'Neue Gewohnheit' : 'Gewohnheit', [
-    { type: 'row', fields: [
-      { name: 'emoji', label: 'Symbol', value: h?.emoji || '💪' },
-      { name: 'name', label: 'Name', value: h?.name || '', autofocus: true, required: true },
-    ] },
-  ], data => {
+    { name: 'name', label: 'Name', value: h?.name || '', autofocus: true, required: true, placeholder: 'z. B. Training' },
+  ], (data, form) => {
     if (!data.name) return false;
+    data.icon = form.querySelector('input[name=icon]:checked')?.value || 'target';
     if (isNew) state.habits.push({ id: uid(), log: {}, ...data });
     else Object.assign(h, data);
     save(); refresh();
-  }, { onDelete: isNew ? null : () => { state.habits = state.habits.filter(x => x !== h); save(); refresh(); } });
+  }, { extra: picker, onDelete: isNew ? null : () => { state.habits = state.habits.filter(x => x !== h); save(); refresh(); } });
 }

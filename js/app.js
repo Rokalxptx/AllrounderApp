@@ -1,6 +1,7 @@
 import { state, subscribe } from './store.js';
 import { $, esc } from './util.js';
 import { applySeason, applyMode } from './seasons.js';
+import { icon } from './icons.js';
 import * as dashboard from './views/dashboard.js';
 import * as calendar from './views/calendar.js';
 import * as todos from './views/todos.js';
@@ -17,18 +18,18 @@ import { startStockScheduler } from './services/stocks.js';
 import { startReminders } from './services/reminders.js';
 
 const ROUTES = {
-  '': { mod: dashboard, label: 'Start', ico: '🏠', tab: true },
-  calendar: { mod: calendar, label: 'Kalender', ico: '📅', tab: true },
-  todos: { mod: todos, label: 'Aufgaben', ico: '✅', tab: true },
-  shopping: { mod: shopping, label: 'Einkauf', ico: '🛒', tab: true },
-  meals: { mod: meals, label: 'Essen', ico: '🥗', tab: true },
-  stocks: { mod: stocks, label: 'Aktien', ico: '📈' },
-  mail: { mod: mail, label: 'E-Mails', ico: '✉️' },
-  notes: { mod: notes, label: 'Notizen', ico: '📝' },
-  habits: { mod: habits, label: 'Gewohnheiten', ico: '💧' },
-  search: { mod: search, label: 'Suche', ico: '🔍' },
-  settings: { mod: settings, label: 'Einstellungen', ico: '⚙️' },
-  more: { mod: more, label: 'Mehr', ico: '☰', tabOnly: true },
+  '': { mod: dashboard, label: 'Start', ico: 'home', tab: true },
+  calendar: { mod: calendar, label: 'Kalender', ico: 'calendar', tab: true },
+  todos: { mod: todos, label: 'Aufgaben', ico: 'check', tab: true },
+  shopping: { mod: shopping, label: 'Einkauf', ico: 'cart', tab: true },
+  meals: { mod: meals, label: 'Essen', ico: 'utensils', tab: true },
+  stocks: { mod: stocks, label: 'Aktien', ico: 'trend' },
+  mail: { mod: mail, label: 'E-Mails', ico: 'mail' },
+  notes: { mod: notes, label: 'Notizen', ico: 'note' },
+  habits: { mod: habits, label: 'Gewohnheiten', ico: 'target' },
+  search: { mod: search, label: 'Suche', ico: 'search' },
+  settings: { mod: settings, label: 'Einstellungen', ico: 'settings' },
+  more: { mod: more, label: 'Mehr', ico: 'grid', tabOnly: true },
 };
 
 let view = $('#view');
@@ -44,9 +45,9 @@ function renderNav() {
   const name = routeName();
   const moreActive = !ROUTES[name].tab;
   $('#tabbar').innerHTML = Object.entries(ROUTES).filter(([, r]) => r.tab || r.tabOnly).map(([k, r]) =>
-    `<a href="#/${k}" class="${k === name || (k === 'more' && moreActive) ? 'active' : ''}"><span class="ico">${r.ico}</span>${esc(r.label)}</a>`).join('');
-  $('#nav').innerHTML = `<div class="brand">Hub</div>` + Object.entries(ROUTES).filter(([, r]) => !r.tabOnly).map(([k, r]) =>
-    `<a href="#/${k}" class="${k === name ? 'active' : ''}"><span class="ico">${r.ico}</span>${esc(r.label)}</a>`).join('');
+    `<a href="#/${k}" class="${k === name || (k === 'more' && moreActive) ? 'active' : ''}">${icon(r.ico, 23)}${esc(r.label)}</a>`).join('');
+  $('#nav').innerHTML = `<div class="brand">${icon('logo', 22)}Hub</div>` + Object.entries(ROUTES).filter(([, r]) => !r.tabOnly).map(([k, r]) =>
+    `<a href="#/${k}" class="${k === name ? 'active' : ''}">${icon(r.ico, 19)}${esc(r.label)}</a>`).join('');
 }
 
 export function refresh() {

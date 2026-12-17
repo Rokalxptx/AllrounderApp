@@ -2,6 +2,7 @@ import { state, save, exportData, importData, resetAll } from '../store.js';
 import { esc, on, dkey } from '../util.js';
 import { toast } from '../ui.js';
 import { refresh } from '../app.js';
+import { icon, badge } from '../icons.js';
 import { SEASONS, detectSeason, applySeason } from '../seasons.js';
 import { setCity, locateMe } from '../services/weather.js';
 import { requestNotifications } from '../services/reminders.js';
@@ -16,7 +17,7 @@ export function render(el) {
     <div class="page-head"><div><h1>Einstellungen</h1></div></div>
     <div class="grid cols-2">
       <section class="card">
-        <h2 style="margin-bottom:12px">Allgemein</h2>
+        <h2 style="margin-bottom:14px">${badge('settings')}Allgemein</h2>
         <label class="field"><span>Dein Name</span><input type="text" id="set-name" value="${esc(s.name)}"></label>
         <label class="field"><span>Erscheinungsbild</span><div class="seg">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button data-mode="${k}" class="${s.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div></label>
         <label class="field row nowrap"><input type="checkbox" id="set-seasonal" ${s.seasonal ? 'checked' : ''}> <span style="margin:0">Saison- und Feiertags-Designs</span></label>
@@ -27,17 +28,17 @@ export function render(el) {
       </section>
 
       <section class="card">
-        <h2 style="margin-bottom:12px">Wetter</h2>
+        <h2 style="margin-bottom:14px">${badge('cloudsun')}Wetter</h2>
         <form class="quick-add" data-city><input id="set-city" type="text" placeholder="Stadt, z. B. Berlin" value="${esc(s.city || '')}"><button class="btn ghost">Speichern</button></form>
-        <button class="btn ghost sm" data-locate>📍 Aktuellen Standort verwenden</button>
+        <button class="btn ghost sm" data-locate>${icon('pin', 15)} Aktuellen Standort verwenden</button>
         <hr class="sep">
-        <h2 style="margin-bottom:12px">Mitteilungen</h2>
+        <h2 style="margin-bottom:14px">${badge('bell')}Mitteilungen</h2>
         <p class="small muted">Erinnerungen für Termine und Wasser. ${isIOS ? 'Auf dem iPhone funktioniert das nur, wenn die App über den Home-Bildschirm geöffnet ist.' : ''}</p>
-        <button class="btn ghost sm" data-notify>${s.notifications ? '✓ Aktiviert' : 'Mitteilungen erlauben'}</button>
+        <button class="btn ghost sm" data-notify>${icon('bell', 15)} ${s.notifications ? 'Aktiviert' : 'Mitteilungen erlauben'}</button>
       </section>
 
       <section class="card">
-        <h2 style="margin-bottom:12px">Ernährung</h2>
+        <h2 style="margin-bottom:14px">${badge('dumbbell')}Ernährung</h2>
         <div class="row nowrap" style="gap:10px">
           <label class="field" style="flex:1"><span>Proteinziel pro Tag (g)</span><input type="number" id="set-protein" value="${state.meals.goalProtein}" min="40" max="400"></label>
           <label class="field" style="flex:1"><span>Portionen</span><input type="number" id="set-servings" value="${state.meals.servings}" min="1" max="8"></label>
@@ -45,26 +46,26 @@ export function render(el) {
       </section>
 
       <section class="card">
-        <h2 style="margin-bottom:12px">Verbindungen</h2>
+        <h2 style="margin-bottom:14px">${badge('external')}Verbindungen</h2>
         <label class="field"><span>Finnhub API-Schlüssel (Aktien)</span><input type="password" id="set-fh" value="${esc(state.stocks.apiKey)}" autocomplete="off"></label>
         <label class="field"><span>Google OAuth Client-ID (Gmail)</span><input type="text" id="set-gid" value="${esc(state.mail.clientId)}" autocomplete="off"></label>
         <p class="small muted">Schlüssel bleiben nur auf diesem Gerät gespeichert.</p>
       </section>
 
       <section class="card">
-        <h2 style="margin-bottom:12px">Backup</h2>
+        <h2 style="margin-bottom:14px">${badge('download')}Backup</h2>
         <p class="small muted">Alle Daten liegen lokal auf diesem Gerät. Mit Export/Import kannst du sie sichern oder auf ein anderes Gerät übertragen.</p>
         <div class="row">
-          <button class="btn ghost sm" data-export>⬇︎ Exportieren</button>
-          <label class="btn ghost sm" style="cursor:pointer">⬆︎ Importieren<input type="file" accept="application/json,.json" data-import hidden></label>
+          <button class="btn ghost sm" data-export>${icon('download', 15)} Exportieren</button>
+          <label class="btn ghost sm" style="cursor:pointer">${icon('upload', 15)} Importieren<input type="file" accept="application/json,.json" data-import hidden></label>
           <button class="btn danger sm" data-reset>Alles zurücksetzen</button>
         </div>
       </section>
 
       <section class="card">
-        <h2 style="margin-bottom:12px">Als App installieren</h2>
-        ${standalone ? '<p class="small">✓ Läuft bereits als App.</p>' : `
-        <p class="small"><b>iPhone/iPad:</b> In Safari auf <b>Teilen</b> (□↑) tippen → <b>Zum Home-Bildschirm</b>.</p>
+        <h2 style="margin-bottom:14px">${badge('grid')}Als App installieren</h2>
+        ${standalone ? '<p class="small">Läuft bereits als App.</p>' : `
+        <p class="small"><b>iPhone/iPad:</b> In Safari auf <b>Teilen</b> tippen → <b>Zum Home-Bildschirm</b>.</p>
         <p class="small"><b>Mac:</b> Safari → Ablage → <b>Zum Dock hinzufügen</b>. In Chrome: Adressleiste → Installieren-Symbol.</p>
         <p class="small"><b>Windows:</b> In Edge oder Chrome auf das Installieren-Symbol in der Adressleiste klicken.</p>`}
       </section>

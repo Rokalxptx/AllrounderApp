@@ -2,6 +2,7 @@ import { state, save } from '../store.js';
 import { esc, fmtNum, timeAgo, on } from '../util.js';
 import { toast } from '../ui.js';
 import { refresh } from '../app.js';
+import { icon, badge } from '../icons.js';
 import { refreshStocks, nextUpdateIn } from '../services/stocks.js';
 
 let symFilter = '';
@@ -14,7 +15,7 @@ export function render(el) {
   el.innerHTML = `
     <div class="page-head"><div><h1>Aktien & News</h1>
       <p class="sub">${s.lastUpdate ? `Aktualisiert ${timeAgo(s.lastUpdate)} · nächstes Update in ${Math.round(next / 60000)} Min.` : 'Noch nicht geladen'} · automatisch alle 2 Std.</p></div>
-      ${s.apiKey ? `<button class="btn" data-refresh ${loading ? 'disabled' : ''}>${loading ? 'Lädt …' : '↻ Aktualisieren'}</button>` : ''}</div>
+      ${s.apiKey ? `<button class="btn" data-refresh ${loading ? 'disabled' : ''}>${loading ? 'Lädt …' : `${icon('refresh', 17)} Aktualisieren`}</button>` : ''}</div>
     ${!s.apiKey ? `
       <section class="card" style="margin-bottom:14px">
         <h2>Einmalig einrichten</h2>
@@ -25,12 +26,12 @@ export function render(el) {
       <div class="card-head"><h2>Watchlist</h2></div>
       <div class="ticker">${s.watchlist.map(sym => { const q = s.quotes[sym]; const up = q && q.pct >= 0; return `
         <div class="tick">
-          <button class="icon-btn" data-remove="${esc(sym)}" style="position:absolute;right:4px;top:4px;font-size:12px" aria-label="${esc(sym)} entfernen">✕</button>
+          <button class="icon-btn" data-remove="${esc(sym)}" style="position:absolute;right:4px;top:4px" aria-label="${esc(sym)} entfernen">${icon('x', 14)}</button>
           <div class="sym">${esc(sym)}</div>
           <div class="px">${q ? fmtNum(q.price) : '–'}</div>
           <div class="small ${up ? 'up' : 'down'}">${q ? `${up ? '▲' : '▼'} ${fmtNum(Math.abs(q.change))} (${fmtNum(Math.abs(q.pct))} %)` : '&nbsp;'}</div>
         </div>`; }).join('')}</div>
-      <form class="quick-add" data-addsym style="margin:12px 0 0"><input id="sym-add" type="text" placeholder="Symbol hinzufügen, z. B. TSLA" autocomplete="off" autocapitalize="characters"><button class="btn ghost">＋</button></form>
+      <form class="quick-add" data-addsym style="margin:12px 0 0"><input id="sym-add" type="text" placeholder="Symbol hinzufügen, z. B. TSLA" autocomplete="off" autocapitalize="characters"><button class="btn ghost" aria-label="Hinzufügen">${icon('plus', 18)}</button></form>
       <p class="small muted" style="margin:8px 0 0">US-Symbole (z. B. AAPL, SAP, ASML). Kurse in US-Dollar.</p>
     </section>
     <section class="card">

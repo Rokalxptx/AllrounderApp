@@ -2,6 +2,7 @@ import { state, save, uid } from '../store.js';
 import { esc, today, dkey, addDays, relDay, nextDate, REPEAT_LABELS, on } from '../util.js';
 import { formSheet, toast } from '../ui.js';
 import { refresh } from '../app.js';
+import { icon, badge } from '../icons.js';
 
 let filter = 'today';
 let cat = '';
@@ -75,14 +76,14 @@ export function render(el) {
 
   el.innerHTML = `
     <div class="page-head"><div><h1>Aufgaben</h1><p class="sub">${state.todos.filter(t => !t.done).length} offen</p></div>
-      <button class="btn" data-new>＋ Neu</button></div>
-    <form class="quick-add" data-quick><input id="todo-quick" type="text" placeholder="Schnell hinzufügen … z. B. „Steuer machen morgen !! #Finanzen“" autocomplete="off"><button class="btn">＋</button></form>
+      <button class="btn" data-new>${icon('plus', 17)} Neu</button></div>
+    <form class="quick-add" data-quick><input id="todo-quick" type="text" placeholder="Schnell hinzufügen … z. B. „Steuer machen morgen !! #Finanzen“" autocomplete="off"><button class="btn" aria-label="Hinzufügen">${icon('plus', 18)}</button></form>
     <div class="chips">${[['today', 'Heute'], ['upcoming', 'Geplant'], ['all', 'Alle offenen'], ['done', 'Erledigt']].map(([k2, l]) => `<button class="chip ${filter === k2 ? 'on' : ''}" data-filter="${k2}">${l}</button>`).join('')}</div>
     ${cats.length ? `<div class="chips"><button class="chip ${!cat ? 'on' : ''}" data-cat="">Alle Kategorien</button>${cats.map(c => `<button class="chip ${cat === c ? 'on' : ''}" data-cat="${esc(c)}">#${esc(c)}</button>`).join('')}</div>` : ''}
     <section class="card">
       ${items.length ? gk.map(g => `<div class="group-label" style="${g === 'Überfällig' ? 'color:var(--bad)' : ''}">${esc(g)}</div>
         <ul class="list">${groups[g].map(itemHtml).join('')}</ul>`).join('')
-        : `<div class="empty">${filter === 'done' ? 'Noch nichts erledigt.' : 'Keine Aufgaben hier. Schön! ✨'}</div>`}
+        : `<div class="empty">${filter === 'done' ? 'Noch nichts erledigt.' : 'Keine Aufgaben hier.'}</div>`}
     </section>
     ${filter === 'done' && items.length ? '<div class="row" style="margin-top:12px"><button class="btn danger sm" data-clear>Erledigte löschen</button></div>' : ''}`;
   bind(el);
@@ -96,10 +97,10 @@ function itemHtml(t) {
     <div class="grow" data-edit="${t.id}" style="cursor:pointer">
       <div class="title">${esc(t.title)}</div>
       <div class="meta row" style="gap:6px;margin-top:2px">
-        ${t.due ? `<span>📅 ${esc(relDay(t.due))}</span>` : ''}
-        ${t.repeat && t.repeat !== 'none' ? `<span>🔁 ${REPEAT_LABELS[t.repeat]}</span>` : ''}
-        ${subs.length ? `<span>☑︎ ${sd}/${subs.length}</span>` : ''}
-        ${t.category ? `<span>#${esc(t.category)}</span>` : ''}
+        ${t.due ? `<span class="meta-ico">${icon('calendar', 13)} ${esc(relDay(t.due))}</span>` : ''}
+        ${t.repeat && t.repeat !== 'none' ? `<span class="meta-ico">${icon('repeat', 13)} ${REPEAT_LABELS[t.repeat]}</span>` : ''}
+        ${subs.length ? `<span class="meta-ico">${icon('check', 13)} ${sd}/${subs.length}</span>` : ''}
+        ${t.category ? `<span class="meta-ico">${icon('tag', 13)} ${esc(t.category)}</span>` : ''}
       </div>
       ${subs.length && !t.done ? `<ul class="list" style="margin-top:4px">${subs.map(s => `<li style="padding:5px 0;border:0" class="${s.done ? 'done' : ''}"><input type="checkbox" class="check" style="width:18px;height:18px" data-sub="${t.id}:${s.id}" ${s.done ? 'checked' : ''}><span class="title small">${esc(s.title)}</span></li>`).join('')}</ul>` : ''}
     </div>
