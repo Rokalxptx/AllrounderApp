@@ -53,14 +53,19 @@ export function render(el) {
   if (nh) countdowns.push({ title: nh.name, date: nh.date, holiday: true });
   countdowns.sort((a, b) => a.date.localeCompare(b.date));
 
+  const nowHm = new Date().toTimeString().slice(0, 5);
+  const next = events.find(e => !e.allDay && e.time && (e.endTime || e.time) >= nowHm);
+  const inMin = next ? (Number(next.time.slice(0, 2)) * 60 + Number(next.time.slice(3))) - (new Date().getHours() * 60 + new Date().getMinutes()) : null;
+  const nextTxt = next ? (inMin <= 0 ? 'läuft gerade' : inMin < 60 ? `in ${inMin} Min.` : `in ${Math.floor(inMin / 60)} Std.${inMin % 60 >= 10 ? ` ${inMin % 60} Min.` : ''}`) : '';
   el.innerHTML = `
     <section class="hero">
       <div class="row nowrap" style="align-items:flex-start"><p class="sub">${esc(dateStr)}</p><span class="spacer"></span><div class="wx" id="wx"></div></div>
       <h1>${esc(greeting())}${s.name ? ', ' + esc(s.name) : ''}</h1>
+      ${next ? `<button class="next-up" data-ev="${next.id}">${icon('clock', 15)} <span><b>${esc(next.title)}</b> · ${esc(next.time)} Uhr · ${nextTxt}</span></button>` : ''}
       <div class="stats">
-        <span class="stat">${icon('calendar', 14)} ${events.length ? `${events.length} Termin${events.length > 1 ? 'e' : ''}` : 'Keine Termine'}</span>
-        <span class="stat">${icon('check', 14)} ${openTodos.length} offen</span>
-        <span class="stat">${icon('dumbbell', 14)} ${bal.protein} / ${state.meals.goalProtein} g Protein</span>
+        <a class="stat" href="#/calendar">${icon('calendar', 14)} ${events.length ? `${events.length} Termin${events.length > 1 ? 'e' : ''}` : 'Keine Termine'}</a>
+        <a class="stat" href="#/todos">${icon('check', 14)} ${openTodos.length} offen</a>
+        <a class="stat" href="#/meals">${icon('dumbbell', 14)} ${bal.protein} / ${state.meals.goalProtein} g Protein</a>
       </div>
       ${season.deco ? `<div class="deco">${icon(season.deco, 130)}</div>` : ''}
     </section>

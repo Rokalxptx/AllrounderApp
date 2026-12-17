@@ -30,6 +30,10 @@ export function toggleTodo(id) {
     const next = nextDate(t.due || today(), t.repeat);
     state.todos.push({ ...t, id: uid(), done: false, doneAt: null, due: next, subtasks: (t.subtasks || []).map(s => ({ ...s, id: uid(), done: false })), createdAt: Date.now() });
     toast(`Nächste Wiederholung: ${relDay(next)}`);
+  } else if (t.done) {
+    const k = today();
+    const left = state.todos.filter(x => !x.done && (!x.due || x.due <= k)).length;
+    if (!left) toast('Alles erledigt für heute. Stark!');
   }
   save();
 }

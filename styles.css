@@ -547,3 +547,7 @@ body.offline .offline-pill { display: block; }
 .whatsnew li { display: flex; gap: 12px; align-items: flex-start; }
 .whatsnew li > div { display: flex; flex-direction: column; gap: 2px; }
 .note .nbody > div { white-space: pre-wrap; }
+.hero a.stat { color: #fff; text-decoration: none; }
+.next-up { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 12px; border-radius: 12px; border: 0; cursor: pointer; text-align: left; color: #fff; font-size: 14px;
+  background: rgba(255,255,255,.12); backdrop-filter: blur(6px); max-width: 100%; position: relative; z-index: 1; }
+.next-up span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
