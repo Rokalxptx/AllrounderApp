@@ -57,6 +57,27 @@ export function openSheet(title, body, { onMount, onClose } = {}) {
   root.appendChild(wrap);
   const el = wrap.querySelector('.sheet');
   el.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close));
+  // Nach unten wischen schließt das Fenster (wie bei iOS)
+  let sy = null, sx = 0, dy = 0, t0 = 0, drag = false;
+  el.addEventListener('touchstart', e => {
+    if (el.scrollTop > 0 || e.touches.length > 1 || e.target.closest('input[type=range], textarea, select, [data-swipe]')) { sy = null; return; }
+    sy = e.touches[0].clientY; sx = e.touches[0].clientX; dy = 0; t0 = Date.now(); drag = false;
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (sy == null) return;
+    const y = e.touches[0].clientY - sy, x = e.touches[0].clientX - sx;
+    if (!drag) { if (y > 8 && y > Math.abs(x) * 1.3 && el.scrollTop <= 0) { drag = true; el.style.transition = 'none'; } else if (Math.abs(x) > 8 || y < -8) { sy = null; return; } else return; }
+    dy = Math.max(0, y); el.style.transform = `translateY(${dy}px)`; wrap.style.background = `rgba(0,0,0,${Math.max(0, .35 - dy / 900)})`;
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  el.addEventListener('touchend', () => {
+    if (sy == null || !drag) { sy = null; return; }
+    const fast = dy / Math.max(1, Date.now() - t0) > 0.6;
+    el.style.transition = 'transform .2s ease-out';
+    if (dy > 110 || (fast && dy > 40)) { el.style.transform = 'translateY(100%)'; setTimeout(close, 180); }
+    else { el.style.transform = ''; wrap.style.background = ''; }
+    sy = null; drag = false;
+  });
   onMount?.(el, close);
   const first = el.querySelector('input[autofocus], textarea[autofocus]');
   if (first && matchMedia('(min-width: 700px)').matches) first.focus();

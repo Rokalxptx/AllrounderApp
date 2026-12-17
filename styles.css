@@ -711,3 +711,14 @@ a.btn { text-decoration: none; }
 @keyframes micPulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--bad) 25%, transparent); } }
 .snooze { flex: none; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 99px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
 .snooze:hover { color: var(--accent); border-color: var(--accent); }
+
+/* Dein Tag + Zuletzt */
+.hero button.stat.day-ring { font-family: inherit; color: #fff; cursor: pointer; }
+.day-head { margin-bottom: 6px; }
+.day-head .bar { height: 8px; border-radius: 9px; background: var(--line); margin-top: 8px; overflow: hidden; }
+.day-head .bar i { display: block; height: 100%; background: var(--accent); border-radius: 9px; transition: width .4s; }
+.day-done { display: flex; align-items: center; gap: 8px; color: var(--good, #16a34a); font-weight: 600; margin: 14px 0 0; }
+.recent-cap { margin: 8px 0 0; align-items: center; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.recent-cap:empty { display: none; }
+.recent-cap .chip { flex: none; }
+.sheet { will-change: transform; }

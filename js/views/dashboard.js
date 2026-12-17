@@ -2,7 +2,7 @@ import { state, save } from '../store.js';
 import { esc, today, occursOn, fmtNum, timeAgo, on, dkey, addDays, relDay, fmtDate, nextOccurrence, daysUntil, DOW } from '../util.js';
 import { holidayOn, nextHoliday } from '../services/holidays.js';
 import { currentSeason, SEASONS } from '../seasons.js';
-import { getWeather, wxIcon, wxText, fromToday, usingDefault } from '../services/weather.js';
+import { getWeather, peekWeather, wxIcon, wxText, fromToday, usingDefault } from '../services/weather.js';
 import { todaysMeals, dayBalance, isEaten, toggleEaten } from '../services/meals.js';
 import { senderName } from '../services/gmail.js';
 import { refresh, quickAddType } from '../app.js';
@@ -283,8 +283,17 @@ export function render(el) {
 async function loadWeather(el) {
   const box = el.querySelector('#wx');
   if (!box) return;
+  // Sofort den letzten Stand zeigen, dann frisch laden
+  const quick = peekWeather();
+  if (quick) paintWeather(el, quick);
   const w = await getWeather().catch(() => null);
   if (!box.isConnected) return;
+  if (!w && quick) return;
+  paintWeather(el, w);
+}
+
+function paintWeather(el, w) {
+  const box = el.querySelector('#wx');
   const card = el.querySelector('#wx-card');
   if (!w) { el.querySelector('#brief-wx')?.remove(); if (card) card.innerHTML = `<div class="card-head"><h2>${badge('cloudsun', 'blue')}Wetter</h2></div><div class="empty">Gerade keine Verbindung. Das Wetter erscheint, sobald du wieder online bist.</div>`; return; }
   const d = fromToday(w);
@@ -326,7 +335,41 @@ export function dayProgress() {
 
 function ringHtml(p) {
   const r = 9, c = 2 * Math.PI * r;
-  return `<a class="stat day-ring" href="#/review" aria-label="Tagesfortschritt: ${p.done} von ${p.total} erledigt"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle class="rb" cx="11" cy="11" r="${r}" fill="none" stroke-width="3"/><circle class="rf" cx="11" cy="11" r="${r}" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - p.pct)).toFixed(2)}" transform="rotate(-90 11 11)"/></svg>${p.done} von ${p.total}</a>`;
+  return `<button type="button" class="stat day-ring" data-day aria-label="Tagesfortschritt: ${p.done} von ${p.total} erledigt"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle class="rb" cx="11" cy="11" r="${r}" fill="none" stroke-width="3"/><circle class="rf" cx="11" cy="11" r="${r}" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - p.pct)).toFixed(2)}" transform="rotate(-90 11 11)"/></svg>${p.done} von ${p.total}</button>`;
+}
+
+// „Dein Tag“: alles, was heute zählt, an einem Ort abhaken
+function daySheet() {
+  const body = () => {
+    const k = today(), p = dayProgress();
+    const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+    const tds = state.todos.filter(t => t.done ? t.doneAt >= dayStart.getTime() : t.due && t.due <= k);
+    const row = (attr, on, title, meta = '') => `<li><input type="checkbox" class="check" ${attr} ${on ? 'checked' : ''}><div class="grow"><div class="title">${esc(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</div></li>`;
+    const water = state.water.log[k] || 0;
+    return `<div class="day-head"><b>${p.done} von ${p.total}</b> geschafft<div class="bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div></div>
+      ${tds.length ? `<div class="group-label">Aufgaben</div><ul class="list">${tds.map(t => row(`data-dt="${t.id}"`, t.done, t.title, t.due && t.due < k && !t.done ? '<span style="color:var(--bad)">überfällig</span>' : '')).join('')}</ul>` : ''}
+      ${todaysMeals().length ? `<div class="group-label">Essen</div><ul class="list">${todaysMeals().map(m => row(`data-dm="${m.slot.key}"`, isEaten(k, m.slot.key), m.recipe.name, esc(m.slot.label || ''))).join('')}</ul>` : ''}
+      ${state.water?.goal ? `<div class="group-label">Wasser</div><div class="row nowrap" style="gap:10px"><button class="btn ghost sm" data-dw="-1" aria-label="Ein Glas weniger">${icon('minus', 15)}</button><b>${water} / ${state.water.goal} Gläser</b><button class="btn sm" data-dw="1" aria-label="Ein Glas mehr">${icon('plus', 15)}</button></div>` : ''}
+      ${state.habits.length ? `<div class="group-label">Gewohnheiten</div><ul class="list">${state.habits.map(h => row(`data-dh="${h.id}"`, h.log?.[k], h.name)).join('')}</ul>` : ''}
+      ${p.total && p.done === p.total ? `<p class="day-done">${icon('check', 16)} Alles geschafft. Starker Tag!</p>` : ''}`;
+  };
+  openSheet('Dein Tag', `<div data-daybox>${body()}</div>`, {
+    onMount(el) {
+      const box = el.querySelector('[data-daybox]');
+      const redraw = () => { save(); box.innerHTML = body(); refresh(); };
+      box.addEventListener('change', e => {
+        const t = e.target, k = today();
+        if (t.dataset.dt) toggleTodo(t.dataset.dt);
+        else if (t.dataset.dm) toggleEaten(k, t.dataset.dm);
+        else if (t.dataset.dh) { const h = state.habits.find(x => x.id === t.dataset.dh); if (h) { h.log ||= {}; if (h.log[k]) delete h.log[k]; else h.log[k] = true; } }
+        redraw();
+      });
+      box.addEventListener('click', e => {
+        const b = e.target.closest('[data-dw]'); if (!b) return;
+        const k = today(); state.water.log[k] = Math.max(0, Math.min(state.water.goal * 2, (state.water.log[k] || 0) + Number(b.dataset.dw))); redraw();
+      });
+    },
+  });
 }
 
 export const CARDS = { brief: 'Dein Tag (Briefing)', today: 'Heute & Demnächst', fitness: 'Fitness', news: 'Nachrichten', money: 'Finanzen', goals: 'Jahresziele', study: 'Studium', todos: 'Aufgaben', meals: 'Essen heute', shopping: 'Einkaufsliste', stocks: 'Börsen-Briefing', weather: 'Wetter', mail: 'Wichtige E-Mails', countdown: 'Countdowns', water: 'Wasser', habits: 'Gewohnheiten' };
@@ -375,6 +418,7 @@ function bind(el) {
   el.dataset.bound = '1';
   on(el, 'click', '[data-qa]', (e, t) => quickAddType(t.dataset.qa));
   on(el, 'click', '[data-customize]', customize);
+  on(el, 'click', '[data-day]', daySheet);
   on(el, 'click', '[data-later]', (e, t) => { e.stopPropagation(); snoozeTodo(t.dataset.later); });
   on(el, 'change', '[data-todo]', (e, t) => { toggleTodo(t.dataset.todo); setTimeout(refresh, 250); });
   on(el, 'change', '[data-habit]', (e, t) => {

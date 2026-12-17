@@ -35,6 +35,15 @@ export const usingDefault = () => state.settings.lat == null;
 
 // Gibt immer etwas zurück: live → zuletzt geladen → mitgelieferter Stand
 export const clearWeatherCache = () => { cache = null; };
+// Ohne Netz-Anfrage: letzter bekannter Stand (oder null)
+export function peekWeather() {
+  const s = state.settings;
+  const lat = s.lat == null ? DEFAULT.lat : s.lat;
+  if (cache && cache.lat === lat) return cache;
+  try { const last = JSON.parse(localStorage.getItem(LS)); if (last && last.lat === lat && last.data) return { ...last, stale: Date.now() - last.at > 30 * 60 * 1000 }; } catch { /* */ }
+  return null;
+}
+
 export async function getWeather() {
   const s = state.settings;
   const loc = s.lat == null ? DEFAULT : { city: s.city || 'Mein Ort', lat: s.lat, lon: s.lon };

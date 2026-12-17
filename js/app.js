@@ -165,6 +165,7 @@ function quickAdd() {
   const opts = [['todo', 'check', 'green', 'Aufgabe'], ['event', 'calendar', '', 'Termin'], ['shop', 'cart', 'blue', 'Einkauf'], ['note', 'note', 'amber', 'Notiz'], ['expense', 'wallet', 'green', 'Ausgabe'], ['bday', 'cake', 'pink', 'Geburtstag']];
   openSheet('Hinzufügen', `<form class="capture" data-cap>
       <div class="cap-row"><input id="cap-in" type="text" autocomplete="off" enterkeyhint="done" placeholder="Einfach eintippen … z. B. „Zahnarzt Freitag 15 Uhr“ oder „12 € Döner“" autofocus>${SR ? `<button type="button" class="mic" data-mic aria-label="Spracheingabe">${icon('mic', 20)}</button>` : ''}</div>
+      <div class="chips recent-cap" id="cap-recent"></div>
       <div class="nl-preview" id="cap-prev"><span class="muted small">Datum, Uhrzeit und Wiederholung werden erkannt: „morgen“, „Freitag 15 Uhr“, „jeden Montag“, „in 3 Tagen“, „!!“, „#Kategorie“.</span></div>
       <div class="row nowrap" style="gap:8px;margin-top:10px"><button type="submit" class="btn" style="flex:1" data-as="">Speichern</button><button type="button" class="btn ghost" data-as="todo">Als Aufgabe</button><button type="button" class="btn ghost" data-as="event">Als Termin</button></div>
     </form>
@@ -173,6 +174,13 @@ function quickAdd() {
     onMount(el, close) {
       const inp = el.querySelector('#cap-in'), prev = el.querySelector('#cap-prev'), hint = prev.innerHTML;
       // Mit €-Zeichen wird es eine Ausgabe
+      const recBox = el.querySelector('#cap-recent');
+      const showRecent = () => {
+        const r = recentCaps();
+        recBox.innerHTML = !inp.value.trim() && r.length ? `<span class="muted small">Zuletzt:</span>${r.map((x, i) => `<button type="button" class="chip" data-rc="${i}">${esc(x.length > 26 ? x.slice(0, 25) + '…' : x)}</button>`).join('')}` : '';
+      };
+      recBox.addEventListener('click', e => { const b = e.target.closest('[data-rc]'); if (!b) return; inp.value = recentCaps()[Number(b.dataset.rc)] || ''; inp.dispatchEvent(new Event('input')); inp.focus(); });
+      showRecent();
       const isMoney = v => /€|\beuro?\b/i.test(v) && parseExpense(v);
       const mic = el.querySelector('[data-mic]');
       if (mic) {
@@ -188,11 +196,13 @@ function quickAdd() {
         };
       }
       inp.addEventListener('input', () => {
+        showRecent();
         const v = inp.value.trim(), x = isMoney(v);
         prev.innerHTML = !v ? hint : x ? `<span class="nl-kind">Ausgabe</span> <b>${eur(x.amount)}</b> ${esc(x.note)} <span class="nl-chip">${esc(CATS[x.cat][0])}</span>` : previewHtml(inp.value);
       });
       const go = kind => {
         if (!inp.value.trim()) { inp.focus(); return; }
+        rememberCap(inp.value.trim());
         const x = !kind && isMoney(inp.value.trim());
         if (x) {
           const e = addExpense(x); close(); refresh();
@@ -214,6 +224,15 @@ function quickAdd() {
       if (!matchMedia('(min-width: 700px)').matches) setTimeout(() => inp.focus(), 250);
     },
   });
+}
+
+// Zuletzt eingegebene Texte beim Plus (nur auf diesem Gerät)
+const RC = 'hub.recentCap';
+function recentCaps() { try { return JSON.parse(localStorage.getItem(RC)) || []; } catch { return []; } }
+function rememberCap(v) {
+  if (!v) return;
+  const list = [v, ...recentCaps().filter(x => x.toLowerCase() !== v.toLowerCase())].slice(0, 5);
+  try { localStorage.setItem(RC, JSON.stringify(list)); } catch { /* */ }
 }
 
 export function quickAddType(k) {
@@ -314,8 +333,12 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17i';
+const APP_VERSION = '2026.12.17j';
 const WHATS_NEW = [
+  ['check', 'green', 'Dein Tag zum Abhaken', 'Tipp oben auf Start auf den Ring „3 von 7“: Aufgaben, Essen, Wasser und Gewohnheiten von heute an einem Ort abhaken.'],
+  ['sparkle', 'blue', 'Wischen zum Schließen', 'Fenster lassen sich wie bei iOS einfach nach unten wegwischen.'],
+  ['repeat', 'violet', 'Rückgängig beim Abhaken', 'Aus Versehen abgehakt? In der Meldung unten auf „Rückgängig“ tippen.'],
+  ['plus', 'amber', 'Zuletzt eingegeben', 'Beim Plus erscheinen deine letzten Eingaben als Vorschläge, z. B. „Gym 18 Uhr“, zum schnellen Wiederholen.'],
   ['sparkle', 'violet', 'Frischer Look', 'Schwebende Leiste unten, sanfte Seitenübergänge, ein mitlaufender Titel beim Scrollen und spürbares Feedback beim Tippen.'],
   ['mic', 'blue', 'Spracheingabe', 'Beim Plus aufs Mikrofon tippen und sprechen, z. B. „Zahnarzt Freitag 15 Uhr“.'],
   ['check', 'green', 'Tagesfortschritt & Morgen-Knopf', 'Oben auf Start siehst du, wie viel vom Tag geschafft ist. Fällige Aufgaben schiebst du mit „Morgen“ in einem Tipp.'],

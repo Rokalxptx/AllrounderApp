@@ -43,6 +43,7 @@ export function toggleTodo(id) {
     const k = today();
     const left = state.todos.filter(x => !x.done && (!x.due || x.due <= k)).length;
     if (!left) toast('Alles erledigt für heute. Stark!');
+    else toast(`Erledigt: ${t.title.length > 30 ? t.title.slice(0, 29) + '…' : t.title}`, { action: 'Rückgängig', onAction: () => { t.done = false; t.doneAt = null; save(); refresh(); } });
   }
   save();
 }
