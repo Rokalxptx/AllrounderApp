@@ -1,92 +1,175 @@
 {
- "updated": 1797528400871,
+ "updated": 1797529153156,
  "source": "yahoo",
  "quotes": {
   "AAPL": {
-   "price": 329.27,
-   "change": 2.6999999999999886,
-   "pct": 0.8267752702330248,
+   "price": 329.18,
+   "change": 2.609992675781257,
+   "pct": 0.7992138338625983,
+   "weekPct": -3.5878510968573356,
+   "high52": 360.83,
+   "low52": 243.42,
    "name": "Apple Inc.",
-   "t": 1797528397000
+   "t": 1797529147000
   },
   "MSFT": {
-   "price": 440.58,
-   "change": 18.289999999999964,
-   "pct": 4.331146842217424,
+   "price": 440.25,
+   "change": 17.959991455078125,
+   "pct": 4.252999382335043,
+   "weekPct": -0.30570652173913554,
+   "high52": 559.15,
+   "low52": 349.2,
    "name": "Microsoft Corporation",
-   "t": 1797528399000
+   "t": 1797529147000
   },
   "NVDA": {
-   "price": 135.56,
-   "change": 12.280000000000001,
-   "pct": 9.961064243997406,
+   "price": 135.815,
+   "change": 12.535001220703123,
+   "pct": 10.167911538630058,
+   "weekPct": 8.158795890738238,
+   "high52": 243.37,
+   "low52": 118.25,
    "name": "NVIDIA Corporation",
-   "t": 1797528399000
+   "t": 1797529147000
   },
   "SAP": {
-   "price": 196.07,
-   "change": 2.9000000000000057,
-   "pct": 1.5012683128850266,
+   "price": 196.32,
+   "change": 3.1500018310546807,
+   "pct": 1.6306889583856126,
+   "weekPct": -1.4853472501003653,
+   "high52": 255.9,
+   "low52": 144.97,
    "name": "SAP  SE",
-   "t": 1797528315000
+   "t": 1797529121000
   },
   "SPY": {
-   "price": 715.06,
-   "change": 18.909999999999968,
-   "pct": 2.7163685987215356,
+   "price": 715.87,
+   "change": 19.719975585937505,
+   "pct": 2.8327192263672574,
+   "weekPct": 1.7583511016346844,
+   "high52": 781.62,
+   "low52": 629.28,
    "name": "S&P 500",
-   "t": 1797528399000
+   "t": 1797529148000
   },
   "QQQ": {
-   "price": 662.66,
-   "change": 23.719999999999914,
-   "pct": 3.7123986602810763,
+   "price": 663.555,
+   "change": 24.6149975585937,
+   "pct": 3.852474013919798,
+   "weekPct": 4.893297502371155,
+   "high52": 762.86,
+   "low52": 555.6,
    "name": "Nasdaq 100",
-   "t": 1797528399000
+   "t": 1797529151000
   },
   "BTC-USD": {
-   "price": 46284.9,
-   "change": 2303.1600000000035,
-   "pct": 5.236627745969131,
+   "price": 46202.66,
+   "change": 2214.1209375000035,
+   "pct": 5.033404120000726,
+   "weekPct": -2.906568314021078,
+   "high52": 97860.6,
+   "low52": 40863.93,
    "name": "Bitcoin",
-   "t": 1797528399000
+   "t": 1797529146000
   },
   "GOOGL": {
-   "price": 277.6,
-   "change": 11.600000000000023,
-   "pct": 4.360902255639107,
+   "price": 277.64,
+   "change": 11.639999999999986,
+   "pct": 4.375939849624055,
+   "weekPct": 2.081035370247801,
+   "high52": 408.61,
+   "low52": 259,
    "name": "Alphabet Inc.",
-   "t": 1797528399000
+   "t": 1797529147000
   },
   "AMZN": {
-   "price": 259.11,
-   "change": 8.820000000000022,
-   "pct": 3.5239122617763483,
+   "price": 259.36,
+   "change": 9.070006713867201,
+   "pct": 3.6237991758217527,
+   "weekPct": 3.78966745367963,
+   "high52": 287.2,
+   "low52": 196,
    "name": "Amazon.com, Inc.",
-   "t": 1797528399000
+   "t": 1797529148000
   },
   "TSLA": {
-   "price": 375.695,
-   "change": 12.134999999999991,
-   "pct": 3.3378259434481214,
+   "price": 376.445,
+   "change": 12.885002441406243,
+   "pct": 3.544119960373146,
+   "weekPct": 8.214275447724722,
+   "high52": 498.83,
+   "low52": 297.38,
    "name": "Tesla, Inc.",
-   "t": 1797528397000
+   "t": 1797529137000
   },
   "META": {
-   "price": 708.49,
-   "change": 30.58000000000004,
-   "pct": 4.510923278901336,
+   "price": 708.77,
+   "change": 30.860026855468732,
+   "pct": 4.552230838605665,
+   "weekPct": 9.152370098869614,
+   "high52": 779.82,
+   "low52": 520.26,
    "name": "Meta Platforms, Inc.",
-   "t": 1797528398000
+   "t": 1797529149000
+  },
+  "^GDAXI": {
+   "price": 25175.51,
+   "change": 352.1408593749984,
+   "pct": 1.4185860806408337,
+   "weekPct": -1.677559700137281,
+   "high52": 27001.67,
+   "low52": 21863.81,
+   "name": "DAX",
+   "t": 1797526800000
   }
  },
  "news": [
+  {
+   "id": "https://finance.yahoo.com/video/lutnick-nvidia-and-amd-cant-be-let-off-the-hook-over-chip-exports-172729963.html?.tsrc=rss",
+   "headline": "Lutnick: Nvidia and AMD can't be let 'off the hook' over chip exports",
+   "url": "https://finance.yahoo.com/video/lutnick-nvidia-and-amd-cant-be-let-off-the-hook-over-chip-exports-172729963.html?.tsrc=rss",
+   "source": "Yahoo Finance",
+   "datetime": 1797528449000,
+   "sym": "NVDA"
+  },
+  {
+   "id": "https://www.fool.com/coverage/charts/2026/12/17/broadcom-vs-dell-technologies-whichtech-giant-is-seeing-more-revenue-growth-from-ai/?.tsrc=rss",
+   "headline": "Broadcom vs. Dell Technologies: WhichTech Giant Is Seeing More Revenue Growth from AI?",
+   "url": "https://www.fool.com/coverage/charts/2026/12/17/broadcom-vs-dell-technologies-whichtech-giant-is-seeing-more-revenue-growth-from-ai/?.tsrc=rss",
+   "source": "Yahoo Finance",
+   "datetime": 1797528002000,
+   "sym": "NVDA"
+  },
   {
    "id": "https://www.fool.com/investing/2026/12/17/why-advanced-micro-devices-just-jumped-again/?.tsrc=rss",
    "headline": "Why Advanced Micro Devices Just Jumped Again",
    "url": "https://www.fool.com/investing/2026/12/17/why-advanced-micro-devices-just-jumped-again/?.tsrc=rss",
    "source": "Yahoo Finance",
    "datetime": 1797527941000,
+   "sym": "NVDA"
+  },
+  {
+   "id": "https://www.fool.com/investing/2026/12/17/here-s-why-alphabet-shares-moved-higher-today/?.tsrc=rss",
+   "headline": "Here's Why Alphabet Shares Moved Higher Today",
+   "url": "https://www.fool.com/investing/2026/12/17/here-s-why-alphabet-shares-moved-higher-today/?.tsrc=rss",
+   "source": "Yahoo Finance",
+   "datetime": 1797527877000,
+   "sym": "GOOGL"
+  },
+  {
+   "id": "https://247wallst.com/investing/2026/12/17/cathie-woods-ark-sees-46-trillion-in-spacex-profit-by-2036-what-it-means-for-tesla-shareholders/?.tsrc=rss",
+   "headline": "Cathie Wood’s ARK Sees $46 Trillion in SpaceX Profit by 2036. What It Means for Tesla Shareholders",
+   "url": "https://247wallst.com/investing/2026/12/17/cathie-woods-ark-sees-46-trillion-in-spacex-profit-by-2036-what-it-means-for-tesla-shareholders/?.tsrc=rss",
+   "source": "Yahoo Finance",
+   "datetime": 1797527824000,
+   "sym": "TSLA"
+  },
+  {
+   "id": "https://finance.yahoo.com/markets/stocks/articles/why-applied-digital-apld-suing-171529578.html?.tsrc=rss",
+   "headline": "Why Is Applied Digital (APLD) Suing Its Former Revenue Chief?",
+   "url": "https://finance.yahoo.com/markets/stocks/articles/why-applied-digital-apld-suing-171529578.html?.tsrc=rss",
+   "source": "Yahoo Finance",
+   "datetime": 1797527729000,
    "sym": "NVDA"
   },
   {
@@ -170,28 +253,12 @@
    "sym": "GOOGL"
   },
   {
-   "id": "https://finance.yahoo.com/video/sen-jim-banks-questions-why-165200333.html?.tsrc=rss",
-   "headline": "Sen. Jim Banks Questions Why Nvidia CEO Hasn’t Been Investigated",
-   "url": "https://finance.yahoo.com/video/sen-jim-banks-questions-why-165200333.html?.tsrc=rss",
-   "source": "Yahoo Finance",
-   "datetime": 1797526320000,
-   "sym": "NVDA"
-  },
-  {
    "id": "https://finance.yahoo.com/video/openai-is-using-ai-to-build-its-own-nvidia-rival-164732612.html?.tsrc=rss",
    "headline": "OpenAI Is using AI to build its own Nvidia rival",
    "url": "https://finance.yahoo.com/video/openai-is-using-ai-to-build-its-own-nvidia-rival-164732612.html?.tsrc=rss",
    "source": "Yahoo Finance",
    "datetime": 1797526052000,
-   "sym": "NVDA"
-  },
-  {
-   "id": "https://finance.yahoo.com/video/lutnick-believes-jensen-huang-didnt-put-national-security-at-risk-not-that-i-know-of-164247111.html?.tsrc=rss",
-   "headline": "Lutnick believes Jensen Huang didn't put national security at risk: 'Not that I know of'",
-   "url": "https://finance.yahoo.com/video/lutnick-believes-jensen-huang-didnt-put-national-security-at-risk-not-that-i-know-of-164247111.html?.tsrc=rss",
-   "source": "Yahoo Finance",
-   "datetime": 1797525767000,
-   "sym": "NVDA"
+   "sym": "GOOGL"
   },
   {
    "id": "https://finance.yahoo.com/media-advertising/articles/san-diego-digital-marketing-agency-164200544.html?.tsrc=rss",
@@ -239,14 +306,6 @@
    "url": "https://www.fool.com/investing/2026/12/17/alphabet-just-unleashed-new-gemini-minis-heres-what-it-means-for-its-enterprise-ai-push/?.tsrc=rss",
    "source": "Yahoo Finance",
    "datetime": 1797523501000,
-   "sym": "GOOGL"
-  },
-  {
-   "id": "https://finance.yahoo.com/technology/ai/articles/antler-google-startups-partner-bring-160000486.html?.tsrc=rss",
-   "headline": "Antler and Google for Startups partner to bring frontier AI to the earliest-stage startups",
-   "url": "https://finance.yahoo.com/technology/ai/articles/antler-google-startups-partner-bring-160000486.html?.tsrc=rss",
-   "source": "Yahoo Finance",
-   "datetime": 1797523200000,
    "sym": "GOOGL"
   },
   {
@@ -543,22 +602,6 @@
    "url": "https://247wallst.com/personal-finance/2026/12/16/a-44-year-old-put-50000-into-gold-in-january-2000-when-it-cost-281-50-an-ounce-now-71-she-has-more-than-600000-and-beat-the-sp-500/?.tsrc=rss",
    "source": "Yahoo Finance",
    "datetime": 1797481140000,
-   "sym": "SPY"
-  },
-  {
-   "id": "https://247wallst.com/investing/2026/12/16/your-target-date-fund-gets-safer-at-65-as-the-wsj-reports-your-brokerage-account-got-riskier-without-you-touching-it/?.tsrc=rss",
-   "headline": "Your Target-Date Fund Gets Safer at 65. As the WSJ Reports, Your Brokerage Account Got Riskier Without You Touching It",
-   "url": "https://247wallst.com/investing/2026/12/16/your-target-date-fund-gets-safer-at-65-as-the-wsj-reports-your-brokerage-account-got-riskier-without-you-touching-it/?.tsrc=rss",
-   "source": "Yahoo Finance",
-   "datetime": 1797460136000,
-   "sym": "SPY"
-  },
-  {
-   "id": "https://247wallst.com/investing/2026/12/16/microsoft-was-the-one-stock-retirees-never-worried-about-it-just-fell-23-in-six-weeks/?.tsrc=rss",
-   "headline": "Microsoft Was the One Stock Retirees Never Worried About. It Just Fell 23% in Six Weeks",
-   "url": "https://247wallst.com/investing/2026/12/16/microsoft-was-the-one-stock-retirees-never-worried-about-it-just-fell-23-in-six-weeks/?.tsrc=rss",
-   "source": "Yahoo Finance",
-   "datetime": 1797453468000,
    "sym": "SPY"
   }
  ]
