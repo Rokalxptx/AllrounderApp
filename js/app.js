@@ -333,8 +333,11 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17j';
+const APP_VERSION = '2026.12.17k';
 const WHATS_NEW = [
+  ['calendar', 'blue', 'Datum mit einem Tipp', 'Beim Bearbeiten von Aufgaben und Terminen: Heute, Morgen, Wochenende oder Nächste Woche direkt antippen.'],
+  ['search', 'violet', 'Zuletzt gesucht', 'Die Suche merkt sich deine letzten Suchbegriffe zum schnellen Wiederholen.'],
+  ['sparkle', 'amber', 'Kleine Feier', 'Hast du alles vom Tag abgehakt, gibt es kurz Konfetti.'],
   ['check', 'green', 'Dein Tag zum Abhaken', 'Tipp oben auf Start auf den Ring „3 von 7“: Aufgaben, Essen, Wasser und Gewohnheiten von heute an einem Ort abhaken.'],
   ['sparkle', 'blue', 'Wischen zum Schließen', 'Fenster lassen sich wie bei iOS einfach nach unten wegwischen.'],
   ['repeat', 'violet', 'Rückgängig beim Abhaken', 'Aus Versehen abgehakt? In der Meldung unten auf „Rückgängig“ tippen.'],

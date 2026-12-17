@@ -49,7 +49,7 @@ function briefCard() {
   const important = tds.filter(t => t.priority === 3).slice(0, 2);
   const title = h < 11 ? 'Dein Morgen-Briefing' : evening ? 'Ausblick auf morgen' : 'Dein Tag im Überblick';
   const lines = [];
-  lines.push(`<li id="brief-wx">${icon('cloudsun', 16)}<span class="muted">Wetter wird geladen …</span></li>`);
+  lines.push(`<li id="brief-wx">${icon('cloudsun', 16)}<span class="skel" aria-label="Wetter wird geladen"></span></li>`);
   const first = evs.find(e => !e.allDay && e.time);
   lines.push(`<li>${icon('calendar', 16)}<span>${evs.length ? `<b>${evs.length} Termin${evs.length > 1 ? 'e' : ''}</b>${first ? `, ${evening ? 'der erste' : 'als Nächstes'} um ${esc(first.time)}: ${esc(first.title)}` : `: ${esc(evs[0].title)}`}.` : `Keine Termine ${evening ? 'morgen' : 'mehr heute'}.`}</span></li>`);
   lines.push(`<li>${icon('check', 16)}<span>${tds.length ? `<b>${tds.length} Aufgabe${tds.length > 1 ? 'n' : ''}</b> ${evening ? 'für morgen' : 'offen'}${over ? `, davon ${over} überfällig` : ''}.${important.length ? ` Wichtig: ${important.map(t => esc(t.title)).join(', ')}.` : ''}` : evening ? 'Für morgen ist keine Aufgabe fällig.' : 'Keine offenen Aufgaben. Stark!'}</span></li>`);
@@ -278,6 +278,7 @@ export function render(el) {
   arrange(el);
   loadWeather(el);
   bind(el);
+  setTimeout(maybeCelebrate, 250);
 }
 
 async function loadWeather(el) {
@@ -339,6 +340,21 @@ function ringHtml(p) {
 }
 
 // „Dein Tag“: alles, was heute zählt, an einem Ort abhaken
+// Kleine Feier, wenn der Tag komplett abgehakt ist (einmal pro Tag)
+export function maybeCelebrate() {
+  const p = dayProgress();
+  if (!p.total || p.done < p.total) return;
+  const k = today();
+  if (localStorage.getItem('hub.dayCelebrated') === k) return;
+  localStorage.setItem('hub.dayCelebrated', k);
+  if (document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
+  const cols = ['var(--accent)', '#f59e0b', '#22c55e', '#3b82f6', '#ec4899'];
+  box.innerHTML = Array.from({ length: 28 }, (_, i) => `<i style="left:${(i * 37) % 100}%;background:${cols[i % 5]};animation-delay:${(i % 7) * 60}ms;--x:${((i * 53) % 120) - 60}px;--r:${(i * 97) % 360}deg"></i>`).join('');
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 2200);
+}
+
 function daySheet() {
   const body = () => {
     const k = today(), p = dayProgress();

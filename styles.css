@@ -722,3 +722,13 @@ a.btn { text-decoration: none; }
 .recent-cap:empty { display: none; }
 .recent-cap .chip { flex: none; }
 .sheet { will-change: transform; }
+
+/* Schnell-Datum, Lade-Schimmer, Feier */
+.qdates { margin: -4px 0 12px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.qdates::-webkit-scrollbar { display: none; }
+.qdates .chip { flex: none; }
+.skel { display: inline-block; height: 12px; width: 70%; border-radius: 6px; background: linear-gradient(90deg, var(--line) 25%, color-mix(in srgb, var(--line) 40%, transparent) 50%, var(--line) 75%); background-size: 200% 100%; animation: skel 1.2s linear infinite; vertical-align: middle; }
+@keyframes skel { to { background-position: -200% 0; } }
+.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 80; overflow: hidden; }
+.confetti i { position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px; opacity: 0; animation: conf 1.6s cubic-bezier(.2,.6,.4,1) forwards; }
+@keyframes conf { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 100% { opacity: 0; transform: translate(var(--x), 90vh) rotate(var(--r)); } }

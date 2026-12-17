@@ -128,6 +128,7 @@ export function editEvent(ev, date = today(), preset = {}) {
   formSheet(isNew ? 'Neuer Termin' : 'Termin bearbeiten', [
     { name: 'title', label: 'Titel', value: e.title, placeholder: 'z. B. Zahnarzt', autofocus: true, required: true },
     { name: 'date', label: 'Datum', type: 'date', value: e.date, required: true },
+    { type: 'qdates', for: 'date', required: true },
     { name: 'allDay', label: 'Ganztägig', type: 'checkbox', value: e.allDay },
     { type: 'row', fields: [
       { name: 'time', label: 'Beginn', type: 'time', value: e.time },

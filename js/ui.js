@@ -106,6 +106,7 @@ export function formSheet(title, fields, onSubmit, { submitLabel = 'Speichern', 
         if (onSubmit(data, form) !== false) close();
       });
       el.querySelector('[data-del]')?.addEventListener('click', () => { close(); withUndo('Gelöscht', onDelete); });
+      markQuickDates(el);
     }
   });
 }
@@ -119,9 +120,33 @@ function fieldHtml(f) {
   }
   if (f.type === 'textarea') return `<label class="field">${label}<textarea name="${f.name}" placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea></label>`;
   if (f.type === 'checkbox') return `<label class="field row nowrap"><input type="checkbox" name="${f.name}" ${v ? 'checked' : ''}> <span style="margin:0">${esc(f.label)}</span></label>`;
+  if (f.type === 'qdates') return `<div class="qdates chips" data-qfor="${f.for}">${quickDates(!f.required).map(([k, l]) => `<button type="button" class="chip" data-qd="${k}">${l}</button>`).join('')}</div>`;
   if (f.type === 'row') return `<div class="row nowrap" style="gap:10px">${f.fields.map(x => `<div style="flex:1">${fieldHtml(x)}</div>`).join('')}</div>`;
   return `<label class="field">${label}<input type="${f.type || 'text'}" name="${f.name}" value="${esc(v)}" placeholder="${esc(f.placeholder || '')}" ${f.autofocus ? 'autofocus' : ''} ${f.step ? `step="${f.step}"` : ''} ${f.required ? 'required' : ''}></label>`;
 }
+
+// Schnell-Datum: Heute, Morgen, Wochenende, Nächste Woche (+ Ohne)
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function quickDates(clearable) {
+  const d = n => { const x = new Date(); x.setDate(x.getDate() + n); return ymd(x); };
+  const dow = new Date().getDay(); // 0 = So
+  const sat = dow === 6 ? 0 : dow === 0 ? 6 : 6 - dow;
+  const mon = dow === 0 ? 1 : 8 - dow;
+  return [[d(0), 'Heute'], [d(1), 'Morgen'], [d(sat), dow === 6 || dow === 0 ? 'Nächstes WE' : 'Wochenende'], [d(mon), 'Nächste Woche'], ...(clearable ? [['', 'Kein Datum']] : [])];
+}
+function markQd(box) {
+  const inp = box.closest('form')?.elements[box.dataset.qfor];
+  if (!inp) return;
+  box.querySelectorAll('[data-qd]').forEach(b => b.classList.toggle('on', b.dataset.qd === inp.value && (inp.value !== '' || b.dataset.qd === '')));
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-qd]'); if (!b) return;
+  const box = b.closest('[data-qfor]'); const inp = box?.closest('form')?.elements[box.dataset.qfor];
+  if (!inp) return;
+  inp.value = b.dataset.qd; inp.dispatchEvent(new Event('change', { bubbles: true })); markQd(box);
+});
+document.addEventListener('change', e => { const f = e.target.form; if (f) f.querySelectorAll('[data-qfor]').forEach(markQd); });
+export const markQuickDates = el => el.querySelectorAll('[data-qfor]').forEach(markQd);
 
 // flache Feldliste (Zeilen auflösen) für formSheet-Datenauswertung
 export function flatFields(fields) {

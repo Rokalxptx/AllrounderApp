@@ -65,8 +65,17 @@ function results(query) {
   ].slice(0, 50);
 }
 
+// Zuletzt gesucht (nur auf diesem Gerät)
+const RS = 'hub.recentSearch';
+function recent() { try { return JSON.parse(localStorage.getItem(RS)) || []; } catch { return []; } }
+function remember(v) {
+  v = v.trim(); if (v.length < 2) return;
+  try { localStorage.setItem(RS, JSON.stringify([v, ...recent().filter(x => x.toLowerCase() !== v.toLowerCase())].slice(0, 6))); } catch { /* */ }
+}
+
 function listHtml() {
   const r = results(q);
+  if (!q.trim() && recent().length) return `<div class="group-label" style="margin-top:0">Zuletzt gesucht</div><div class="chips">${recent().map((x, i) => `<button class="chip" data-rs="${i}">${icon('search', 13)} ${esc(x)}</button>`).join('')}<button class="chip" data-rs-clear>Leeren</button></div>`;
   if (!q.trim()) return '<div class="empty">Termine, Aufgaben, Einkauf, Vorrat, Notizen, Rezepte, Geburtstage, Ziele, Ausgaben, Aktien, Mails und Einstellungen durchsuchen. Tipp: „/“ öffnet die Suche.</div>';
   if (!r.length) return '<div class="empty">Nichts gefunden.</div>';
   return `<ul class="list">${r.map(x => `<li data-hit="${x.type}:${x.id}" style="cursor:pointer">${badge(...x.ico)}<div class="grow"><div class="title">${esc(x.title)}</div><div class="meta title">${esc(x.meta || '')}</div></div></li>`).join('')}</ul>`;
@@ -81,7 +90,11 @@ export function render(el) {
   if (el.dataset.bound) return;
   el.dataset.bound = '1';
   on(el, 'input', '#search-q', debounce((e, t) => { q = t.value; el.querySelector('#search-results').innerHTML = listHtml(); }, 120));
+  on(el, 'click', '[data-rs]', (e, t) => { q = recent()[Number(t.dataset.rs)] || ''; const i = el.querySelector('#search-q'); i.value = q; el.querySelector('#search-results').innerHTML = listHtml(); i.focus(); });
+  on(el, 'click', '[data-rs-clear]', () => { localStorage.removeItem(RS); el.querySelector('#search-results').innerHTML = listHtml(); });
+  on(el, 'keydown', '#search-q', e => { if (e.key === 'Enter') { remember(q); el.querySelector('[data-hit]')?.click(); } });
   on(el, 'click', '[data-hit]', (e, t) => {
+    remember(q);
     const i = t.dataset.hit.indexOf(':'); const type = t.dataset.hit.slice(0, i), id = t.dataset.hit.slice(i + 1);
     if (type === 'page') { location.hash = id; return; }
     if (type === 'stock') { openDetail(id); return; }

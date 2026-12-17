@@ -152,6 +152,7 @@ export function editTodo(todo, preset = {}) {
       { name: 'due', label: 'Fällig am', type: 'date', value: t.due || '' },
       { name: 'priority', label: 'Priorität', type: 'select', value: t.priority || 0, options: PRIO },
     ] },
+    { type: 'qdates', for: 'due' },
     { type: 'row', fields: [
       { name: 'category', label: 'Kategorie', value: t.category || '', placeholder: 'z. B. Haushalt' },
       { name: 'repeat', label: 'Wiederholen', type: 'select', value: t.repeat || 'none', options: REPEAT_LABELS },
@@ -173,17 +174,6 @@ export function editTodo(todo, preset = {}) {
     else Object.assign(todo, data);
     save(); refresh();
   }, { onDelete: isNew ? null : () => { state.todos = state.todos.filter(x => x.id !== todo.id); refresh(); } });
-  // Schnellwahl fürs Datum
-  const di = document.querySelector('.sheet input[name=due]');
-  if (di) {
-    const nextMon = (() => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return dkey(d); })();
-    const opts = [['Heute', today()], ['Morgen', dkey(addDays(new Date(), 1))], ['Nächste Woche', nextMon], ['Kein Datum', '']];
-    const box = document.createElement('div');
-    box.className = 'chips'; box.style.margin = '-4px 0 10px';
-    box.innerHTML = opts.map(([l, v]) => `<button type="button" class="chip" data-d="${v}">${l}</button>`).join('');
-    box.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) di.value = b.dataset.d; });
-    di.closest('.row').after(box);
-  }
 }
 
 registerSwipe('todo', {
