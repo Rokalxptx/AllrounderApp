@@ -1,0 +1,71 @@
+// Saison- und Feiertags-Designs
+import { state } from './store.js';
+
+function easter(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, month - 1, day);
+}
+
+export const SEASONS = {
+  none: { label: 'Standard', particles: [], deco: '' },
+  christmas: { label: 'Weihnachten', particles: ['❄', '❅', '❆', '•'], deco: '🎄', greet: 'Frohe Weihnachtszeit' },
+  newyear: { label: 'Silvester / Neujahr', particles: ['✨', '🎉', '•', '✦'], deco: '🎆', greet: 'Guten Rutsch' },
+  valentine: { label: 'Valentinstag', particles: ['💕', '♥', '•'], deco: '💝' },
+  easter: { label: 'Ostern', particles: ['🌷', '🥚', '•', '🐣'], deco: '🐰', greet: 'Frohe Ostern' },
+  summer: { label: 'Sommer', particles: [], deco: '☀️' },
+  autumn: { label: 'Herbst', particles: ['🍂', '🍁'], deco: '🍁' },
+  halloween: { label: 'Halloween', particles: ['🦇', '🎃', '•'], deco: '🎃', greet: 'Happy Halloween' },
+};
+
+export function detectSeason(d = new Date()) {
+  const m = d.getMonth() + 1, day = d.getDate(), y = d.getFullYear();
+  const md = m * 100 + day;
+  if (md >= 1229 || md <= 102) return 'newyear';
+  if (m === 12) return 'christmas';
+  if (md >= 210 && md <= 214) return 'valentine';
+  const e = easter(y), diff = Math.round((d - e) / 864e5);
+  if (diff >= -7 && diff <= 1) return 'easter';
+  if (md >= 1025 && md <= 1101) return 'halloween';
+  if (md >= 621 && md <= 831) return 'summer';
+  if (md >= 922 && md <= 1024) return 'autumn';
+  return 'none';
+}
+
+export function currentSeason() {
+  const s = state.settings;
+  if (!s.seasonal) return 'none';
+  return s.seasonOverride && s.seasonOverride !== 'auto' ? s.seasonOverride : detectSeason();
+}
+
+let applied = null;
+export function applySeason() {
+  const season = currentSeason();
+  const root = document.documentElement;
+  if (season === 'none') root.removeAttribute('data-season'); else root.dataset.season = season;
+  if (applied === season) return;
+  applied = season;
+  const layer = document.getElementById('season-layer');
+  layer.innerHTML = '';
+  const parts = SEASONS[season]?.particles || [];
+  if (!parts.length) return;
+  const count = window.innerWidth > 900 ? 34 : 20;
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('span');
+    p.className = 'p';
+    p.textContent = parts[i % parts.length];
+    const size = 8 + Math.random() * 14;
+    p.style.cssText = `left:${Math.random() * 100}%;font-size:${size}px;opacity:${.35 + Math.random() * .5};animation-duration:${9 + Math.random() * 14}s;animation-delay:-${Math.random() * 20}s;--drift:${(Math.random() * 80 - 40).toFixed(0)}px;color:${season === 'christmas' ? '#bcd7ff' : 'var(--accent)'}`;
+    frag.appendChild(p);
+  }
+  layer.appendChild(frag);
+}
+
+export function applyMode() {
+  const m = state.settings.mode;
+  const dark = m === 'dark' || (m === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.mode = dark ? 'dark' : 'light';
+}

@@ -1,0 +1,63 @@
+// Einkaufsliste: Kategorien erkennen, Duplikate zusammenführen
+import { state, save, uid } from '../store.js';
+
+export const CATEGORIES = ['Obst & Gemüse', 'Brot & Backwaren', 'Milchprodukte', 'Fleisch & Fisch', 'Tiefkühl', 'Vorrat', 'Gewürze', 'Getränke', 'Süßes & Snacks', 'Drogerie & Haushalt', 'Sonstiges'];
+export const CAT_ICON = { 'Obst & Gemüse': '🥬', 'Brot & Backwaren': '🥖', 'Milchprodukte': '🧀', 'Fleisch & Fisch': '🥩', 'Tiefkühl': '🧊', 'Vorrat': '🥫', 'Gewürze': '🧂', 'Getränke': '🧃', 'Süßes & Snacks': '🍫', 'Drogerie & Haushalt': '🧴', 'Sonstiges': '🛍️' };
+
+const KEYWORDS = {
+  'Obst & Gemüse': 'apfel banane birne beere erdbeer himbeer heidelbeer traube zitrone limette orange mandarine kiwi mango ananas avocado tomate gurke paprika zucchini aubergine brokkoli blumenkohl spinat salat rucola karotte möhre kartoffel süßkartoffel zwiebel knoblauch lauch porree sellerie pilz champignon kräuter petersilie schnittlauch basilikum ingwer kohl kürbis spargel radieschen obst gemüse',
+  'Brot & Backwaren': 'brot brötchen toast wrap tortilla baguette croissant bagel semmel',
+  'Milchprodukte': 'milch joghurt skyr quark käse feta mozzarella parmesan cheddar butter sahne frischkäse hüttenkäse ei eier tofu kefir buttermilch schmand',
+  'Fleisch & Fisch': 'hähnchen huhn pute rind schwein hack steak wurst schinken salami lachs thunfisch fisch kabeljau garnele shrimp aufschnitt speck fleisch',
+  'Tiefkühl': 'tk tiefkühl pizza eis gefroren',
+  'Vorrat': 'reis nudeln pasta spaghetti mehl zucker haferflocken müsli linsen bohnen kichererbsen dose konserve öl essig sauce soße senf ketchup mayo honig marmelade nuss mandel erdnuss chia quinoa couscous protein brühe',
+  'Gewürze': 'salz pfeffer paprikapulver curry zimt oregano kreuzkümmel gewürz chili',
+  'Getränke': 'wasser saft cola limo kaffee tee bier wein sprudel getränk',
+  'Süßes & Snacks': 'schokolade chips keks kekse gummibärchen riegel süß snack',
+  'Drogerie & Haushalt': 'shampoo duschgel zahnpasta zahnbürste deo seife toilettenpapier klopapier küchenrolle spülmittel waschmittel müllbeutel taschentücher creme rasierer',
+};
+
+export function guessCategory(name) {
+  const n = name.toLowerCase();
+  if (/\b(tk|tiefkühl)\b|\(tk\)/.test(n)) return 'Tiefkühl';
+  for (const [cat, words] of Object.entries(KEYWORDS)) {
+    if (words.split(' ').some(w => n.includes(w))) return cat;
+  }
+  return 'Sonstiges';
+}
+
+// Parst Eingaben wie "2 kg Kartoffeln", "500g Hack", "Milch x2"
+export function parseItem(text) {
+  let t = text.trim(), qty = null, unit = '';
+  let m = t.match(/^(\d+(?:[.,]\d+)?)\s*(kg|g|l|ml|stk|stück|pck|packung|dose|dosen|bund|el|tl|flasche|flaschen|becher)?\.?\s+(.+)$/i);
+  if (m) { qty = parseFloat(m[1].replace(',', '.')); unit = normUnit(m[2] || ''); t = m[3]; }
+  else if ((m = t.match(/^(.+?)\s+x\s*(\d+)$/i))) { t = m[1]; qty = Number(m[2]); }
+  return { name: t.charAt(0).toUpperCase() + t.slice(1), qty, unit };
+}
+
+function normUnit(u) {
+  u = u.toLowerCase();
+  return { 'stück': 'Stk', stk: 'Stk', packung: 'Pck', pck: 'Pck', dosen: 'Dose', dose: 'Dose', flaschen: 'Flasche', flasche: 'Flasche', el: 'EL', tl: 'TL', bund: 'Bund', becher: 'Becher' }[u] || u;
+}
+
+export function addItem({ name, qty = null, unit = '', category }) {
+  const key = name.trim().toLowerCase();
+  const existing = state.shopping.find(i => !i.done && i.name.toLowerCase() === key && (i.unit || '') === (unit || ''));
+  if (existing) {
+    if (qty != null) existing.qty = round((existing.qty || 0) + qty);
+    return existing;
+  }
+  const item = { id: uid(), name: name.trim(), qty: qty != null ? round(qty) : null, unit: unit || '', category: category || guessCategory(name), done: false };
+  state.shopping.push(item);
+  return item;
+}
+
+export function addIngredients(list, factor = 1) {
+  let n = 0;
+  for (const ing of list) { addItem({ name: ing.name, qty: ing.qty * factor, unit: ing.unit, category: ing.cat }); n++; }
+  save();
+  return n;
+}
+
+const round = n => Math.round(n * 100) / 100;
+export const fmtQty = (qty, unit) => qty == null ? '' : `${String(qty).replace('.', ',')}${unit ? ' ' + unit : ''}`;

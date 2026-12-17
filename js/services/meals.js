@@ -1,0 +1,99 @@
+// Wochen-Essensplan
+import { state, save } from '../store.js';
+import { RECIPES, recipeById, MEAL_SLOTS } from '../data/recipes.js';
+import { dkey, startOfWeek, addDays } from '../util.js';
+import { addIngredients } from './shopping.js';
+
+export const weekKey = (d = new Date()) => dkey(startOfWeek(d));
+
+function seeded(seed) {
+  let h = 2166136261;
+  for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+}
+
+function pick(type, rnd, used, exclude) {
+  const favs = state.meals.favorites;
+  let pool = RECIPES.filter(r => r.type === type && r.id !== exclude);
+  const fresh = pool.filter(r => !used.has(r.id));
+  if (fresh.length) pool = fresh;
+  // Favoriten doppelt gewichten
+  const weighted = pool.flatMap(r => favs.includes(r.id) ? [r, r] : [r]);
+  const r = weighted[Math.floor(rnd() * weighted.length)];
+  used.add(r.id);
+  return r.id;
+}
+
+export function generateWeek(wk, salt = '') {
+  const rnd = seeded(wk + salt);
+  const plan = {};
+  const used = { breakfast: new Set(), lunch: new Set(), dinner: new Set(), snack: new Set() };
+  for (let d = 0; d < 7; d++) {
+    plan[d] = {};
+    for (const s of MEAL_SLOTS) plan[d][s.key] = pick(s.key, rnd, used[s.key]);
+  }
+  return plan;
+}
+
+export function getWeek(wk = weekKey()) {
+  if (!state.meals.plans[wk]) {
+    state.meals.plans[wk] = generateWeek(wk);
+    // Alte Pläne aufräumen (nur 8 Wochen behalten)
+    const keys = Object.keys(state.meals.plans).sort();
+    while (keys.length > 8) delete state.meals.plans[keys.shift()];
+    save();
+  }
+  return state.meals.plans[wk];
+}
+
+export function regenerateWeek(wk) {
+  state.meals.plans[wk] = generateWeek(wk, String(Date.now()));
+  save();
+}
+
+export function swapMeal(wk, day, slot) {
+  const plan = getWeek(wk);
+  const current = plan[day][slot];
+  const used = new Set(Object.values(plan).map(p => p[slot]));
+  plan[day][slot] = pick(slot, Math.random, used, current);
+  save();
+}
+
+export function todaysMeals() {
+  const plan = getWeek();
+  const idx = (new Date().getDay() + 6) % 7;
+  return MEAL_SLOTS.map(s => ({ slot: s, recipe: recipeById(plan[idx][s.key]) })).filter(x => x.recipe);
+}
+
+export function dayTotals(dayPlan) {
+  return MEAL_SLOTS.reduce((t, s) => {
+    const r = recipeById(dayPlan[s.key]);
+    if (r) { t.kcal += r.kcal; t.protein += r.protein; t.carbs += r.carbs; t.fat += r.fat; }
+    return t;
+  }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+}
+
+export function addRecipeToList(id, servings = state.meals.servings) {
+  const r = recipeById(id);
+  return addIngredients(r.ingredients, servings);
+}
+
+export function addWeekToList(wk, fromDay = 0) {
+  const plan = getWeek(wk);
+  const all = [];
+  for (let d = fromDay; d < 7; d++) for (const s of MEAL_SLOTS) {
+    const r = recipeById(plan[d][s.key]);
+    if (r) all.push(...r.ingredients);
+  }
+  return addIngredients(all, state.meals.servings);
+}
+
+export function toggleFavorite(id) {
+  const f = state.meals.favorites;
+  const i = f.indexOf(id);
+  if (i >= 0) f.splice(i, 1); else f.push(id);
+  save();
+  return i < 0;
+}
+
+export const weekDates = wk => [...Array(7)].map((_, i) => dkey(addDays(new Date(wk + 'T00:00'), i)));

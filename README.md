@@ -1,0 +1,35 @@
+# Hub – persönliche All-in-one-App
+
+Installierbare Web-App (PWA) für iPhone, iPad, Mac und Windows. Kein Build-Schritt, reines HTML/CSS/JavaScript.
+Alle Daten liegen lokal im Browser des Geräts (Backup per Export/Import in den Einstellungen).
+
+## Module
+- **Start**: Termine, Aufgaben, Essen, Einkauf, Märkte, wichtige Mails, Wasser, Gewohnheiten, Wetter
+- **Kalender**: Monat/Woche, wiederkehrende Termine, Erinnerungen, Farben; Aufgaben mit Datum erscheinen mit
+- **Aufgaben**: Schnelleingabe („Steuer machen morgen !! #Finanzen“), Priorität, Kategorien, Unteraufgaben, Wiederholung
+- **Einkaufsliste**: Mengen/Einheiten („2 kg Kartoffeln“), automatische Sortierung nach Kategorie, Duplikate werden zusammengeführt, Teilen
+- **Essensplan**: proteinreicher Wochenplan (Frühstück, Mittag, Abend, Snack), Nährwerte, Tauschen, Favoriten, Zutaten einzeln oder für die ganze Woche auf die Liste
+- **Aktien & News**: Watchlist, Kurse und News über Finnhub, automatisch alle 2 Std. (12× am Tag)
+- **E-Mails**: Gmail nur lesend, Wichtigkeit nach Regeln (VIP, Schlagwörter, Gmail-„wichtig“), Datum direkt in den Kalender
+- **Saison-Designs**: Weihnachten, Silvester, Valentinstag, Ostern, Sommer, Herbst, Halloween (abschaltbar)
+- **Extras**: Wetter (Open-Meteo), Notizen, Gewohnheiten mit Serien, Wasser-Tracker mit Erinnerung, Suche („/“), Hell/Dunkel
+
+## Einrichtung
+
+### Aktien (Finnhub)
+1. Kostenlos registrieren auf https://finnhub.io/register
+2. API-Schlüssel im Dashboard kopieren → in der App unter *Aktien* oder *Einstellungen* einfügen.
+
+### Gmail
+1. https://console.cloud.google.com → neues Projekt anlegen.
+2. *APIs & Dienste → Bibliothek* → „Gmail API“ aktivieren.
+3. *OAuth-Zustimmungsbildschirm*: Typ „Extern“, App-Name eintragen, eigene Mailadresse als **Testnutzer** hinzufügen.
+4. *Anmeldedaten → OAuth-Client-ID erstellen* → Typ „Webanwendung“, unter *Autorisierte JavaScript-Quellen* die Adresse der App eintragen (z. B. `https://<name>.github.io`).
+5. Die Client-ID (`…apps.googleusercontent.com`) in der App unter *E-Mails* einfügen.
+
+Die App fordert nur `gmail.readonly` an. Der Zugangsschlüssel wird nicht gespeichert.
+
+## Lokal starten
+```
+python3 -m http.server 8000
+```

@@ -1,0 +1,77 @@
+// Einfacher lokaler Speicher (localStorage). Alle Daten bleiben auf dem Gerät.
+const KEY = 'hub.v1';
+
+const defaults = () => ({
+  version: 1,
+  events: [],        // {id, title, date, time, endTime, allDay, repeat, remind, color, note}
+  todos: [],         // {id, title, done, due, priority, category, subtasks:[{id,title,done}], repeat, createdAt, doneAt}
+  shopping: [],      // {id, name, qty, unit, category, done}
+  meals: { plans: {}, favorites: [], servings: 1, goalProtein: 140 },
+  stocks: { watchlist: ['AAPL', 'MSFT', 'NVDA', 'SAP'], quotes: {}, news: [], lastUpdate: null, apiKey: '' },
+  mail: { clientId: '', rules: { vip: [], keywords: ['Rechnung', 'Termin', 'dringend', 'Frist', 'Bestellung'], ignore: ['newsletter', 'noreply@marketing'] }, messages: [], lastUpdate: null },
+  notes: [],         // {id, title, body, pinned, updatedAt}
+  habits: [],        // {id, name, emoji, log: {'YYYY-MM-DD': true}}
+  water: { goal: 8, log: {} },
+  settings: { mode: 'auto', seasonal: true, seasonOverride: 'auto', city: '', lat: null, lon: null, name: 'Robin', notifications: false },
+});
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return defaults();
+    return deepMerge(defaults(), JSON.parse(raw));
+  } catch (e) {
+    console.warn('Speicher konnte nicht gelesen werden', e);
+    return defaults();
+  }
+}
+
+function deepMerge(base, over) {
+  if (Array.isArray(base) || Array.isArray(over)) return over ?? base;
+  if (typeof base !== 'object' || base === null) return over ?? base;
+  const out = { ...base };
+  for (const k of Object.keys(over || {})) {
+    out[k] = (k in base && typeof base[k] === 'object' && base[k] !== null && !Array.isArray(base[k]))
+      ? deepMerge(base[k], over[k]) : over[k];
+  }
+  return out;
+}
+
+export const state = load();
+const listeners = new Set();
+let saveTimer = null;
+
+export function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch (e) { console.warn('Speichern fehlgeschlagen', e); }
+  }, 120);
+  listeners.forEach(fn => fn());
+}
+
+export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+
+export function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+export function exportData() {
+  return JSON.stringify(state, null, 2);
+}
+
+export function importData(json) {
+  const data = JSON.parse(json);
+  if (typeof data !== 'object' || !data) throw new Error('Ungültige Datei');
+  const merged = deepMerge(defaults(), data);
+  for (const k of Object.keys(state)) delete state[k];
+  Object.assign(state, merged);
+  save();
+}
+
+export function resetAll() {
+  const fresh = defaults();
+  for (const k of Object.keys(state)) delete state[k];
+  Object.assign(state, fresh);
+  save();
+}

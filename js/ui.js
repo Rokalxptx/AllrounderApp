@@ -1,0 +1,74 @@
+import { $, esc } from './util.js';
+
+let toastTimer;
+export function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// Öffnet ein Bottom-Sheet. body: HTML-String. Gibt {el, close} zurück.
+export function openSheet(title, body, { onMount, onClose } = {}) {
+  const root = $('#sheet-root');
+  const wrap = document.createElement('div');
+  wrap.className = 'sheet-backdrop';
+  wrap.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div><h2>${esc(title)}</h2>${body}</div>`;
+  const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); onClose?.(); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
+  document.addEventListener('keydown', onKey);
+  root.appendChild(wrap);
+  const el = wrap.querySelector('.sheet');
+  el.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close));
+  onMount?.(el, close);
+  const first = el.querySelector('input[autofocus], textarea[autofocus]');
+  if (first && matchMedia('(min-width: 700px)').matches) first.focus();
+  return { el, close };
+}
+
+// Formular-Sheet: fields = [{name, label, type, value, options, placeholder}]
+export function formSheet(title, fields, onSubmit, { submitLabel = 'Speichern', onDelete, extra = '' } = {}) {
+  const html = `<form>${fields.map(fieldHtml).join('')}${extra}
+    <div class="actions">
+      ${onDelete ? '<button type="button" class="btn danger" data-del>Löschen</button><span class="spacer"></span>' : ''}
+      <button type="button" class="btn ghost" data-close>Abbrechen</button>
+      <button type="submit" class="btn">${esc(submitLabel)}</button>
+    </div></form>`;
+  return openSheet(title, html, {
+    onMount(el, close) {
+      const form = el.querySelector('form');
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const data = {};
+        for (const f of flatFields(fields)) {
+          const input = form.elements[f.name];
+          if (!input) continue;
+          data[f.name] = f.type === 'checkbox' ? input.checked : f.type === 'number' ? (input.value === '' ? null : Number(input.value)) : input.value.trim();
+        }
+        if (onSubmit(data, form) !== false) close();
+      });
+      el.querySelector('[data-del]')?.addEventListener('click', () => { if (confirmDelete()) { onDelete(); close(); } });
+    }
+  });
+}
+
+function confirmDelete() { return window.confirm('Wirklich löschen?'); }
+
+function fieldHtml(f) {
+  const v = f.value ?? '';
+  const label = `<span>${esc(f.label)}</span>`;
+  if (f.type === 'select') {
+    return `<label class="field">${label}<select name="${f.name}">${Object.entries(f.options).map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+  }
+  if (f.type === 'textarea') return `<label class="field">${label}<textarea name="${f.name}" placeholder="${esc(f.placeholder || '')}">${esc(v)}</textarea></label>`;
+  if (f.type === 'checkbox') return `<label class="field row nowrap"><input type="checkbox" name="${f.name}" ${v ? 'checked' : ''}> <span style="margin:0">${esc(f.label)}</span></label>`;
+  if (f.type === 'row') return `<div class="row nowrap" style="gap:10px">${f.fields.map(x => `<div style="flex:1">${fieldHtml(x)}</div>`).join('')}</div>`;
+  return `<label class="field">${label}<input type="${f.type || 'text'}" name="${f.name}" value="${esc(v)}" placeholder="${esc(f.placeholder || '')}" ${f.autofocus ? 'autofocus' : ''} ${f.step ? `step="${f.step}"` : ''} ${f.required ? 'required' : ''}></label>`;
+}
+
+// flache Feldliste (Zeilen auflösen) für formSheet-Datenauswertung
+export function flatFields(fields) {
+  return fields.flatMap(f => f.type === 'row' ? f.fields : [f]);
+}

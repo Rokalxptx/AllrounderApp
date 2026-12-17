@@ -1,0 +1,77 @@
+import { state, save } from '../store.js';
+import { esc, on } from '../util.js';
+import { formSheet, toast } from '../ui.js';
+import { refresh } from '../app.js';
+import { CATEGORIES, CAT_ICON, addItem, parseItem, fmtQty } from '../services/shopping.js';
+
+export function render(el) {
+  const open = state.shopping.filter(i => !i.done);
+  const done = state.shopping.filter(i => i.done);
+  const byCat = {};
+  for (const i of open) (byCat[i.category] ||= []).push(i);
+  const cats = CATEGORIES.filter(c => byCat[c]);
+
+  el.innerHTML = `
+    <div class="page-head"><div><h1>Einkaufsliste</h1><p class="sub">${open.length} Artikel offen</p></div>
+      <div class="row"><button class="btn ghost sm" data-share>Teilen</button></div></div>
+    <form class="quick-add" data-quick><input id="shop-quick" type="text" placeholder="z. B. „2 kg Kartoffeln“ oder „Milch“" autocomplete="off" list="shop-suggest"><button class="btn">＋</button></form>
+    <datalist id="shop-suggest">${[...new Set(state.shopping.map(i => i.name))].slice(0, 80).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+    ${open.length ? cats.map(c => `<section class="card" style="margin-bottom:12px">
+        <div class="group-label" style="margin-top:0">${CAT_ICON[c]} ${esc(c)}</div>
+        <ul class="list">${byCat[c].sort((a, b) => a.name.localeCompare(b.name, 'de')).map(itemHtml).join('')}</ul>
+      </section>`).join('') : '<section class="card"><div class="empty">Die Liste ist leer. Tipp: Im Essensplan kannst du Zutaten mit einem Tipp hinzufügen.</div></section>'}
+    ${done.length ? `<section class="card" style="margin-top:12px">
+      <div class="card-head"><h2 class="muted">Im Wagen (${done.length})</h2><button class="btn danger sm" data-clear>Entfernen</button></div>
+      <ul class="list">${done.map(itemHtml).join('')}</ul></section>` : ''}`;
+  bind(el);
+}
+
+function itemHtml(i) {
+  return `<li class="${i.done ? 'done' : ''}">
+    <input type="checkbox" class="check" data-toggle="${i.id}" ${i.done ? 'checked' : ''}>
+    <div class="grow" data-edit="${i.id}" style="cursor:pointer"><span class="title">${esc(i.name)}</span></div>
+    ${i.qty != null ? `<span class="muted small">${esc(fmtQty(i.qty, i.unit))}</span>` : ''}
+  </li>`;
+}
+
+function bind(el) {
+  if (el.dataset.bound) return;
+  el.dataset.bound = '1';
+  on(el, 'submit', '[data-quick]', e => {
+    e.preventDefault();
+    const input = el.querySelector('#shop-quick');
+    const v = input.value.trim();
+    if (!v) return;
+    // mehrere Artikel mit Komma trennen
+    v.split(/[,;]\s*/).filter(Boolean).forEach(part => addItem(parseItem(part)));
+    input.value = '';
+    save(); refresh();
+    el.querySelector('#shop-quick')?.focus();
+  });
+  on(el, 'change', '[data-toggle]', (e, t) => {
+    const i = state.shopping.find(x => x.id === t.dataset.toggle);
+    i.done = !i.done; save(); setTimeout(refresh, 180);
+  });
+  on(el, 'click', '[data-clear]', () => { state.shopping = state.shopping.filter(i => !i.done); save(); refresh(); });
+  on(el, 'click', '[data-edit]', (e, t) => editItem(state.shopping.find(x => x.id === t.dataset.edit)));
+  on(el, 'click', '[data-share]', async () => {
+    const open = state.shopping.filter(i => !i.done);
+    const text = 'Einkaufsliste:\n' + CATEGORIES.flatMap(c => open.filter(i => i.category === c).map(i => `• ${i.name}${i.qty != null ? ' (' + fmtQty(i.qty, i.unit) + ')' : ''}`)).join('\n');
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else { await navigator.clipboard.writeText(text); toast('In die Zwischenablage kopiert'); }
+    } catch { /* abgebrochen */ }
+  });
+}
+
+function editItem(i) {
+  formSheet('Artikel bearbeiten', [
+    { name: 'name', label: 'Name', value: i.name, required: true },
+    { type: 'row', fields: [
+      { name: 'qty', label: 'Menge', type: 'number', value: i.qty ?? '', step: 'any' },
+      { name: 'unit', label: 'Einheit', value: i.unit, placeholder: 'g, Stk, …' },
+    ] },
+    { name: 'category', label: 'Kategorie', type: 'select', value: i.category, options: Object.fromEntries(CATEGORIES.map(c => [c, `${CAT_ICON[c]} ${c}`])) },
+  ], data => { Object.assign(i, data); save(); refresh(); },
+  { onDelete: () => { state.shopping = state.shopping.filter(x => x !== i); save(); refresh(); } });
+}
