@@ -8,6 +8,13 @@ const HABIT_ICONS = ['dumbbell', 'target', 'drop', 'note', 'moon', 'sun', 'apple
 export const habitIcon = h => HABIT_ICONS.includes(h.icon) ? h.icon : 'target';
 import { requestNotifications } from '../services/reminders.js';
 
+// Letzte 30 Tage als kleine Kacheln + Quote
+function monthHtml(h) {
+  const ds = [...Array(30)].map((_, i) => dkey(addDays(new Date(), i - 29)));
+  const n = ds.filter(k => h.log[k]).length;
+  return `<div class="habit-month" aria-label="${n} von 30 Tagen geschafft">${ds.map(k => `<i class="${h.log[k] ? 'on' : ''}${k === today() ? ' now' : ''}" title="${k}"></i>`).join('')}<span>${n}/30 · ${Math.round(n / 30 * 100)} %</span></div>`;
+}
+
 function streak(h) {
   let n = 0, d = new Date();
   if (!h.log[dkey(d)]) d = addDays(d, -1);
@@ -37,6 +44,7 @@ export function render(el) {
           ${badge(habitIcon(h), 'pink').replace('class="ib', 'class="ib lg')}
           <div class="grow" data-edit="${h.id}" style="cursor:pointer"><div class="title">${esc(h.name)}</div><div class="meta meta-ico">${icon('flame', 13)} ${streak(h)} Tage in Folge</div></div>
           <div class="habit-days">${days.map(d => { const dk = dkey(d); return `<button data-hday="${h.id}:${dk}" class="${h.log[dk] ? 'on' : ''}" title="${dk}">${DOW[(d.getDay() + 6) % 7]}</button>`; }).join('')}</div>
+          ${monthHtml(h)}
         </li>`).join('')}</ul>`
         : '<div class="empty">Lege Gewohnheiten an, z. B. „Training“, „10 Min. lesen“ oder „Vitamine“.</div>'}
     </section>`;

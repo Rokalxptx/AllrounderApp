@@ -4,7 +4,7 @@ import { toast, ask, openSheet } from '../ui.js';
 import { refresh, showWhatsNew, tabList, TAB_CHOICES, routeInfo, DEFAULT_TABS } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { SEASONS, detectSeason, applySeason } from '../seasons.js';
-import { THEMES, FONTS, SIZES, RADII, BGS, DENSITY, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS } from '../design.js';
+import { THEMES, FONTS, SIZES, RADII, BGS, DENSITY, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS, GLASS_STYLES } from '../design.js';
 import { setCity, locateMe } from '../services/weather.js';
 import { requestNotifications } from '../services/reminders.js';
 import { STATES } from '../services/holidays.js';
@@ -51,6 +51,7 @@ export function render(el) {
         <label class="field row nowrap"><input type="checkbox" id="set-tips" ${s.tipsOff ? '' : 'checked'}> <span style="margin:0">Tipps anzeigen</span></label>
         <button class="btn ghost sm" data-whatsnew style="margin-bottom:10px">${icon('sparkle', 15)} Was ist neu?</button>
         <div class="field"><span>Untere Leiste</span><button type="button" class="btn ghost tabs-btn" data-tabs>${icon('grid', 16)}<span>${esc(tabList().slice(1).map(k => routeInfo(k).label).join(', '))}</span></button></div>
+        <label class="field row nowrap"><input type="checkbox" data-tabbadges ${state.settings.tabBadges !== false ? 'checked' : ''}> <span style="margin:0">Zähler an der Leiste (fällige Aufgaben, offene Einkäufe)</span></label>
         <label class="field"><span>Startseite beim Öffnen</span><select id="set-start">${[['', 'Start'], ...TAB_CHOICES().map(k => [k, routeInfo(k).label]), ['last', 'Zuletzt geöffnete Seite']].map(([k, l]) => `<option value="${k}" ${(s.startPage || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       </section>
 
@@ -121,7 +122,8 @@ function designHtml() {
         <div class="preset-row">${Object.entries(PRESETS).map(([k, p]) => `<button data-preset="${k}" style="font-family:${FONTS[p.font][1].replace(/"/g, "'")}"><span class="sws">${THEMES[p.theme].c.map(c => `<i style="background:${c}"></i>`).join('')}</span><b>${esc(p.label)}</b><span class="small muted">${esc(FONTS[p.font][0])} · ${esc(RADII[p.radius])}</span></button>`).join('')}</div>
         <div class="meta" style="margin-bottom:6px">Farbe</div>
         <div class="theme-grid">${Object.entries(THEMES).map(([k, t]) => `<button data-dz="theme" data-v="${k}" class="${d.theme === k ? 'on' : ''}"><span class="sw" style="background:linear-gradient(135deg, ${t.c[0]}, ${t.c[1]})"></span>${esc(t.label)}</button>`).join('')}</div>
-        <div class="field"><span>Hell oder dunkel</span><div class="seg wrap">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button data-mode="${k}" class="${s.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+        <div class="field"><span>Hell oder dunkel</span><div class="seg wrap">${[['auto', 'Automatisch'], ['time', 'Nach Uhrzeit'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button data-mode="${k}" class="${s.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+        ${s.mode === 'time' ? `<div class="row nowrap" style="gap:10px;margin:-4px 0 12px"><label class="field" style="flex:1;margin:0"><span>Dunkel ab</span><select data-darkh="darkFrom">${[...Array(24).keys()].map(h => `<option value="${h}" ${(s.darkFrom ?? 20) === h ? 'selected' : ''}>${h}:00 Uhr</option>`).join('')}</select></label><label class="field" style="flex:1;margin:0"><span>Hell ab</span><select data-darkh="darkTo">${[...Array(24).keys()].map(h => `<option value="${h}" ${(s.darkTo ?? 7) === h ? 'selected' : ''}>${h}:00 Uhr</option>`).join('')}</select></label></div>` : ''}
       </div>
       <div>
         <div class="field"><span>Schrift</span>${seg('font', FONTS)}</div>
@@ -145,8 +147,8 @@ function designHtml() {
         <label class="field row nowrap"><input type="checkbox" data-dzc="particles" ${d.particles ? 'checked' : ''}> <span style="margin:0">Schneeflocken und Saison-Deko im Hintergrund</span></label>
         <label class="field row nowrap"><input type="checkbox" data-dzc="glass" ${d.glass ? 'checked' : ''}> <span style="margin:0">Glas-Optik (matte, durchscheinende Flächen)</span></label>
         ${d.glass ? `<div class="glass-ctl">
+          <div class="chips" style="margin-bottom:12px">${Object.entries(GLASS_STYLES).map(([k, g]) => `<button type="button" class="chip ${d.glassT === g.glassT && d.glassBlur === g.glassBlur && d.glassGlow === g.glassGlow ? 'on' : ''}" data-gstyle="${k}">${g.label}</button>`).join('')}</div>
           ${[['glassT', 'Durchsichtigkeit', 0, 85, '%'], ['glassBlur', 'Unschärfe', 0, 40, ' px'], ['glassGlow', 'Farbschimmer im Hintergrund', 0, 200, '%']].map(([k, l, lo, hi, u]) => `<label class="rng"><span>${l}</span><output data-gout="${k}">${d[k]}${u}</output><input type="range" min="${lo}" max="${hi}" step="1" value="${d[k]}" data-gr="${k}" data-unit="${u}" aria-label="${l}"></label>`).join('')}
-          <button type="button" class="btn ghost sm" data-greset>Standard</button>
         </div>` : ''}
         <label class="field row nowrap"><input type="checkbox" data-dzc="motion" ${d.motion ? 'checked' : ''}> <span style="margin:0">Animationen</span></label>
       </div>
@@ -198,15 +200,18 @@ function bind(el) {
   const s = state.settings;
   on(el, 'change', '#set-tips', (e, t) => { state.settings.tipsOff = !t.checked; if (t.checked) state.settings.tipsSeen = []; save(); });
   on(el, 'change', '#set-name', (e, t) => { s.name = t.value.trim(); save(); });
+  on(el, 'change', '[data-tabbadges]', (e, t) => { state.settings.tabBadges = t.checked; save(); refresh(); });
+  on(el, 'change', '[data-darkh]', (e, t) => { s[t.dataset.darkh] = Number(t.value); save(); refresh(); });
   on(el, 'click', '[data-mode]', (e, t) => { s.mode = t.dataset.mode; save(); refresh(); });
   on(el, 'click', '[data-dz]', (e, t) => { e.preventDefault(); setDesign({ [t.dataset.dz]: t.dataset.v }); });
   // Glas-Regler: beim Ziehen live, beim Loslassen speichern
   on(el, 'input', '[data-gr]', (e, t) => {
     const s = state.settings; s.design = { ...designDefaults, ...(s.design || {}), [t.dataset.gr]: Number(t.value) };
     applyDesign(); const o = el.querySelector(`[data-gout="${t.dataset.gr}"]`); if (o) o.textContent = t.value + t.dataset.unit;
+    el.querySelectorAll('[data-gstyle]').forEach(b => b.classList.remove('on'));
   });
   on(el, 'change', '[data-gr]', () => save({ touch: false }));
-  on(el, 'click', '[data-greset]', () => setDesign({ ...GLASS_DEFAULTS }));
+  on(el, 'click', '[data-gstyle]', (e, t) => { const { label, ...g } = GLASS_STYLES[t.dataset.gstyle]; setDesign(g); });
   on(el, 'change', '[data-dzc]', (e, t) => setDesign({ [t.dataset.dzc]: t.checked }));
   on(el, 'click', '[data-preset]', (e, t) => { const { label, ...p } = PRESETS[t.dataset.preset]; setDesign(p); toast(`Stil „${label}“ übernommen`); });
   on(el, 'click', '[data-dreset]', () => { setDesign({ ...designDefaults }); toast('Design zurückgesetzt'); });

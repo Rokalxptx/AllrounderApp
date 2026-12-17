@@ -28,6 +28,13 @@ export const PRESETS = {
 
 export const designDefaults = { theme: 'standard', font: 'inter', textSize: 'm', radius: 'round', bg: 'plain', density: 'normal', motion: true, particles: true, glass: true, glassT: 42, glassBlur: 22, glassGlow: 100 };
 export const GLASS_DEFAULTS = { glassT: 42, glassBlur: 22, glassGlow: 100 };
+export const GLASS_STYLES = {
+  standard: { label: 'Standard', ...GLASS_DEFAULTS },
+  klar: { label: 'Klar', glassT: 22, glassBlur: 12, glassGlow: 70 },
+  milch: { label: 'Milchglas', glassT: 38, glassBlur: 36, glassGlow: 110 },
+  kristall: { label: 'Kristall', glassT: 68, glassBlur: 10, glassGlow: 150 },
+  neon: { label: 'Neon', glassT: 55, glassBlur: 24, glassGlow: 200 },
+};
 
 export function applyDesign() {
   const s = state.settings, r = document.documentElement;

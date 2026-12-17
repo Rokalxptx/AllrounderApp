@@ -86,11 +86,19 @@ function routeName() {
   return name in ROUTES ? name : '';
 }
 
+// Kleine Zähler an der Leiste: fällige Aufgaben, offene Einkäufe
+function tabCount() {
+  if (state.settings.tabBadges === false) return {};
+  const k = todayKey();
+  return { todos: state.todos.filter(t => !t.done && t.due && t.due <= k).length, shopping: state.shopping.filter(i => !i.done).length };
+}
+
 function renderNav() {
   const name = routeName();
   const moreActive = !isTab(name);
+  const n = tabCount();
   $('#tabbar').innerHTML = [...tabList(), 'more'].map(k => [k, ROUTES[k]]).map(([k, r]) =>
-    `<a href="#/${k}" class="${k === name || (k === 'more' && moreActive) ? 'active' : ''}">${icon(r.ico, 23)}${esc(r.label)}</a>`).join('');
+    `<a href="#/${k}" class="${k === name || (k === 'more' && moreActive) ? 'active' : ''}"${n[k] ? ` aria-label="${esc(r.label)}, ${n[k]} offen"` : ''}>${icon(r.ico, 23)}${n[k] ? `<span class="tab-badge" aria-hidden="true">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}${esc(r.label)}</a>`).join('');
   $('#nav').innerHTML = `<div class="brand">${icon('logo', 22)}Hub</div>` + Object.entries(ROUTES).filter(([, r]) => !r.tabOnly).map(([k, r]) =>
     `<a href="#/${k}" class="${k === name ? 'active' : ''}">${icon(r.ico, 19)}${esc(r.label)}</a>`).join('');
 }
@@ -309,7 +317,7 @@ setUndoHook(() => { applySeason(); refresh(); });
 
 // Tageswechsel: Ansicht und Saison aktualisieren
 let lastDay = new Date().getDate();
-setInterval(() => { const d = new Date().getDate(); if (d !== lastDay) { lastDay = d; applySeason(); refresh(); } }, 60_000);
+setInterval(() => { if (state.settings.mode === 'time') applyMode(); const d = new Date().getDate(); if (d !== lastDay) { lastDay = d; applySeason(); refresh(); } }, 60_000);
 
 // Service Worker + Hinweis auf neue Version
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -335,8 +343,12 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17n';
+const APP_VERSION = '2026.12.17o';
 const WHATS_NEW = [
+  ['sparkle', 'violet', 'Glas-Stile', 'Unter Einstellungen → Design: Klar, Milchglas, Kristall oder Neon mit einem Tipp.'],
+  ['moon', 'blue', 'Dunkel nach Uhrzeit', 'Hell oder dunkel → „Nach Uhrzeit“: z. B. ab 20 Uhr dunkel, ab 7 Uhr hell.'],
+  ['check', 'green', 'Zähler an der Leiste', 'Aufgaben und Einkauf zeigen unten, wie viel noch offen ist.'],
+  ['flame', 'pink', 'Gewohnheiten im Monatsblick', 'Jede Gewohnheit zeigt die letzten 30 Tage und deine Quote.'],
   ['settings', 'blue', 'Glas nach deinem Geschmack', 'Unter Einstellungen → Design stellst du mit Reglern ein, wie durchsichtig und verschwommen das Glas ist und wie stark der Hintergrund schimmert. Änderungen siehst du sofort.'],
   ['sparkle', 'violet', 'Glas-Optik', 'Karten, Leisten und Fenster sind jetzt aus mattem, durchscheinendem Glas über einem sanft schimmernden Farbhintergrund. Lässt sich unter Einstellungen → Design ausschalten.'],
   ['check', 'green', 'Schnellmenü für Aufgaben', 'Eine Aufgabe lange drücken (am Computer: Rechtsklick): verschieben, wichtig markieren, duplizieren oder löschen.'],

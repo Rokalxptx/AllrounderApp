@@ -69,6 +69,8 @@ export function applySeason() {
 
 export function applyMode() {
   const m = state.settings.mode;
-  const dark = m === 'dark' || (m === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const h = new Date().getHours(), from = state.settings.darkFrom ?? 20, to = state.settings.darkTo ?? 7;
+  const night = from > to ? (h >= from || h < to) : (h >= from && h < to);
+  const dark = m === 'dark' || (m === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches) || (m === 'time' && night);
   document.documentElement.dataset.mode = dark ? 'dark' : 'light';
 }
