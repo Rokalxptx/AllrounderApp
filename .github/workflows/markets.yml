@@ -14,9 +14,11 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/update-markets.mjs
+      - run: node scripts/update-news.mjs
+        continue-on-error: true
       - name: Änderungen speichern
         run: |
           git config user.name "hub-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/markets.json
+          git add data/markets.json data/news.json 2>/dev/null || git add data/markets.json
           git diff --cached --quiet || (git commit -m "Aktien & News aktualisiert" && git push)
