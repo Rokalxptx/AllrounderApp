@@ -42,7 +42,7 @@
 :root[data-season="autumn"] { --accent: #c2410c; --accent-2: #a16207; --accent-soft: rgba(194,65,12,.12); }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
+html, body { margin: 0; height: 100%; overflow-x: clip; }
 body {
   font: 15.5px/1.45 Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   font-feature-settings: "cv11", "ss01";
@@ -101,7 +101,7 @@ h2 { font-size: 15.5px; margin: 0; letter-spacing: -.015em; font-weight: 650; di
 .sub { color: var(--muted); margin: 0 0 18px; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .page-head .sub { margin: 0; }
 
 /* Karten */
@@ -199,7 +199,7 @@ label.field > span, div.field > span { display: block; font-size: 13px; color: v
 .seg button.on { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
 
 /* Kalender */
-.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .cal-grid .dow { text-align: center; font-size: 12px; color: var(--muted); font-weight: 600; padding: 4px 0; }
 .cal-day {
   aspect-ratio: 1 / 1; border-radius: 12px; border: 0; background: transparent; cursor: pointer; padding: 4px;
@@ -282,7 +282,7 @@ label.field > span, div.field > span { display: block; font-size: 13px; color: v
 #toast.show { opacity: 1; transform: translateX(-50%); }
 
 /* Saison-Ebene */
-#season-layer { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+#season-layer { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; contain: strict; clip-path: inset(0); }
 #season-layer .p {
   position: absolute; top: -20px; user-select: none; will-change: transform; border-radius: 50%;
   animation: fall linear infinite;
@@ -349,7 +349,7 @@ input[list]::-webkit-calendar-picker-indicator { display: none !important; }
 .cd-n { font-size: 28px; font-weight: 700; letter-spacing: -.03em; line-height: 1; color: var(--accent); display: inline; }
 .cd-u { display: inline; margin-left: 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
 .cd-t { font-weight: 600; margin-top: 6px; font-size: 14px; }
-.fc { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center; }
+.fc { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; text-align: center; }
 .fc-d { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; border-radius: 12px; background: var(--bg-2); font-size: 14px; }
 .fc-d .i { color: var(--accent); }
 .rings { display: flex; justify-content: center; gap: 28px; flex-wrap: wrap; }
