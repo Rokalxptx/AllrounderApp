@@ -29,16 +29,40 @@ export function locateMe() {
   });
 }
 
+const DEFAULT = { city: 'Berlin', lat: 52.52, lon: 13.41 };
+const LS = 'hub.wx';
+export const usingDefault = () => state.settings.lat == null;
+
+// Gibt immer etwas zurück: live → zuletzt geladen → mitgelieferter Stand
 export async function getWeather() {
   const s = state.settings;
-  if (s.lat == null) return null;
-  if (cache && cache.lat === s.lat && Date.now() - cache.at < 30 * 60 * 1000) return cache.data;
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${s.lat}&longitude=${s.lon}&current=temperature_2m,weather_code,apparent_temperature&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5`;
-  const r = await fetch(url);
-  if (!r.ok) throw new Error('Wetter nicht erreichbar');
-  const data = await r.json();
-  cache = { lat: s.lat, at: Date.now(), data };
-  return data;
+  const loc = s.lat == null ? DEFAULT : { city: s.city || 'Mein Ort', lat: s.lat, lon: s.lon };
+  if (cache && cache.lat === loc.lat && Date.now() - cache.at < 30 * 60 * 1000) return cache;
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,weather_code,apparent_temperature&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5`;
+    const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 8000);
+    const r = await fetch(url, { signal: ctrl.signal }); clearTimeout(to);
+    if (!r.ok) throw new Error('Wetter nicht erreichbar');
+    cache = { ...loc, at: Date.now(), data: await r.json(), stale: false };
+    try { localStorage.setItem(LS, JSON.stringify(cache)); } catch { /* */ }
+    return cache;
+  } catch {
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem(LS)); } catch { /* */ }
+    if (last && last.lat === loc.lat) return { ...last, stale: true };
+    try {
+      const snap = await (await fetch('data/weather.json')).json();
+      return { ...snap, stale: true };
+    } catch { return last ? { ...last, stale: true } : null; }
+  }
+}
+
+// Ab heute: Tage aus einem älteren Stand herausfiltern
+export function fromToday(w) {
+  const t = new Date(); const k = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  const d = w.data.daily; const i0 = Math.max(0, d.time.findIndex(x => x >= k));
+  const pick = arr => (arr || []).slice(i0);
+  return { time: pick(d.time), weather_code: pick(d.weather_code), temperature_2m_max: pick(d.temperature_2m_max), temperature_2m_min: pick(d.temperature_2m_min), precipitation_probability_max: pick(d.precipitation_probability_max) };
 }
 
 export async function setCity(name) {

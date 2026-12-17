@@ -9,7 +9,7 @@ Alle Daten liegen lokal im Browser des Geräts (Backup per Export/Import in den 
 - **Aufgaben**: Schnelleingabe („Steuer machen morgen !! #Finanzen“), Priorität, Kategorien, Unteraufgaben, Wiederholung
 - **Einkaufsliste**: Mengen/Einheiten („2 kg Kartoffeln“), automatische Sortierung nach Kategorie, Duplikate werden zusammengeführt, Teilen
 - **Essensplan**: proteinreicher Wochenplan (Frühstück, Mittag, Abend, Snack), Nährwerte, Tauschen, Favoriten, Zutaten einzeln oder für die ganze Woche auf die Liste
-- **Aktien & News**: Watchlist, Kurse und News über Finnhub, automatisch alle 2 Std. (12× am Tag)
+- **Aktien & News**: Watchlist, Indizes, Kurse und News ohne API-Schlüssel. Eine GitHub Action (`.github/workflows/markets.yml`) lädt sie alle 2 Std. (12× am Tag) nach `data/markets.json`. Optional zusätzlich Finnhub für eigene Symbole in Echtzeit.
 - **E-Mails**: Gmail nur lesend, Wichtigkeit nach Regeln (VIP, Schlagwörter, Gmail-„wichtig“), Datum direkt in den Kalender
 - **Saison-Designs**: Weihnachten, Silvester, Valentinstag, Ostern, Sommer, Herbst, Halloween (abschaltbar)
 - **Neu**: Schnell-Hinzufügen-Knopf, Rückgängig nach Löschen, Feiertage (je Bundesland), Countdowns, Kalender-Import/Export (.ics), 5-Tage-Wetter, eigene Rezepte, Mahlzeiten abhaken mit Protein-/Kalorienbilanz, Aktien-Depot mit Gewinn/Verlust, Fokus-Timer, verschlüsselter Sync über ein privates GitHub-Gist, Einrichtungs-Assistent, Tastenkürzel (n = neu, / = Suche, 1–6 = Bereiche)

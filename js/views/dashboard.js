@@ -2,7 +2,7 @@ import { state, save } from '../store.js';
 import { esc, today, occursOn, fmtNum, timeAgo, on, dkey, addDays, relDay, fmtDate, nextOccurrence, daysUntil, DOW } from '../util.js';
 import { holidayOn, nextHoliday } from '../services/holidays.js';
 import { currentSeason, SEASONS } from '../seasons.js';
-import { getWeather, wxIcon, wxText } from '../services/weather.js';
+import { getWeather, wxIcon, wxText, fromToday, usingDefault } from '../services/weather.js';
 import { todaysMeals, dayBalance, isEaten, toggleEaten } from '../services/meals.js';
 import { senderName } from '../services/gmail.js';
 import { refresh } from '../app.js';
@@ -103,13 +103,11 @@ export function render(el) {
       </section>
 
       <section class="card">
-        <div class="card-head"><h2>${badge('trend', 'green')}Märkte</h2><a href="#/stocks">${state.stocks.lastUpdate ? 'Aktualisiert ' + timeAgo(state.stocks.lastUpdate) : 'Öffnen'}</a></div>
-        ${state.stocks.apiKey ? `
-          <div class="ticker">${state.stocks.watchlist.slice(0, 4).map(sym => { const q = state.stocks.quotes[sym]; return `
-            <div class="tick"><div class="sym">${esc(sym)}</div><div class="px">${q ? fmtNum(q.price) : '–'}</div>
-            <div class="small ${q && q.pct >= 0 ? 'up' : 'down'}">${q ? (q.pct >= 0 ? '▲ ' : '▼ ') + fmtNum(Math.abs(q.pct)) + ' %' : ''}</div></div>`; }).join('')}</div>
-          ${state.stocks.news.slice(0, 3).map(n => `<a class="news-item" href="${esc(n.url)}" target="_blank" rel="noopener"><div><div class="h">${esc(n.headline)}</div><div class="meta small muted">${esc(n.source || '')} · ${timeAgo(n.datetime)}</div></div></a>`).join('')}`
-          : '<div class="empty">Für Kurse und News einmal einen kostenlosen API-Schlüssel in den <a href="#/settings">Einstellungen</a> eintragen.</div>'}
+        <div class="card-head"><h2>${badge('trend', 'green')}Märkte</h2><a href="#/stocks">${state.stocks.lastUpdate ? 'Stand ' + timeAgo(state.stocks.lastUpdate) : 'Öffnen'}</a></div>
+          <div class="ticker">${[...state.stocks.watchlist.slice(0, 3), 'SPY'].map(sym => { const q = state.stocks.quotes[sym]; return `
+            <div class="tick"><div class="sym">${esc(sym === 'SPY' ? 'S&P 500' : sym)}</div><div class="px">${q ? fmtNum(q.price) : '<span class="fc-d skel" style="display:block;height:22px;width:70%"></span>'}</div>
+            <div class="small ${q && q.pct >= 0 ? 'up' : 'down'}">${q ? (q.pct >= 0 ? '▲ ' : '▼ ') + fmtNum(Math.abs(q.pct)) + ' %' : '&nbsp;'}</div></div>`; }).join('')}</div>
+          ${state.stocks.news.length ? state.stocks.news.slice(0, 3).map(n => `<a class="news-item" href="${esc(n.url)}" target="_blank" rel="noopener"><div><div class="h">${esc(n.headline)}</div><div class="meta small muted">${n.sym ? esc(n.sym) + ' · ' : ''}${esc(n.source || '')} · ${timeAgo(n.datetime)}</div></div></a>`).join('') : '<div class="empty">News werden geladen …</div>'}
       </section>
 
       <section class="card">
@@ -126,7 +124,7 @@ export function render(el) {
         <p class="small muted" style="margin:10px 0 0">Eigene Countdowns: beim Termin „Countdown auf der Startseite zeigen“ anhaken.</p>
       </section>` : ''}
 
-      <section class="card" id="wx-card" hidden></section>
+      <section class="card" id="wx-card"><div class="card-head"><h2>${badge('cloudsun', 'blue')}Wetter</h2></div><div class="fc">${[...Array(5)].map(() => '<div class="fc-d skel"></div>').join('')}</div></section>
 
       <section class="card">
         <div class="card-head"><h2>${badge('drop', 'blue')}Wasser</h2><span class="muted small">${water} / ${state.water.goal} Gläser</span></div>
@@ -147,21 +145,25 @@ export function render(el) {
 async function loadWeather(el) {
   const box = el.querySelector('#wx');
   if (!box) return;
-  if (state.settings.lat == null) { box.innerHTML = `<a href="#/settings" class="small" style="color:#fff;opacity:.8;white-space:nowrap">${icon('pin', 15)} Ort festlegen</a>`; return; }
-  try {
-    const w = await getWeather();
-    if (!w || !box.isConnected) return;
-    const card = el.querySelector('#wx-card');
-    if (card) {
-      card.hidden = false;
-      card.innerHTML = `<div class="card-head"><h2>${badge('cloudsun', 'blue')}Wetter</h2><span class="muted small">${esc(state.settings.city || '')}</span></div>
-        <div class="fc">${w.daily.time.map((d, i) => `<div class="fc-d"><div class="meta">${i === 0 ? 'Heute' : DOW[(new Date(d + 'T12:00').getDay() + 6) % 7]}</div>
-          ${icon(wxIcon(w.daily.weather_code[i]), 26)}<div><b>${Math.round(w.daily.temperature_2m_max[i])}°</b> <span class="muted">${Math.round(w.daily.temperature_2m_min[i])}°</span></div>
-          <div class="meta">${w.daily.precipitation_probability_max?.[i] ?? 0} %</div></div>`).join('')}</div>`;
-    }
-    box.innerHTML = `<div class="row nowrap" style="gap:8px;justify-content:flex-end">${icon(wxIcon(w.current.weather_code), 24)}<span class="t">${Math.round(w.current.temperature_2m)}°</span></div>
-      <div class="small" style="opacity:.85;white-space:nowrap" title="${esc(wxText(w.current.weather_code))}">${Math.round(w.daily.temperature_2m_max[0])}° / ${Math.round(w.daily.temperature_2m_min[0])}° · ${esc(state.settings.city || '')}</div>`;
-  } catch { box.innerHTML = ''; }
+  const w = await getWeather().catch(() => null);
+  if (!box.isConnected) return;
+  const card = el.querySelector('#wx-card');
+  if (!w) { if (card) card.innerHTML = `<div class="card-head"><h2>${badge('cloudsun', 'blue')}Wetter</h2></div><div class="empty">Gerade keine Verbindung. Das Wetter erscheint, sobald du wieder online bist.</div>`; return; }
+  const d = fromToday(w);
+  const where = `${esc(w.city)}${usingDefault() ? ' · <a href="#/settings">Ort ändern</a>' : ''}`;
+  const stand = w.stale ? `Stand ${timeAgo(w.at)}` : '';
+  if (card && d.time.length) {
+    card.innerHTML = `<div class="card-head"><h2>${badge('cloudsun', 'blue')}Wetter</h2><span class="muted small">${where}</span></div>
+      <div class="fc">${d.time.map((x, i) => `<div class="fc-d"><div class="meta">${i === 0 ? 'Heute' : DOW[(new Date(x + 'T12:00').getDay() + 6) % 7]}</div>
+        ${icon(wxIcon(d.weather_code[i]), 26)}<div><b>${Math.round(d.temperature_2m_max[i])}°</b> <span class="muted">${Math.round(d.temperature_2m_min[i])}°</span></div>
+        <div class="meta">${icon('drop', 11)} ${d.precipitation_probability_max?.[i] ?? 0} %</div></div>`).join('')}</div>
+      ${stand ? `<p class="small muted" style="margin:8px 0 0">${stand}, wird automatisch aktualisiert, sobald eine Verbindung besteht.</p>` : ''}`;
+  }
+  const code = d.time.length ? (w.stale ? d.weather_code[0] : w.data.current.weather_code) : w.data.current.weather_code;
+  const temp = w.stale && d.time.length ? Math.round(d.temperature_2m_max[0]) : Math.round(w.data.current.temperature_2m);
+  box.innerHTML = `<a href="#/settings" style="color:#fff;text-decoration:none;display:block">
+    <div class="row nowrap" style="gap:8px;justify-content:flex-end">${icon(wxIcon(code), 24)}<span class="t">${temp}°</span></div>
+    <div class="small" style="opacity:.8;white-space:nowrap">${esc(wxText(code))} · ${esc(w.city)}</div></a>`;
 }
 
 function bind(el) {

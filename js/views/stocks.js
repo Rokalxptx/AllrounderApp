@@ -3,7 +3,7 @@ import { esc, fmtNum, timeAgo, on } from '../util.js';
 import { toast, formSheet } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
-import { refreshStocks, nextUpdateIn } from '../services/stocks.js';
+import { refreshStocks, nextUpdateIn, INDICES, loadFeed } from '../services/stocks.js';
 
 let symFilter = '';
 let loading = false;
@@ -22,14 +22,11 @@ export function render(el) {
   const pl = total - cost, plPct = cost ? pl / cost * 100 : 0;
   el.innerHTML = `
     <div class="page-head"><div><h1>Aktien & News</h1>
-      <p class="sub">${s.lastUpdate ? `Aktualisiert ${timeAgo(s.lastUpdate)} · nächstes Update in ${Math.round(next / 60000)} Min.` : 'Noch nicht geladen'} · automatisch alle 2 Std.</p></div>
-      ${s.apiKey ? `<button class="btn" data-refresh ${loading ? 'disabled' : ''}>${loading ? 'Lädt …' : `${icon('refresh', 17)} Aktualisieren`}</button>` : ''}</div>
-    ${!s.apiKey ? `
-      <section class="card" style="margin-bottom:14px">
-        <h2>Einmalig einrichten</h2>
-        <p class="muted small">Kurse und News kommen von <a href="https://finnhub.io/register" target="_blank" rel="noopener">Finnhub</a>. Dort kostenlos registrieren, den API-Schlüssel kopieren und hier einfügen. Der Schlüssel bleibt nur auf diesem Gerät.</p>
-        <form class="quick-add" data-key><input id="fh-key" type="password" placeholder="Finnhub API-Schlüssel" autocomplete="off"><button class="btn">Speichern</button></form>
-      </section>` : ''}
+      <p class="sub">${s.lastUpdate ? `Stand ${timeAgo(s.lastUpdate)}` : 'Lädt …'} · aktualisiert sich automatisch alle 2 Std. (12× am Tag)</p></div>
+      <button class="btn" data-refresh ${loading ? 'disabled' : ''}>${loading ? 'Lädt …' : `${icon('refresh', 17)} Aktualisieren`}</button></div>
+    <div class="ticker idx" style="margin-bottom:14px">${INDICES.map(sym => { const q = s.quotes[sym]; const up = q && q.pct >= 0; return `
+      <div class="tick card"><div class="meta">${esc(q?.name || sym)}</div><div class="px">${q ? fmtNum(q.price, q.price > 1000 ? 0 : 2) : '–'}</div>
+      <div class="small ${up ? 'up' : 'down'}">${q ? `${up ? '▲' : '▼'} ${fmtNum(Math.abs(q.pct))} %` : '&nbsp;'}</div></div>`; }).join('')}</div>
     ${pos.length ? `<section class="card" style="margin-bottom:14px">
       <div class="card-head"><h2>${badge('chart', 'green')}Mein Depot</h2><span class="muted small">in US-Dollar</span></div>
       <div class="kpis">
@@ -46,7 +43,8 @@ export function render(el) {
         <div class="tick" data-hold="${esc(sym)}" style="cursor:pointer">
           <button class="icon-btn" data-remove="${esc(sym)}" style="position:absolute;right:4px;top:4px" aria-label="${esc(sym)} entfernen">${icon('x', 14)}</button>
           <div class="sym">${esc(sym)}</div>
-          <div class="px">${q ? fmtNum(q.price) : '–'}</div>
+          <div class="meta" style="margin-top:-2px">${esc(q?.name && q.name !== sym ? q.name : '')}&nbsp;</div>
+          <div class="px">${q ? fmtNum(q.price) : '<span class="small muted">beim nächsten Update</span>'}</div>
           <div class="small ${up ? 'up' : 'down'}">${q ? `${up ? '▲' : '▼'} ${fmtNum(Math.abs(q.change))} (${fmtNum(Math.abs(q.pct))} %)` : '&nbsp;'}</div>
           ${h[sym]?.qty ? (() => { const x = h[sym]; const v = q ? q.price : x.price; const g = (v - x.price) * x.qty; return `<div class="small muted" style="margin-top:4px">${fmtNum(x.qty, 0)} Stk · <span class="${g >= 0 ? 'up' : 'down'}">${g >= 0 ? '+' : '−'}${fmtNum(Math.abs(g))}</span></div>`; })() : ''}
         </div>`; }).join('')}</div>
@@ -54,15 +52,19 @@ export function render(el) {
       <p class="small muted" style="margin:8px 0 0">US-Symbole (z. B. AAPL, SAP, ASML). Kurse in US-Dollar.</p>
     </section>
     <section class="card">
-      <div class="card-head"><h2>News</h2></div>
+      <div class="card-head"><h2>${badge('note', 'blue')}News</h2><span class="muted small">${news.length} Meldungen</span></div>
       <div class="chips"><button class="chip ${!symFilter ? 'on' : ''}" data-sym="">Alle</button>${s.watchlist.map(x => `<button class="chip ${symFilter === x ? 'on' : ''}" data-sym="${esc(x)}">${esc(x)}</button>`).join('')}</div>
       ${news.length ? news.slice(0, 40).map(n => `
         <a class="news-item" href="${esc(n.url)}" target="_blank" rel="noopener">
           ${n.image ? `<img src="${esc(n.image)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
           <div style="min-width:0"><div class="h">${esc(n.headline)}</div>
           <div class="small muted">${n.sym ? `<span class="chip" style="padding:1px 7px">${esc(n.sym)}</span> ` : ''}${esc(n.source || '')} · ${timeAgo(n.datetime)}</div></div>
-        </a>`).join('') : '<div class="empty">Noch keine News geladen.</div>'}
-    </section>`;
+        </a>`).join('') : `<div class="empty">${symFilter ? 'Zu diesem Symbol gibt es gerade keine Meldungen.' : 'News werden geladen …'}</div>`}
+    </section>
+    <details class="card" style="margin-top:14px"><summary class="small muted" style="cursor:pointer">Eigene Datenquelle (optional)</summary>
+      <p class="muted small">Ohne Einrichtung kommen Kurse und News automatisch alle 2 Stunden. Wer Kurse für beliebige eigene Symbole sofort möchte, kann zusätzlich einen kostenlosen <a href="https://finnhub.io/register" target="_blank" rel="noopener">Finnhub</a>-Schlüssel eintragen.</p>
+      <form class="quick-add" data-key><input id="fh-key" type="password" placeholder="${s.apiKey ? 'Schlüssel gespeichert' : 'Finnhub API-Schlüssel'}" autocomplete="off"><button class="btn ghost">Speichern</button></form>
+    </details>`;
   bind(el);
 }
 

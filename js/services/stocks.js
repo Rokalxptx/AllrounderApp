@@ -15,23 +15,43 @@ async function get(path, params) {
   return r.json();
 }
 
+// Kurse & News aus data/markets.json (wird auf GitHub alle 2 Std. automatisch aktualisiert, kein Schlüssel nötig)
+export const INDICES = ['SPY', 'QQQ', 'BTC-USD'];
+let feed = null;
+export const feedInfo = () => feed;
+export async function loadFeed() {
+  const r = await fetch(`data/markets.json?t=${Math.floor(Date.now() / 300000)}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error('Marktdaten nicht erreichbar');
+  feed = await r.json();
+  const s = state.stocks;
+  for (const [sym, q] of Object.entries(feed.quotes || {})) {
+    const cur = s.quotes[sym];
+    if (!cur || !s.apiKey || (q.t || 0) > (cur.t || 0)) s.quotes[sym] = q;
+  }
+  if (!s.apiKey || !s.news?.length) s.news = feed.news || [];
+  if (!s.apiKey) s.lastUpdate = feed.updated;
+  s.feedUpdated = feed.updated;
+  save({ touch: false });
+  return feed;
+}
+
 let running = null;
 export async function refreshStocks() {
-  if (!state.stocks.apiKey) throw new Error('Kein API-Schlüssel hinterlegt');
+  if (!state.stocks.apiKey) { await loadFeed(); return; }
   if (running) return running;
   running = (async () => {
     const s = state.stocks;
     const quotes = {};
-    await Promise.all(s.watchlist.map(async sym => {
+    await Promise.all(s.watchlist.filter(isFinnhubSymbol).map(async sym => {
       try {
         const q = await get('/quote', { symbol: sym });
-        if (q && q.c) quotes[sym] = { price: q.c, change: q.d, pct: q.dp, high: q.h, low: q.l, prev: q.pc, t: q.t * 1000 };
+        if (q && q.c) quotes[sym] = { ...(s.quotes[sym] || {}), price: q.c, change: q.d, pct: q.dp, high: q.h, low: q.l, prev: q.pc, t: q.t * 1000 };
       } catch (e) { if (/Schlüssel/.test(e.message)) throw e; }
     }));
     const from = dkey(addDays(new Date(), -3)), to = dkey();
     const lists = await Promise.all([
       get('/news', { category: 'general' }).catch(() => []),
-      ...s.watchlist.slice(0, 8).map(sym => get('/company-news', { symbol: sym, from, to })
+      ...s.watchlist.filter(isFinnhubSymbol).slice(0, 8).map(sym => get('/company-news', { symbol: sym, from, to })
         .then(arr => (arr || []).slice(0, 6).map(n => ({ ...n, sym }))).catch(() => [])),
     ]);
     const seen = new Set();
@@ -47,8 +67,12 @@ export async function refreshStocks() {
 }
 
 export function startStockScheduler(onUpdate) {
+  let lastFeed = 0;
   const tick = async () => {
     const s = state.stocks;
+    if (Date.now() - lastFeed > 20 * 60 * 1000) {
+      try { await loadFeed(); lastFeed = Date.now(); onUpdate?.(); } catch (e) { console.warn('Marktdaten nicht geladen', e); }
+    }
     if (!s.apiKey) return;
     if (s.lastUpdate && Date.now() - s.lastUpdate < REFRESH_MS) return;
     try { await refreshStocks(); onUpdate?.(); } catch (e) { console.warn('Aktien-Update fehlgeschlagen', e); }
@@ -63,3 +87,6 @@ export function nextUpdateIn() {
   if (!s.lastUpdate) return 0;
   return Math.max(0, s.lastUpdate + REFRESH_MS - Date.now());
 }
+
+// Finnhub kennt BTC nicht als Aktie: diese Symbole nicht dort abfragen
+export const isFinnhubSymbol = sym => !/[-^]/.test(sym);

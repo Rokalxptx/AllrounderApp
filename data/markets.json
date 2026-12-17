@@ -1,0 +1,121 @@
+{
+ "updated": 1797527580000,
+ "source": "snapshot",
+ "quotes": {
+  "AAPL": {
+   "price": 329.125,
+   "change": 2.55499,
+   "pct": 0.78237,
+   "name": "Apple",
+   "t": 1797527580000
+  },
+  "MSFT": {
+   "price": 440.495,
+   "change": 18.20499,
+   "pct": 4.31102,
+   "name": "Microsoft",
+   "t": 1797527580000
+  },
+  "NVDA": {
+   "price": 135.83,
+   "change": 12.55,
+   "pct": 10.18008,
+   "name": "NVIDIA",
+   "t": 1797527580000
+  },
+  "SAP": {
+   "price": 196.105,
+   "change": 2.935,
+   "pct": 1.51939,
+   "name": "SAP",
+   "t": 1797527580000
+  },
+  "SPY": {
+   "price": 715.455,
+   "change": 19.30498,
+   "pct": 2.77311,
+   "name": "S&P 500",
+   "t": 1797527580000
+  },
+  "QQQ": {
+   "price": 662.775,
+   "change": 23.835,
+   "pct": 3.7304,
+   "name": "Nasdaq 100",
+   "t": 1797527580000
+  },
+  "BTC-USD": {
+   "price": 46086.48,
+   "change": 2048.45,
+   "pct": 4.65155,
+   "name": "Bitcoin",
+   "t": 1797527580000
+  }
+ },
+ "news": [
+  {
+   "id": "https://financialmodelingprep.com/market-news/micron-technology-nasdaq-mu-faces-downgrade-ahead-of-earnings-report",
+   "headline": "Micron Technology (NASDAQ: MU) Faces Downgrade Ahead of Earnings Report",
+   "url": "https://financialmodelingprep.com/market-news/micron-technology-nasdaq-mu-faces-downgrade-ahead-of-earnings-report",
+   "source": "Financial Modeling Prep",
+   "datetime": 1797509585000,
+   "sym": "MU"
+  },
+  {
+   "id": "https://financialmodelingprep.com/market-news/factset-nyse-fds-reports-strong-q1-earnings-and-revenue-beat",
+   "headline": "FactSet (NYSE: FDS) Reports Strong Q1 Earnings and Revenue Beat",
+   "url": "https://financialmodelingprep.com/market-news/factset-nyse-fds-reports-strong-q1-earnings-and-revenue-beat",
+   "source": "Financial Modeling Prep",
+   "datetime": 1797519862000,
+   "sym": "FDS"
+  },
+  {
+   "id": "https://financialmodelingprep.com/market-news/needham-reiterates-buy-on-cadence-design-systems-amid-ai-tool-success",
+   "headline": "Needham Reiterates Buy on Cadence Design Systems Amid AI Tool Success",
+   "url": "https://financialmodelingprep.com/market-news/needham-reiterates-buy-on-cadence-design-systems-amid-ai-tool-success",
+   "source": "Financial Modeling Prep",
+   "datetime": 1797523599000,
+   "sym": "CDNS"
+  },
+  {
+   "id": "https://financialmodelingprep.com/market-news/accenture-exceeds-q1-earnings-and-revenue-estimates",
+   "headline": "Accenture (NYSE: ACN) Exceeds Q1 Earnings and Revenue Estimates",
+   "url": "https://financialmodelingprep.com/market-news/accenture-exceeds-q1-earnings-and-revenue-estimates",
+   "source": "Financial Modeling Prep",
+   "datetime": 1797509061000,
+   "sym": "ACN"
+  },
+  {
+   "id": "https://financialmodelingprep.com/market-news/general-mills-beats-eps-estimates-but-misses-revenue-reaffirms-outlook",
+   "headline": "General Mills Beats EPS Estimates But Misses Revenue, Reaffirms Outlook",
+   "url": "https://financialmodelingprep.com/market-news/general-mills-beats-eps-estimates-but-misses-revenue-reaffirms-outlook",
+   "source": "Financial Modeling Prep",
+   "datetime": 1797512661000,
+   "sym": "GIS"
+  },
+  {
+   "id": "https://financialmodelingprep.com/market-news/darden-restaurants-q2-earnings-preview-analysts-project-growth",
+   "headline": "Darden Restaurants Q2 Earnings Preview: Analysts Project Growth",
+   "url": "https://financialmodelingprep.com/market-news/darden-restaurants-q2-earnings-preview-analysts-project-growth",
+   "source": "Financial Modeling Prep",
+   "datetime": 1797516002000,
+   "sym": "DRI"
+  },
+  {
+   "id": "https://financialmodelingprep.com/market-news/google-settles-ftc-claims-over-ai-products-for-children",
+   "headline": "Google Settles FTC Claims Over AI Products for Children",
+   "url": "https://financialmodelingprep.com/market-news/google-settles-ftc-claims-over-ai-products-for-children",
+   "source": "Financial Modeling Prep",
+   "datetime": 1797455187000,
+   "sym": "GOOGL"
+  },
+  {
+   "id": "https://financialmodelingprep.com/market-news/lennar-misses-earnings-and-revenue-estimates-amidst-declining-orders",
+   "headline": "Lennar Misses Earnings and Revenue Estimates Amidst Declining Orders",
+   "url": "https://financialmodelingprep.com/market-news/lennar-misses-earnings-and-revenue-estimates-amidst-declining-orders",
+   "source": "Financial Modeling Prep",
+   "datetime": 1797458661000,
+   "sym": "LEN"
+  }
+ ]
+}
