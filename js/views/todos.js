@@ -160,7 +160,18 @@ export function editTodo(todo, preset = {}) {
     if (isNew) state.todos.push({ id: uid(), done: false, createdAt: Date.now(), ...data });
     else Object.assign(todo, data);
     save(); refresh();
-  }, { onDelete: isNew ? null : () => { state.todos = state.todos.filter(x => x !== todo); save(); refresh(); } });
+  }, { onDelete: isNew ? null : () => { withUndo('Aufgabe gelöscht', () => { state.todos = state.todos.filter(x => x.id !== todo.id); }); refresh(); } });
+  // Schnellwahl fürs Datum
+  const di = document.querySelector('.sheet input[name=due]');
+  if (di) {
+    const nextMon = (() => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return dkey(d); })();
+    const opts = [['Heute', today()], ['Morgen', dkey(addDays(new Date(), 1))], ['Nächste Woche', nextMon], ['Kein Datum', '']];
+    const box = document.createElement('div');
+    box.className = 'chips'; box.style.margin = '-4px 0 10px';
+    box.innerHTML = opts.map(([l, v]) => `<button type="button" class="chip" data-d="${v}">${l}</button>`).join('');
+    box.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b) di.value = b.dataset.d; });
+    di.closest('.row').after(box);
+  }
 }
 
 registerSwipe('todo', {
