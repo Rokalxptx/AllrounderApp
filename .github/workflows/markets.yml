@@ -21,4 +21,7 @@ jobs:
           git config user.name "hub-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/markets.json data/news.json 2>/dev/null || git add data/markets.json
-          git diff --cached --quiet || (git commit -m "Aktien & News aktualisiert" && git push)
+          git diff --cached --quiet && exit 0
+          git commit -m "Aktien & News aktualisiert"
+          for i in 1 2 3; do git pull --rebase -X theirs origin main && git push && exit 0; sleep 5; done
+          exit 1
