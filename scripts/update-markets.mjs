@@ -4,12 +4,15 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; HubMarkets/1.0)' };
 const NAMES = { SPY: 'S&P 500', QQQ: 'Nasdaq 100', 'BTC-USD': 'Bitcoin', '^GDAXI': 'DAX' };
-const symbols = JSON.parse(await readFile('data/watchlist.json', 'utf8'));
+const watch = JSON.parse(await readFile('data/watchlist.json', 'utf8'));
+const universe = JSON.parse(await readFile('data/universe.json', 'utf8'));
+const NAME_DE = Object.fromEntries(universe.map(([s, n]) => [s, n]));
+const symbols = [...new Set([...watch, ...universe.map(u => u[0])])];
 let prev = {};
 try { prev = JSON.parse(await readFile('data/markets.json', 'utf8')); } catch { /* erstes Mal */ }
 
 async function quote(sym) {
-  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=5d&interval=1d`, { headers: UA });
+  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1mo&interval=1d`, { headers: UA });
   if (!r.ok) throw new Error(`${sym}: ${r.status}`);
   const res = (await r.json()).chart?.result?.[0];
   const m = res?.meta;
@@ -18,13 +21,17 @@ async function quote(sym) {
   const price = m.regularMarketPrice;
   // Vortag: vorletzter Schlusskurs der 5-Tage-Reihe (sonst previousClose)
   const prevClose = closes.length >= 2 ? closes[closes.length - 2] : (m.previousClose ?? m.chartPreviousClose ?? price);
-  const weekBase = m.chartPreviousClose ?? closes[0];
+  const weekBase = closes.length >= 6 ? closes[closes.length - 6] : closes[0];
+  const monthBase = closes[0];
   const change = price - prevClose;
   return {
     price, change, pct: prevClose ? change / prevClose * 100 : 0,
     weekPct: weekBase ? (price - weekBase) / weekBase * 100 : null,
+    monthPct: monthBase ? (price - monthBase) / monthBase * 100 : null,
+    spark: closes.slice(-22).map(x => Math.round(x * 100) / 100),
+    currency: m.currency || 'USD',
     high52: m.fiftyTwoWeekHigh ?? null, low52: m.fiftyTwoWeekLow ?? null,
-    name: NAMES[sym] || m.shortName || sym, t: (m.regularMarketTime || Date.now() / 1000) * 1000,
+    name: NAMES[sym] || NAME_DE[sym] || m.shortName || sym, t: (m.regularMarketTime || Date.now() / 1000) * 1000,
   };
 }
 
@@ -40,12 +47,12 @@ async function rss(url, sym = null) {
 }
 
 const quotes = { ...(prev.quotes || {}) };
-for (const s of symbols) {
-  try { quotes[s] = await quote(s); } catch (e) { console.warn(e.message); }
+for (let i = 0; i < symbols.length; i += 8) {
+  await Promise.all(symbols.slice(i, i + 8).map(async s => { try { quotes[s] = await quote(s); } catch (e) { console.warn(e.message); } }));
 }
 const lists = await Promise.all([
   rss('https://finance.yahoo.com/news/rssindex'),
-  ...symbols.filter(s => !/[-^]/.test(s)).slice(0, 10).map(s => rss(`https://feeds.finance.yahoo.com/rss/2.0/headline?s=${s}&region=US&lang=en-US`, s)),
+  ...[...new Set([...watch, 'GOOGL', 'AMZN', 'META', 'TSLA', 'SAP.DE', 'SIE.DE', 'ALV.DE', 'RHM.DE'])].filter(s => !/[-^=]/.test(s)).slice(0, 18).map(s => rss(`https://feeds.finance.yahoo.com/rss/2.0/headline?s=${s}&region=US&lang=en-US`, s)),
 ]);
 const seen = new Set();
 const news = lists.flat().filter(n => !seen.has(n.url) && seen.add(n.url)).sort((a, b) => b.datetime - a.datetime).slice(0, 60);
