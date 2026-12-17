@@ -1,6 +1,7 @@
 import { state, subscribe } from './store.js';
 import { $, esc } from './util.js';
 import { applySeason, applyMode } from './seasons.js';
+import { applyDesign } from './design.js';
 import { icon } from './icons.js';
 import { setUndoHook, openSheet, formSheet, toast } from './ui.js';
 import { editTodo } from './views/todos.js';
@@ -96,10 +97,11 @@ function navigate() {
   renderView();
   window.scrollTo(0, 0);
   document.title = name ? `${current.label} · Hub` : 'Hub';
+  try { localStorage.setItem('hub.last', name); } catch { /* */ }
 }
 
 window.addEventListener('hashchange', navigate);
-subscribe(() => { applySeason(); applyMode(); });
+subscribe(() => { applySeason(); applyMode(); applyDesign(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyMode);
 
 // Schnell hinzufügen
@@ -137,14 +139,21 @@ document.addEventListener('keydown', e => {
   else if (/^[1-6]$/.test(e.key)) { location.hash = '#/' + ['', 'calendar', 'todos', 'shopping', 'meals', 'stocks'][Number(e.key) - 1]; }
 });
 
+// Startseite: gewählte oder zuletzt geöffnete Seite
+if (!location.hash || location.hash === '#/' || location.hash === '#') {
+  const sp = state.settings.startPage;
+  const target = sp === 'last' ? localStorage.getItem('hub.last') : sp;
+  if (target && ROUTES[target]) history.replaceState(null, '', '#/' + target);
+}
 applyMode();
+applyDesign();
 applySeason();
 navigate();
 setAlertHook(() => checkAlerts(notify));
 startStockScheduler(() => { if (current && (current.mod === stocks || current.mod === dashboard)) refresh(); });
 startReminders();
 focus.startFocusTicker();
-startSync(() => { applySeason(); applyMode(); refresh(); });
+startSync(() => { applySeason(); applyMode(); applyDesign(); refresh(); });
 setUndoHook(() => { applySeason(); refresh(); });
 
 // Tageswechsel: Ansicht und Saison aktualisieren

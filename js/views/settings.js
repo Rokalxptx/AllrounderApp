@@ -4,6 +4,7 @@ import { toast, ask } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { SEASONS, detectSeason, applySeason } from '../seasons.js';
+import { THEMES, FONTS, SIZES, RADII, BGS, DENSITY, PRESETS, designDefaults, applyDesign } from '../design.js';
 import { setCity, locateMe } from '../services/weather.js';
 import { requestNotifications } from '../services/reminders.js';
 import { STATES } from '../services/holidays.js';
@@ -18,17 +19,13 @@ export function render(el) {
   const auto = SEASONS[detectSeason()].label;
   el.innerHTML = `
     <div class="page-head"><div><h1>Einstellungen</h1></div></div>
+    <section class="card" id="design-card" style="margin-bottom:14px">${designHtml()}</section>
     <div class="grid cols-2">
       <section class="card">
         <h2 style="margin-bottom:14px">${badge('settings')}Allgemein</h2>
         <label class="field"><span>Dein Name</span><input type="text" id="set-name" value="${esc(s.name)}"></label>
-        <label class="field"><span>Erscheinungsbild</span><div class="seg">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button data-mode="${k}" class="${s.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div></label>
         <label class="field row nowrap"><input type="checkbox" id="set-tips" ${s.tipsOff ? '' : 'checked'}> <span style="margin:0">Tipps anzeigen</span></label>
-        <label class="field row nowrap"><input type="checkbox" id="set-seasonal" ${s.seasonal ? 'checked' : ''}> <span style="margin:0">Saison- und Feiertags-Designs</span></label>
-        <label class="field"><span>Design</span><select id="set-season" ${s.seasonal ? '' : 'disabled'}>
-          <option value="auto" ${s.seasonOverride === 'auto' ? 'selected' : ''}>Automatisch (gerade: ${esc(auto)})</option>
-          ${Object.entries(SEASONS).map(([k, v]) => `<option value="${k}" ${s.seasonOverride === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}
-        </select></label>
+        <label class="field"><span>Startseite beim Öffnen</span><select id="set-start">${[['', 'Start'], ['calendar', 'Kalender'], ['todos', 'Aufgaben'], ['shopping', 'Einkauf'], ['meals', 'Essen'], ['stocks', 'Aktien'], ['last', 'Zuletzt geöffnete Seite']].map(([k, l]) => `<option value="${k}" ${(s.startPage || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       </section>
 
       <section class="card">
@@ -86,6 +83,52 @@ export function render(el) {
   bind(el);
 }
 
+function designHtml() {
+  const s = state.settings, d = { ...designDefaults, ...(s.design || {}) };
+  const auto = SEASONS[detectSeason()].label;
+  const seg = (key, opts) => `<div class="seg wrap">${Object.entries(opts).map(([k, l]) => `<button data-dz="${key}" data-v="${k}" class="${d[key] === k ? 'on' : ''}" ${key === 'font' ? `style="font-family:${FONTS[k][1].replace(/"/g, "'")}"` : ''}>${esc(Array.isArray(l) ? l[0] : l)}</button>`).join('')}</div>`;
+  return `<div class="card-head"><h2>${badge('sparkle', 'violet')}Design</h2><button class="btn plain sm" data-dreset>Zurücksetzen</button></div>
+    <div class="design-preview"><span class="small" style="opacity:.75">Vorschau</span><b>Hallo ${esc(s.name || '')}</b><div class="row"><span class="chip">3 Termine</span><span class="chip">5 Aufgaben</span></div></div>
+    <div class="grid cols-2" style="gap:6px 20px">
+      <div>
+        <div class="meta" style="margin-bottom:6px">Schnellauswahl</div>
+        <div class="preset-row">${Object.entries(PRESETS).map(([k, p]) => `<button data-preset="${k}" style="font-family:${FONTS[p.font][1].replace(/"/g, "'")}"><span class="sws">${THEMES[p.theme].c.map(c => `<i style="background:${c}"></i>`).join('')}</span><b>${esc(p.label)}</b><span class="small muted">${esc(FONTS[p.font][0])} · ${esc(RADII[p.radius])}</span></button>`).join('')}</div>
+        <div class="meta" style="margin-bottom:6px">Farbe</div>
+        <div class="theme-grid">${Object.entries(THEMES).map(([k, t]) => `<button data-dz="theme" data-v="${k}" class="${d.theme === k ? 'on' : ''}"><span class="sw" style="background:linear-gradient(135deg, ${t.c[0]}, ${t.c[1]})"></span>${esc(t.label)}</button>`).join('')}</div>
+        <div class="field"><span>Hell oder dunkel</span><div class="seg wrap">${[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button data-mode="${k}" class="${s.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      </div>
+      <div>
+        <div class="field"><span>Schrift</span>${seg('font', FONTS)}</div>
+        <div class="field"><span>Textgröße</span>${seg('textSize', SIZES)}</div>
+        <div class="field"><span>Ecken</span>${seg('radius', RADII)}</div>
+        <div class="field"><span>Hintergrund</span>${seg('bg', BGS)}</div>
+        <div class="field"><span>Abstände</span>${seg('density', DENSITY)}</div>
+      </div>
+    </div>
+    <hr class="sep">
+    <div class="grid cols-2" style="gap:0 20px">
+      <div>
+        <label class="field row nowrap"><input type="checkbox" id="set-seasonal" ${s.seasonal ? 'checked' : ''}> <span style="margin:0">Saison- und Feiertags-Designs</span></label>
+        <label class="field"><span>Saison</span><select id="set-season" ${s.seasonal ? '' : 'disabled'}>
+          <option value="auto" ${s.seasonOverride === 'auto' ? 'selected' : ''}>Automatisch (gerade: ${esc(auto)})</option>
+          ${Object.entries(SEASONS).map(([k, v]) => `<option value="${k}" ${s.seasonOverride === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}
+        </select></label>
+        <p class="small muted" style="margin-top:-4px">Saisonfarben gelten nur bei der Farbe „Standard“. Mit einer anderen Farbe bleibt deine Wahl, die Deko bleibt trotzdem.</p>
+      </div>
+      <div>
+        <label class="field row nowrap"><input type="checkbox" data-dzc="particles" ${d.particles ? 'checked' : ''}> <span style="margin:0">Schneeflocken und Saison-Deko im Hintergrund</span></label>
+        <label class="field row nowrap"><input type="checkbox" data-dzc="motion" ${d.motion ? 'checked' : ''}> <span style="margin:0">Animationen</span></label>
+      </div>
+    </div>`;
+}
+
+function setDesign(patch) {
+  const s = state.settings;
+  s.design = { ...designDefaults, ...(s.design || {}), ...patch };
+  save(); applyDesign(); applySeason();
+  const c = document.getElementById('design-card'); if (c) c.innerHTML = designHtml();
+}
+
 function syncHtml() {
   const st = syncStatus();
   if (syncOn()) return `<h2 style="margin-bottom:14px">${badge('refresh', 'green')}Sync zwischen Geräten</h2>
@@ -125,6 +168,11 @@ function bind(el) {
   on(el, 'change', '#set-tips', (e, t) => { state.settings.tipsOff = !t.checked; if (t.checked) state.settings.tipsSeen = []; save(); });
   on(el, 'change', '#set-name', (e, t) => { s.name = t.value.trim(); save(); });
   on(el, 'click', '[data-mode]', (e, t) => { s.mode = t.dataset.mode; save(); refresh(); });
+  on(el, 'click', '[data-dz]', (e, t) => { e.preventDefault(); setDesign({ [t.dataset.dz]: t.dataset.v }); });
+  on(el, 'change', '[data-dzc]', (e, t) => setDesign({ [t.dataset.dzc]: t.checked }));
+  on(el, 'click', '[data-preset]', (e, t) => { const { label, ...p } = PRESETS[t.dataset.preset]; setDesign(p); toast(`Stil „${label}“ übernommen`); });
+  on(el, 'click', '[data-dreset]', () => { setDesign({ ...designDefaults }); toast('Design zurückgesetzt'); });
+  on(el, 'change', '#set-start', (e, t) => { s.startPage = t.value; save(); });
   on(el, 'change', '#set-seasonal', (e, t) => { s.seasonal = t.checked; save(); applySeason(); refresh(); });
   on(el, 'change', '#set-season', (e, t) => { s.seasonOverride = t.value; save(); applySeason(); });
   on(el, 'submit', '[data-city]', async e => {

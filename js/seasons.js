@@ -45,11 +45,12 @@ export function applySeason() {
   const season = currentSeason();
   const root = document.documentElement;
   if (season === 'none') root.removeAttribute('data-season'); else root.dataset.season = season;
-  if (applied === season) return;
-  applied = season;
+  const fx = state.settings.design?.particles !== false;
+  if (applied === season + fx) return;
+  applied = season + fx;
   const layer = document.getElementById('season-layer');
   layer.innerHTML = '';
-  const parts = SEASONS[season]?.particles || [];
+  const parts = fx ? SEASONS[season]?.particles || [] : [];
   if (!parts.length) return;
   const count = window.innerWidth > 900 ? 34 : 20;
   const frag = document.createDocumentFragment();
