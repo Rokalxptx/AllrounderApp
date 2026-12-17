@@ -745,16 +745,14 @@ a.btn { text-decoration: none; }
 
 /* ================= Glas-Optik ================= */
 :root[data-glass="on"] {
-  --glass: color-mix(in srgb, var(--card) 58%, transparent);
-  --glass-strong: color-mix(in srgb, var(--card) 80%, transparent);
+  --glass: color-mix(in srgb, var(--card) var(--g-op, 58%), transparent);
+  --glass-strong: color-mix(in srgb, var(--card) var(--g-op2, 80%), transparent);
   --glass-edge: rgba(255,255,255,.65);
   --glass-hi: inset 0 1px 0 rgba(255,255,255,.7);
   --glass-shadow: 0 8px 32px color-mix(in srgb, var(--accent) 9%, rgba(16,18,24,.06)), 0 1px 3px rgba(16,18,24,.05);
-  --glass-blur: saturate(170%) blur(22px);
+  --glass-blur: saturate(170%) blur(var(--g-blur, 22px));
 }
 :root[data-glass="on"][data-mode="dark"] {
-  --glass: color-mix(in srgb, var(--card) 52%, transparent);
-  --glass-strong: color-mix(in srgb, var(--card) 78%, transparent);
   --glass-edge: rgba(255,255,255,.09);
   --glass-hi: inset 0 1px 0 rgba(255,255,255,.07);
   --glass-shadow: 0 10px 34px rgba(0,0,0,.35);
@@ -767,6 +765,12 @@ a.btn { text-decoration: none; }
     radial-gradient(42vmax 42vmax at 88% 8%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%),
     radial-gradient(38vmax 38vmax at 6% 38%, color-mix(in srgb, var(--accent-2) 22%, transparent), transparent 70%),
     radial-gradient(46vmax 40vmax at 70% 92%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%);
+  opacity: min(1, var(--g-glow, 1));
+}
+/* mehr als 100 % Schimmer: zweite, kräftigere Ebene */
+:root[data-glass="on"] body::after {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: max(0, calc(var(--g-glow, 1) - 1));
+  background: radial-gradient(50vmax 50vmax at 80% 15%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%), radial-gradient(45vmax 45vmax at 10% 70%, color-mix(in srgb, var(--accent-2) 28%, transparent), transparent 70%);
 }
 :root[data-glass="on"][data-mode="dark"] body::before { filter: saturate(1.2) brightness(1.25); }
 :root[data-glass="on"][data-mode="dark"] .tabbar, :root[data-glass="on"][data-mode="dark"] #minihead { background: color-mix(in srgb, var(--card) 90%, transparent); }
@@ -808,7 +812,7 @@ a.btn { text-decoration: none; }
 /* Fenster */
 :root[data-glass="on"] .sheet-backdrop { background: rgba(0,0,0,.22); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
 :root[data-glass="on"] .sheet {
-  background: var(--glass-strong); -webkit-backdrop-filter: saturate(180%) blur(30px); backdrop-filter: saturate(180%) blur(30px);
+  background: var(--glass-strong); -webkit-backdrop-filter: saturate(180%) blur(calc(var(--g-blur, 22px) + 8px)); backdrop-filter: saturate(180%) blur(calc(var(--g-blur, 22px) + 8px));
   border: 1px solid var(--glass-edge); border-bottom: 0; box-shadow: var(--glass-hi), 0 -10px 40px rgba(0,0,0,.12);
 }
 
@@ -834,3 +838,10 @@ a.btn { text-decoration: none; }
   box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 14px 40px color-mix(in srgb, var(--accent) 22%, rgba(0,0,0,.15));
 }
 :root[data-glass="on"] .hero .stat { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+
+/* Glas-Regler */
+.glass-ctl { margin: 6px 0 14px; padding: 12px; border-radius: var(--radius-s); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.glass-ctl .rng { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; margin-bottom: 10px; }
+.glass-ctl .rng span { font-size: 14px; font-weight: 600; }
+.glass-ctl .rng output { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.glass-ctl input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 4px 0 0; height: 28px; }

@@ -335,8 +335,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17m';
+const APP_VERSION = '2026.12.17n';
 const WHATS_NEW = [
+  ['settings', 'blue', 'Glas nach deinem Geschmack', 'Unter Einstellungen → Design stellst du mit Reglern ein, wie durchsichtig und verschwommen das Glas ist und wie stark der Hintergrund schimmert. Änderungen siehst du sofort.'],
   ['sparkle', 'violet', 'Glas-Optik', 'Karten, Leisten und Fenster sind jetzt aus mattem, durchscheinendem Glas über einem sanft schimmernden Farbhintergrund. Lässt sich unter Einstellungen → Design ausschalten.'],
   ['check', 'green', 'Schnellmenü für Aufgaben', 'Eine Aufgabe lange drücken (am Computer: Rechtsklick): verschieben, wichtig markieren, duplizieren oder löschen.'],
   ['calendar', 'blue', 'Kalender wischen', 'Im Kalender nach links oder rechts wischen, um Monat oder Woche zu wechseln.'],

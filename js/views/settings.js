@@ -4,7 +4,7 @@ import { toast, ask, openSheet } from '../ui.js';
 import { refresh, showWhatsNew, tabList, TAB_CHOICES, routeInfo, DEFAULT_TABS } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { SEASONS, detectSeason, applySeason } from '../seasons.js';
-import { THEMES, FONTS, SIZES, RADII, BGS, DENSITY, PRESETS, designDefaults, applyDesign } from '../design.js';
+import { THEMES, FONTS, SIZES, RADII, BGS, DENSITY, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS } from '../design.js';
 import { setCity, locateMe } from '../services/weather.js';
 import { requestNotifications } from '../services/reminders.js';
 import { STATES } from '../services/holidays.js';
@@ -144,6 +144,10 @@ function designHtml() {
       <div>
         <label class="field row nowrap"><input type="checkbox" data-dzc="particles" ${d.particles ? 'checked' : ''}> <span style="margin:0">Schneeflocken und Saison-Deko im Hintergrund</span></label>
         <label class="field row nowrap"><input type="checkbox" data-dzc="glass" ${d.glass ? 'checked' : ''}> <span style="margin:0">Glas-Optik (matte, durchscheinende Flächen)</span></label>
+        ${d.glass ? `<div class="glass-ctl">
+          ${[['glassT', 'Durchsichtigkeit', 0, 85, '%'], ['glassBlur', 'Unschärfe', 0, 40, ' px'], ['glassGlow', 'Farbschimmer im Hintergrund', 0, 200, '%']].map(([k, l, lo, hi, u]) => `<label class="rng"><span>${l}</span><output data-gout="${k}">${d[k]}${u}</output><input type="range" min="${lo}" max="${hi}" step="1" value="${d[k]}" data-gr="${k}" data-unit="${u}" aria-label="${l}"></label>`).join('')}
+          <button type="button" class="btn ghost sm" data-greset>Standard</button>
+        </div>` : ''}
         <label class="field row nowrap"><input type="checkbox" data-dzc="motion" ${d.motion ? 'checked' : ''}> <span style="margin:0">Animationen</span></label>
       </div>
     </div>`;
@@ -196,6 +200,13 @@ function bind(el) {
   on(el, 'change', '#set-name', (e, t) => { s.name = t.value.trim(); save(); });
   on(el, 'click', '[data-mode]', (e, t) => { s.mode = t.dataset.mode; save(); refresh(); });
   on(el, 'click', '[data-dz]', (e, t) => { e.preventDefault(); setDesign({ [t.dataset.dz]: t.dataset.v }); });
+  // Glas-Regler: beim Ziehen live, beim Loslassen speichern
+  on(el, 'input', '[data-gr]', (e, t) => {
+    const s = state.settings; s.design = { ...designDefaults, ...(s.design || {}), [t.dataset.gr]: Number(t.value) };
+    applyDesign(); const o = el.querySelector(`[data-gout="${t.dataset.gr}"]`); if (o) o.textContent = t.value + t.dataset.unit;
+  });
+  on(el, 'change', '[data-gr]', () => save({ touch: false }));
+  on(el, 'click', '[data-greset]', () => setDesign({ ...GLASS_DEFAULTS }));
   on(el, 'change', '[data-dzc]', (e, t) => setDesign({ [t.dataset.dzc]: t.checked }));
   on(el, 'click', '[data-preset]', (e, t) => { const { label, ...p } = PRESETS[t.dataset.preset]; setDesign(p); toast(`Stil „${label}“ übernommen`); });
   on(el, 'click', '[data-dreset]', () => { setDesign({ ...designDefaults }); toast('Design zurückgesetzt'); });

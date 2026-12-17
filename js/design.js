@@ -26,7 +26,8 @@ export const PRESETS = {
   meer: { label: 'Meer', theme: 'ozean', font: 'rounded', radius: 'round', bg: 'gradient' },
 };
 
-export const designDefaults = { theme: 'standard', font: 'inter', textSize: 'm', radius: 'round', bg: 'plain', density: 'normal', motion: true, particles: true, glass: true };
+export const designDefaults = { theme: 'standard', font: 'inter', textSize: 'm', radius: 'round', bg: 'plain', density: 'normal', motion: true, particles: true, glass: true, glassT: 42, glassBlur: 22, glassGlow: 100 };
+export const GLASS_DEFAULTS = { glassT: 42, glassBlur: 22, glassGlow: 100 };
 
 export function applyDesign() {
   const s = state.settings, r = document.documentElement;
@@ -40,4 +41,11 @@ export function applyDesign() {
   set('density', d.density, 'normal');
   set('motion', d.motion ? 'on' : 'off', 'on');
   r.dataset.glass = d.glass ? 'on' : 'off';
+  // Glas-Regler: Durchsichtigkeit, Unschärfe, Farbschimmer
+  const num = (v, lo, hi, def) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; };
+  const op = 100 - num(d.glassT, 0, 85, 42);
+  r.style.setProperty('--g-op', op + '%');
+  r.style.setProperty('--g-op2', Math.min(96, op + 22) + '%');
+  r.style.setProperty('--g-blur', num(d.glassBlur, 0, 40, 22) + 'px');
+  r.style.setProperty('--g-glow', String(num(d.glassGlow, 0, 200, 100) / 100));
 }
