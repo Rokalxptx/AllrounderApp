@@ -14,6 +14,7 @@ import { editEvent, eventMenu } from './calendar.js';
 import { toggleTodo, snoozeTodo } from './todos.js';
 import { habitIcon } from './habits.js';
 import { buildBriefing } from '../services/briefing.js';
+import { myEarnings, earnTimeTxt } from '../services/stocks.js';
 import { topNews, newsFeed, NEWS_LABELS } from '../services/news.js';
 import { F, plannedFor, sessionOn, weekSessions, latestBody } from '../services/fitness.js';
 import { monthSummary, eur, M, nextCharge } from '../services/money.js';
@@ -73,6 +74,11 @@ function briefCard() {
   if (exp.length) lines.push(`<li>${icon('pantry', 16)}<span>Bald verbrauchen: <a href="#/pantry">${exp.slice(0, 3).map(i => esc(i.name)).join(', ')}${exp.length > 3 ? ` und ${exp.length - 3} weitere` : ''}</a>.</span></li>`);
   const b = buildBriefing();
   const dax = state.stocks.quotes['^GDAXI'];
+  { // Quartalszahlen deiner Aktien am betreffenden Tag
+    const day = evening ? dkey(addDays(new Date(), 1)) : dkey();
+    const er = myEarnings(2).filter(e => e.date === day);
+    if (er.length) lines.push(`<li>${icon('calendar', 16)}<span>Quartalszahlen ${evening ? 'morgen' : 'heute'}: ${er.slice(0, 3).map(e => `<a href="#/stocks?s=${encodeURIComponent(e.sym)}"><b>${esc(state.stocks.quotes[e.sym]?.name || e.sym)}</b></a>${e.time ? ` ${earnTimeTxt(e.time)}` : ''}`).join(', ')}.</span></li>`);
+  }
   if (b.items.length) lines.push(`<li>${icon('trend', 16)}<span>Börse: <a href="#/stocks">${esc(b.headline)}</a>${dax ? `, DAX <b class="${dax.pct >= 0 ? 'up' : 'down'}">${dax.pct >= 0 ? '+' : '−'}${fmtNum(Math.abs(dax.pct))} %</b>` : ''}.</span></li>`);
   const news = topNews(3);
   return `<section class="card brief-day" data-card="brief">

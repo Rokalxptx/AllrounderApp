@@ -40,6 +40,25 @@ export async function loadFeed() {
 }
 
 // ---------- Billionen-Club: alle Firmen ab 1 Billion Dollar Börsenwert automatisch in der Watchlist ----------
+// ---------- Quartalszahlen-Termine (data/earnings.json, alle 12 Std. vom Datenskript) ----------
+let earn = null, earnAt = 0, earnP = null;
+export const earningsNow = () => earn?.items || {};
+export function loadEarnings() {
+  if (earnP) return earnP;
+  if (earn && Date.now() - earnAt < 30 * 60e3) return Promise.resolve(earn);
+  earnP = fetch(`data/earnings.json?t=${Math.floor(Date.now() / 1800e3)}`).then(r => (r.ok ? r.json() : null)).catch(() => null)
+    .then(d => { if (d) earn = d; earnAt = Date.now(); earnP = null; return earn; });
+  return earnP;
+}
+// Deine Werte (Watchlist und Depot) mit Terminen ab heute, nach Datum sortiert
+export function myEarnings(days = 21) {
+  const s = state.stocks, mine = new Set([...(s.watchlist || []), ...Object.keys(s.holdings || {})]), E = earningsNow();
+  const lk = d => d.toLocaleDateString('sv-SE'); // JJJJ-MM-TT in Ortszeit
+  const from = lk(new Date()), to = lk(new Date(Date.now() + days * 864e5));
+  return [...mine].filter(sym => E[sym] && E[sym].date >= from && E[sym].date <= to).map(sym => ({ sym, ...E[sym] })).sort((a, b) => a.date.localeCompare(b.date) || (a.time === 'pre' ? -1 : 1));
+}
+export const earnTimeTxt = t => (t === 'pre' ? 'vor Börsenöffnung' : t === 'after' ? 'nach Börsenschluss' : '');
+
 // Beträge im Depot ausblenden (zum Zeigen): nur noch Prozente sichtbar
 export const privacyOn = () => !!state.stocks.privacy;
 export const amt = html => (privacyOn() ? '<span class="masked" aria-label="ausgeblendet">•••••</span>' : html);
@@ -95,7 +114,7 @@ export function startStockScheduler(onUpdate) {
   const tick = async () => {
     const s = state.stocks;
     if (Date.now() - lastFeed > 20 * 60 * 1000) {
-      try { await loadFeed(); lastFeed = Date.now(); onUpdate?.(); } catch (e) { console.warn('Marktdaten nicht geladen', e); }
+      try { await Promise.all([loadFeed(), loadEarnings()]); lastFeed = Date.now(); onUpdate?.(); } catch (e) { console.warn('Marktdaten nicht geladen', e); }
     }
     if (!s.apiKey) return;
     if (s.lastUpdate && Date.now() - s.lastUpdate < REFRESH_MS) return;

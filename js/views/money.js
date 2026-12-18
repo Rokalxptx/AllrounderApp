@@ -38,7 +38,7 @@ function monthView() {
     <section class="card" style="margin-bottom:14px">
       <div class="row nowrap" style="align-items:flex-end;gap:10px">
         <div class="grow"><div class="meta">${s.isNow ? 'Bisher ausgegeben' : 'Ausgegeben'}</div><div class="kpi" style="font-size:30px">${eur(s.total)}</div>
-          ${diff != null && isFinite(diff) ? `<div class="small ${diff <= 0 ? 'up' : 'down'}">${diff <= 0 ? '▼' : '▲'} ${Math.abs(diff)} % ${diff <= 0 ? 'weniger' : 'mehr'} als im ${esc(ymLabel(ymShift(ym, -1)).split(' ')[0])}${s.isNow ? ' bis heute' : ''}</div>` : ''}</div>
+          ${diff != null && isFinite(diff) ? `<div class="small ${diff <= 0 ? 'up' : 'down'}">${diff <= 0 ? '▼' : '▲'} ${Math.abs(diff) > 200 ? eur(Math.abs(s.total - prevSame)) : `${Math.abs(diff)} %`} ${diff <= 0 ? 'weniger' : 'mehr'} als im ${esc(ymLabel(ymShift(ym, -1)).split(' ')[0])}${s.isNow ? ' bis heute' : ''}</div>` : ''}</div>
         <button class="btn ghost sm" data-budget>${icon('target', 15)} ${s.budget ? 'Budget' : 'Budget setzen'}</button>
       </div>
       ${s.budget ? `<div class="bar budget ${over ? 'over' : used > 85 ? 'warn' : ''}" style="margin-top:12px"><i style="width:${used}%"></i></div>

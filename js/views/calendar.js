@@ -4,6 +4,9 @@ import { formSheet, toast, openSheet, tip, longPress, actionMenu, withUndo } fro
 import { holidayOn } from '../services/holidays.js';
 import { bdaysOn } from '../services/birthdays.js';
 import { examsOn } from '../services/study.js';
+import { myEarnings, earnTimeTxt } from '../services/stocks.js';
+// Quartalszahlen deiner Aktien (Watchlist und Depot) als Hinweis im Kalender
+const earnOn = k => myEarnings(60).filter(e => e.date === k);
 const bdayTxt = (b, k) => `${b.name}${b.year ? ` (${Number(k.slice(0, 4)) - b.year})` : ''}`;
 import { importIcs, exportIcs, download } from '../services/ics.js';
 import { refresh } from '../app.js';
@@ -40,7 +43,7 @@ function monthView() {
     const evs = eventsOn(k), tds = todosOn(k).filter(t => !t.done), hol = holidayOn(k), bds = bdaysOn(k), exs = examsOn(k);
     cells.push(`<button class="cal-day ${d.getMonth() !== m ? 'out' : ''} ${k === today() ? 'today' : ''} ${k === sel ? 'sel' : ''} ${hol && !hol.informal ? 'hol' : ''}" data-day="${k}" ${hol ? `title="${esc(hol.name)}"` : ''}>
       <span class="n">${d.getDate()}</span>
-      <span class="dots">${evs.slice(0, 3).map(e => `<i class="dot" style="background:${esc(e.color || 'var(--accent)')}"></i>`).join('')}${tds.length ? '<i class="dot" style="background:var(--muted)"></i>' : ''}${bds.length ? '<i class="dot" style="background:#db2777"></i>' : ''}${exs.length ? '<i class="dot" style="background:var(--warn)"></i>' : ''}</span>
+      <span class="dots">${evs.slice(0, 3).map(e => `<i class="dot" style="background:${esc(e.color || 'var(--accent)')}"></i>`).join('')}${tds.length ? '<i class="dot" style="background:var(--muted)"></i>' : ''}${bds.length ? '<i class="dot" style="background:#db2777"></i>' : ''}${exs.length ? '<i class="dot" style="background:var(--warn)"></i>' : ''}${earnOn(k).length ? '<i class="dot" style="background:#8b5cf6"></i>' : ''}</span>
       ${hol ? `<span class="lbl hol-lbl">${esc(hol.name)}</span>` : ''}${exs.slice(0, 1).map(s => `<span class="lbl exam-lbl">${esc(s.name)}</span>`).join('')}${bds.slice(0, 1).map(b => `<span class="lbl bday-lbl">${esc(b.name)}</span>`).join('')}${evs.slice(0, (hol ? 1 : 2) - Math.min(1, bds.length)).map(e => `<span class="lbl">${esc(e.title)}</span>`).join('')}
     </button>`);
   }
@@ -69,7 +72,7 @@ function listView() {
   const days = [];
   for (let i = 0; i < 60; i++) {
     const k = dkey(addDays(start, i));
-    if (eventsOn(k).length || todosOn(k).some(t => !t.done) || holidayOn(k) || bdaysOn(k).length || examsOn(k).length) days.push(k);
+    if (eventsOn(k).length || todosOn(k).some(t => !t.done) || holidayOn(k) || bdaysOn(k).length || examsOn(k).length || earnOn(k).length) days.push(k);
   }
   return days.length ? `<div class="agenda">${days.map(k => `<section class="card" style="margin-bottom:10px">${dayAgenda(k, true, true)}</section>`).join('')}</div>`
     : '<section class="card"><div class="empty">In den nächsten 60 Tagen ist nichts geplant.</div></section>';
@@ -82,7 +85,8 @@ function dayAgenda(k, compact = false, hideDone = false) {
     ${hol ? `<div class="chip ${hol.informal ? '' : 'green'}" style="margin-bottom:6px">${esc(hol.name)}</div>` : ''}
     ${examsOn(k).map(s => `<a class="chip amber" href="#/study" style="margin:0 6px 6px 0;text-decoration:none">${icon('grad', 13)} Klausur: ${esc(s.name)}${s.examTime ? ` · ${esc(s.examTime)}` : ''}${s.room ? ` · ${esc(s.room)}` : ''}</a>`).join('')}
     ${bds.map(b => `<a class="chip pink" href="#/birthdays" style="margin:0 6px 6px 0;text-decoration:none">${icon('cake', 13)} Geburtstag: ${esc(bdayTxt(b, k))}</a>`).join('')}
-    ${!evs.length && !tds.length && !bds.length && !examsOn(k).length ? `<div class="empty">Nichts geplant. <a href="#" data-add="${k}" onclick="return false">Termin eintragen</a></div>` : ''}
+    ${earnOn(k).map(e => `<a class="chip violet" href="#/stocks?s=${encodeURIComponent(e.sym)}" style="margin:0 6px 6px 0;text-decoration:none">${icon('trend', 13)} Quartalszahlen: ${esc(state.stocks.quotes[e.sym]?.name || e.sym)}${e.time ? ` · ${esc(earnTimeTxt(e.time))}` : ''}</a>`).join('')}
+    ${!evs.length && !tds.length && !bds.length && !examsOn(k).length && !earnOn(k).length ? `<div class="empty">Nichts geplant. <a href="#" data-add="${k}" onclick="return false">Termin eintragen</a></div>` : ''}
     <ul class="list">
       ${evs.map(e => `<li data-ev="${e.id}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')}"></span>
         <div class="grow"><div class="title">${esc(e.title)}</div>

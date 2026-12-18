@@ -1,12 +1,13 @@
 // Aktien: Überblick · Watchlist · Entdecken · News, dazu eine eigene Seite je Wert (#/stocks?s=SYMBOL)
 import { state, save } from '../store.js';
-import { esc, fmtNum, timeAgo, on, dkey } from '../util.js';
+import { esc, fmtNum, timeAgo, on, dkey, relDay, fmtDate } from '../util.js';
 import { toast, tip, longPress, actionMenu, openSheet } from '../ui.js';
 import { refresh, cameFrom, replaceRoute } from '../app.js';
 import { icon, badge } from '../icons.js';
 import {
   refreshStocks, getUniverse, universeNow, giants, syncGiants, fmtCap, TRILLION, privacyOn, amt, curSym, quoteCur, depot, toEur, POPULAR,
   loadHistory, historyNow, loadStockNews, stockNewsNow, newsForSym, lotsOf, setLots,
+  loadEarnings, earningsNow, myEarnings, earnTimeTxt,
 } from '../services/stocks.js';
 import { briefingHtml } from './briefingCard.js';
 import { marketOpen } from '../services/briefing.js';
@@ -360,13 +361,27 @@ function sectorRank(sym) {
   return `<p class="small sector-rank">${icon('flag', 14)} In ${esc(sec)} (${peers.length} Werte): <b${medal(ry)}>Platz ${ry}</b> im Jahr, <b${medal(rm)}>Platz ${rm}</b> im Monat.</p>`;
 }
 
+// ---------- Quartalszahlen ----------
+const earnDay = k => (/^(Heute|Morgen|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag)$/.test(relDay(k)) ? relDay(k) : fmtDate(k, { weekday: 'short', day: 'numeric', month: 'short' }));
+function earningsCard() {
+  const list = myEarnings(45);
+  if (!list.length) return '';
+  const Q = S().quotes;
+  return `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('calendar', 'violet')}Quartalszahlen bald</h2><span class="small muted">deine Werte</span></div>
+    <ul class="list earn-list">${list.slice(0, 8).map(e => `<li data-open="${esc(e.sym)}" role="link" tabindex="0" style="cursor:pointer">
+      <div class="earn-date ${e.date === dkey() ? 'today' : ''}"><b>${esc(earnDay(e.date))}</b>${e.time ? `<span>${esc(e.time === 'pre' ? 'vorbörslich' : 'nachbörslich')}</span>` : ''}</div>
+      <div class="grow"><div class="title">${esc(shortName(e.sym, Q[e.sym]))}</div><div class="meta">${esc(e.sym)}${e.eps != null ? ` · erwarteter Gewinn je Aktie ${fmtNum(e.eps, 2)} $` : ''}</div></div>
+      ${Q[e.sym] ? `<span class="pill ${tone(Q[e.sym].pct)}">${signPct(Q[e.sym].pct)}</span>` : ''}</li>`).join('')}</ul>
+    <p class="small muted" style="margin:8px 0 0">Termine von US-Börsen, automatisch aktualisiert. An solchen Tagen schwankt der Kurs oft stärker.</p></section>`;
+}
+
 function overview() {
   const s = S(), Q = s.quotes;
   const w = s.watchlist.filter(x => Q[x]);
   const byPct = [...w].sort((a, b) => (Q[b].pct ?? 0) - (Q[a].pct ?? 0));
   const top = byPct.filter(x => Q[x].pct > 0).slice(0, 3), flop = byPct.filter(x => Q[x].pct < 0).slice(-3).reverse();
   const mm = marketMovers(3);
-  return `${tip('stocks3', 'Neu: Tippe auf eine Aktie für die eigene Seite mit großem Chart (1 Tag bis 5 Jahre), Kennzahlen und News. Unter „Entdecken“ findest du über 100 Werte nach Branche.')}
+  return `${tip('stocks3', 'Neu: Tippe auf eine Aktie für die eigene Seite mit großem Chart (1 Tag bis 5 Jahre), Kennzahlen und News. Unter „Entdecken“ findest du über 300 Werte nach Branche.')}
     <div style="margin-bottom:14px">${indexStrip()}</div>
     ${recentHtml()}
     ${sinceCard()}
@@ -376,6 +391,7 @@ function overview() {
       ${top.length ? `<div class="group-label">Vorne</div><div class="slist">${top.map(x => row(x, 'd')).join('')}</div>` : ''}
       ${flop.length ? `<div class="group-label">Hinten</div><div class="slist">${flop.map(x => row(x, 'd')).join('')}</div>` : ''}
     </section>` : ''}
+    ${earningsCard()}
     <div style="margin-bottom:14px">${depotCard()}</div>
     <div style="margin-bottom:14px">${suggestHtml()}</div>
     ${mm.up.length || mm.down.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('trend', 'green')}Markt heute</h2><button class="btn ghost sm" data-tab="discover">Entdecken</button></div>
@@ -671,6 +687,7 @@ function statsHtml(sym) {
       <div class="row small muted" style="justify-content:space-between;margin-bottom:10px"><span>Tief ${fmtPx(q.low52)}</span><span>Hoch ${fmtPx(q.high52)}</span></div>` : ''}
     <div class="stats">
       ${k('Börsenwert', q.marketCap ? esc(fmtCap(q.marketCap)) : null)}
+      ${k('Quartalszahlen', earningsNow()[sym] ? `${esc(earnDay(earningsNow()[sym].date))}${earningsNow()[sym].time ? ` <span class="muted small" style="font-weight:500">${esc(earnTimeTxt(earningsNow()[sym].time))}</span>` : ''}` : null)}
       ${k('Vortag', q.prevClose != null ? money(q.prevClose, sym) : null)}
       ${k('Abstand zum Hoch', fromHi != null ? `<span class="${tone(fromHi)}">${signPct(fromHi)}</span>` : null)}
       ${k('Volumen heute', q.volume ? fmtBig(q.volume) : null)}
@@ -856,6 +873,7 @@ function loadDetailData(sym) {
     const wi = el.querySelector('#sd-whatif'); if (wi) wi.innerHTML = whatIf(sym);
   });
   else { loadHistory(sym); loadHistory(bench); }
+  if (!Object.keys(earningsNow()).length) loadEarnings().then(d => { if (stillHere() && d?.items?.[sym]) { const st = el.querySelector('#sd-stats'); if (st) st.innerHTML = statsHtml(sym); } });
   loadStockNews().then(() => {
     if (!stillHere()) return;
     const n = el.querySelector('#sd-news');
@@ -883,6 +901,7 @@ export function render(el) {
   bind(el);
   const held = Object.keys(S().holdings || {}).filter(k => S().holdings[k].qty > 0 && !historyNow(k));
   if (held.length && ['overview', 'watch'].includes(pf.tab)) Promise.all(held.map(loadHistory)).then(() => { if (viewEl === el && el.isConnected && !routeSym() && held.some(k => historyNow(k))) refresh(); });
+  if (!earningsNow() || !Object.keys(earningsNow()).length) loadEarnings().then(d => { if (d && Object.keys(d.items || {}).length && viewEl === el && el.isConnected && !routeSym() && prefs().tab === 'overview' && myEarnings(45).length) refresh(); });
   if (!Object.keys(stockNewsNow()).length) loadStockNews().then(d => { if (d && Object.keys(d.items || {}).length && viewEl === el && el.isConnected && !routeSym() && ['news', 'overview'].includes(prefs().tab)) refresh(); });
 }
 

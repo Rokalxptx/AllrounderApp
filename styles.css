@@ -1072,3 +1072,9 @@ input.flash { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transp
 .giants { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
 .masked { letter-spacing: 2px; opacity: .7; }
 .priv-note { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; flex-wrap: wrap; }
+.earn-list li { gap: 12px; }
+.earn-date { min-width: 74px; display: flex; flex-direction: column; line-height: 1.2; }
+.earn-date b { font-size: 14px; }
+.earn-date span { font-size: 11.5px; color: var(--muted); }
+.earn-date.today b { color: var(--accent); }
+.chip.violet { background: rgba(139,92,246,.14); color: #8b5cf6; }

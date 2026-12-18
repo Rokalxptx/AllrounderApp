@@ -1,7 +1,7 @@
 // Kurzes Börsen-Briefing aus den vorhandenen Kursen, News und deinem Depot
 import { state } from '../store.js';
 import { fmtNum } from '../util.js';
-import { depot, privacyOn } from './stocks.js';
+import { depot, privacyOn, myEarnings, earnTimeTxt } from './stocks.js';
 
 const sign = n => (n >= 0 ? '+' : '−') + fmtNum(Math.abs(n), Math.abs(n) >= 10 ? 1 : 2);
 const pctTxt = n => `${sign(n)}\u00a0%`;
@@ -39,7 +39,7 @@ export function buildBriefing() {
   if (wl.length >= 2) {
     const sorted = [...wl].sort((a, b) => b.q.pct - a.q.pct);
     const best = sorted[0], worst = sorted[sorted.length - 1];
-    items.push({ icon: 'trend', text: `Stärkster Wert deiner Watchlist: <b>${label(best.k, best.q)}</b> <b class="${best.q.pct >= 0 ? 'up' : 'down'}">${pctTxt(best.q.pct)}</b>. Schwächster: <b>${label(worst.k, worst.q)}</b> <b class="${worst.q.pct >= 0 ? 'up' : 'down'}">${pctTxt(worst.q.pct)}</b>.` });
+    items.push({ icon: 'trend', text: `${best.q.pct < 0 ? 'Am besten gehalten in deiner Watchlist' : 'Stärkster Wert deiner Watchlist'}: <b>${label(best.k, best.q)}</b> <b class="${best.q.pct >= 0 ? 'up' : 'down'}">${pctTxt(best.q.pct)}</b>. ${worst.q.pct >= 0 ? 'Alle im Plus, am wenigsten' : best.q.pct < 0 ? 'Alle im Minus, am stärksten unten' : 'Schwächster'}: <b>${label(worst.k, worst.q)}</b> <b class="${worst.q.pct >= 0 ? 'up' : 'down'}">${pctTxt(worst.q.pct)}</b>.` });
   }
   const big = wl.filter(x => Math.abs(x.q.pct) >= 3);
   if (big.length) items.push({ icon: 'flame', text: `Große Bewegung heute: ${big.map(x => `${label(x.k, x.q)} <b class="${x.q.pct >= 0 ? 'up' : 'down'}">${pctTxt(x.q.pct)}</b>`).join(', ')}.` });
@@ -53,6 +53,11 @@ export function buildBriefing() {
   if (d.pos.length) items.push({ icon: 'dumbbell', text: privacyOn()
     ? `Dein Depot heute: <b class="${d.day >= 0 ? 'up' : 'down'}">${pctTxt(d.dayPct)}</b>. Seit Kauf: <b class="${d.pl >= 0 ? 'up' : 'down'}">${pctTxt(d.plPct)}</b>.`
     : `Dein Depot heute: <b class="${d.day >= 0 ? 'up' : 'down'}">${sign(d.day)} ${d.cur}</b> (${pctTxt(d.dayPct)}). Seit Kauf: <b class="${d.pl >= 0 ? 'up' : 'down'}">${sign(d.pl)} ${d.cur}</b>.` });
+
+  // Quartalszahlen deiner Werte heute oder morgen
+  const k0 = new Date().toLocaleDateString('sv-SE'), k1 = new Date(Date.now() + 864e5).toLocaleDateString('sv-SE');
+  const earn = myEarnings(2).filter(e => e.date === k0 || e.date === k1);
+  if (earn.length) items.push({ icon: 'calendar', text: `Quartalszahlen: ${earn.slice(0, 4).map(e => `<b>${label(e.sym, Q[e.sym])}</b> ${e.date === k0 ? 'heute' : 'morgen'}${e.time ? ` ${earnTimeTxt(e.time)}` : ''}`).join(', ')}.` });
 
   const btc = Q['BTC-USD'];
   if (btc) items.push({ icon: 'sparkle', text: `Bitcoin steht bei ${fmtNum(btc.price, 0)} $ (<b class="${btc.pct >= 0 ? 'up' : 'down'}">${pctTxt(btc.pct)}</b>${btc.weekPct != null ? `, Woche ${pctTxt(btc.weekPct)}` : ''}).` });

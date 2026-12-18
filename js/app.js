@@ -38,7 +38,7 @@ import { startReminders, notify } from './services/reminders.js';
 import { startSync, isSetup as syncOn, syncNow } from './services/sync.js';
 import { initPullToRefresh } from './ptr.js';
 import { clearWeatherCache } from './services/weather.js';
-import { loadFeed } from './services/stocks.js';
+import { loadFeed, loadEarnings } from './services/stocks.js';
 import { STATES } from './services/holidays.js';
 import { setCity } from './services/weather.js';
 import { today as todayKey } from './util.js';
@@ -311,7 +311,7 @@ startSync(() => { applySeason(); applyMode(); applyDesign(); refresh(); });
 // Nach unten ziehen = alles neu laden
 initPullToRefresh(async () => {
   clearWeatherCache();
-  await Promise.allSettled([loadFeed(), loadNews(true), syncOn() ? syncNow() : null]);
+  await Promise.allSettled([loadFeed(), loadEarnings(), loadNews(true), syncOn() ? syncNow() : null]);
   refresh();
   toast('Aktualisiert');
 });
@@ -350,8 +350,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.18f';
+const APP_VERSION = '2026.12.18g';
 const WHATS_NEW = [
+  ['calendar', 'violet', 'Quartalszahlen-Termine', 'Wann deine Aktien ihre Zahlen vorlegen, siehst du jetzt automatisch: als Karte im Aktien-Überblick, auf jeder Aktienseite, im Kalender und am Tag selbst im Briefing auf der Startseite. Gilt für Werte an US-Börsen.'],
   ['eye', 'blue', 'Depot verbergen', 'Ein Tipp auf das Auge in „Mein Depot“ blendet alle Beträge und Stückzahlen aus. Es bleiben nur Prozente sichtbar, praktisch, wenn du jemandem dein Depot zeigen willst. Nochmal tippen blendet alles wieder ein.'],
   ['star', 'amber', 'Billionen-Club', 'Alle Firmen mit über 1 Billion Dollar Börsenwert (z. B. Apple, NVIDIA, Microsoft, Alphabet, SpaceX, Anthropic) landen automatisch in deiner Watchlist. Wird eine Firma neu so groß, kommt sie von selbst dazu. Entfernst du eine, bleibt sie weg. Abschaltbar in der Watchlist.'],
   ['grid', 'blue', 'Watchlist nach Sektoren', 'Deine Watchlist ist jetzt nach Sektoren sortiert. Farbige Sektor-Kacheln zeigen auf einen Blick, wie Tech, Halbleiter, Banken & Co. laufen. Ein Tipp auf eine Kachel filtert die Liste.'],
