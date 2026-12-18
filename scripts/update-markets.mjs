@@ -242,14 +242,14 @@ if (Date.now() - (oldNews.updated || 0) > NEWS_MAX_AGE || process.env.FORCE_NEWS
   await writeFile('data/stocknews.json', JSON.stringify({ updated: Date.now(), items }));
 }
 
-// ---------- Quartalszahlen-Termine (Nasdaq-Kalender, nur US-Börsen) für die nächsten 4 Wochen ----------
+// ---------- Quartalszahlen-Termine (Nasdaq-Kalender, nur US-Börsen) für die nächsten 6 Wochen ----------
 const EARN_MAX_AGE = 12 * 3600e3;
 const oldEarn = await readJson('data/earnings.json', { updated: 0, items: {} });
 let earnCount = 0;
 if (Date.now() - (oldEarn.updated || 0) > EARN_MAX_AGE || process.env.FORCE_EARN) {
   const want = new Set(symbols), items = {}, today = new Date();
   const days = [];
-  for (let i = 0; i < 31; i++) { const d = new Date(today.getTime() + i * DAY * 1000); if (d.getUTCDay() % 6) days.push(d.toISOString().slice(0, 10)); }
+  for (let i = 0; i < 46; i++) { const d = new Date(today.getTime() + i * DAY * 1000); if (d.getUTCDay() % 6) days.push(d.toISOString().slice(0, 10)); }
   let okDays = 0;
   await pool(days, 3, async date => {
     try {
