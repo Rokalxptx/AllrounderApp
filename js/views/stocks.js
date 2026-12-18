@@ -60,6 +60,12 @@ const digits = v => Math.abs(v) >= 10000 ? 0 : Math.abs(v) < 2 ? 4 : 2;
 const fmtPx = v => fmtNum(v, digits(v));
 const unit = sym => isPoints(sym) ? 'Pkt.' : curSym(quoteCur(sym));
 const money = (v, sym) => `${fmtPx(v)}\u00a0${unit(sym)}`;
+// derselbe Kurs in der anderen Währung (Dollar ↔ Euro) über den EUR/USD-Kurs
+const altPx = (v, sym) => {
+  const r = S().quotes['EURUSD=X']?.price, c = quoteCur(sym);
+  if (!r || v == null || isPoints(sym) || sym.endsWith('=X')) return '';
+  return c === 'USD' ? `≈\u00a0${fmtPx(v / r)}\u00a0€` : c === 'EUR' ? `≈\u00a0${fmtPx(v * r)}\u00a0$` : '';
+};
 const signPct = n => n == null || !Number.isFinite(n) ? '–' : `${n >= 0 ? '+' : '−'}${fmtNum(Math.abs(n))}\u00a0%`;
 const signNum = (n, d = 2) => `${n >= 0 ? '+' : '−'}${fmtNum(Math.abs(n), d)}`;
 const tone = n => n == null || !Number.isFinite(n) ? '' : n >= 0 ? 'up' : 'down';
@@ -115,7 +121,7 @@ function row(sym, r, { add = false, edit = false, i = 0, n = 0, reason = '' } = 
   const tail = edit
     ? `<div class="srow-edit"><button class="icon-btn" data-mv="-1" data-sym="${esc(sym)}" ${i === 0 ? 'disabled' : ''} aria-label="Nach oben">${icon('arrowup', 17)}</button><button class="icon-btn" data-mv="1" data-sym="${esc(sym)}" ${i === n - 1 ? 'disabled' : ''} aria-label="Nach unten">${icon('arrowdown', 17)}</button><button class="icon-btn danger" data-rmw="${esc(sym)}" aria-label="${esc(shortName(sym, q))} entfernen">${icon('trash', 17)}</button></div>`
     : `${q ? sparkHtml(q, r) : ''}
-    <div class="sval">${q ? `<b>${money(q.price, sym)}</b><span class="pill ${tone(p)}" data-cycle>${signPct(p)}</span>` : '<span class="small muted">Kurs folgt</span>'}</div>
+    <div class="sval">${q ? `<b>${money(q.price, sym)}</b>${altPx(q.price, sym) ? `<span class="alt-px">${altPx(q.price, sym)}</span>` : ''}<span class="pill ${tone(p)}" data-cycle>${signPct(p)}</span>` : '<span class="small muted">Kurs folgt</span>'}</div>
     ${add ? (inList ? `<span class="added" title="In deiner Watchlist">${icon('check', 20)}</span>` : `<button class="icon-btn add-btn" data-add="${esc(sym)}" aria-label="${esc(shortName(sym, q))} zur Watchlist">${icon('plus', 18)}</button>`) : ''}`;
   return `<div class="srow" data-open="${esc(sym)}" role="link" tabindex="0">
     ${logo(sym)}
@@ -631,6 +637,7 @@ function bindChart(el, sym) {
     dot.style.left = `${c.X(i)}%`; dot.style.top = `${c.Yi(i)}%`;
     wrap.classList.add('scrub');
     px.textContent = money(c.pts[i].v, sym);
+    const al = el.querySelector('#sd-alt'); if (al) al.textContent = altPx(c.pts[i].v, sym);
     rd.innerHTML = readout(sym, range, i);
   };
   const reset = () => {
@@ -638,6 +645,7 @@ function bindChart(el, sym) {
     cx.hidden = true; wrap.classList.remove('scrub');
     dot.style.left = '100%'; dot.style.top = `${c.Yi(c.pts.length - 1)}%`;
     px.textContent = money(S().quotes[sym]?.price ?? c.pts[c.pts.length - 1].v, sym);
+    { const al = el.querySelector('#sd-alt'); if (al) al.textContent = altPx(S().quotes[sym]?.price ?? c.pts[c.pts.length - 1].v, sym); }
     rd.innerHTML = readout(sym, range);
   };
   wrap.addEventListener('pointerdown', show);
@@ -765,7 +773,6 @@ function detail(sym) {
   const news = newsForSym(sym);
   const sim = similar(sym);
   const u = uni(sym);
-  const eur = q && !isPoints(sym) && quoteCur(sym) !== 'EUR' ? toEur(q.price, quoteCur(sym)) : null;
   const nav = stepNav(sym);
   const ma = ['6M', '1J', '5J'].includes(range);
   const chart = q ? chartHtml(sym, range) : ''; // zuerst, damit die Anzeige darüber die Chartdaten kennt
@@ -776,9 +783,9 @@ function detail(sym) {
       ${nav.prev || nav.next ? `<div class="sd-nav"><button class="icon-btn" data-step="${esc(nav.prev || '')}" ${nav.prev ? '' : 'disabled'} aria-label="Vorheriger Wert">${icon('left', 18)}</button><button class="icon-btn" data-step="${esc(nav.next || '')}" ${nav.next ? '' : 'disabled'} aria-label="Nächster Wert">${icon('right', 18)}</button></div>` : ''}
       <button class="icon-btn lg star-btn ${inList ? 'on' : ''}" data-star aria-pressed="${inList}" aria-label="${inList ? 'Aus der Watchlist entfernen' : 'Zur Watchlist hinzufügen'}">${icon('star', 22)}</button>
     </div>
-    ${q ? `<div class="sd-price"><span id="sd-px">${money(q.price, sym)}</span></div>
+    ${q ? `<div class="sd-price"><span id="sd-px">${money(q.price, sym)}</span><span id="sd-alt" class="sd-alt">${altPx(q.price, sym)}</span></div>
       <div class="sd-sub"><span id="sd-read">${readout(sym, range)}</span></div>
-      <div class="small muted" style="margin-top:2px">${eur != null ? `≈ ${fmtNum(eur)}\u00a0€ · ` : ''}Stand ${new Date(q.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr</div>`
+      <div class="small muted" style="margin-top:2px">Stand ${new Date(q.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr</div>`
     : `<p class="muted" style="margin:12px 0">Für dieses Symbol gibt es noch keinen Kurs. Er kommt mit dem nächsten automatischen Update, sobald es in der Watchlist ist.</p>`}
     ${q ? `<section class="card sd-chart" style="margin-top:12px">
       <div id="sd-chart-box">${chart}</div>
@@ -823,6 +830,7 @@ function redrawChart(el, sym) {
   box.innerHTML = chartHtml(sym, r);
   el.querySelector('#sd-read').innerHTML = readout(sym, r);
   el.querySelector('#sd-px').textContent = money(S().quotes[sym].price, sym);
+  { const al = el.querySelector('#sd-alt'); if (al) al.textContent = altPx(S().quotes[sym].price, sym); }
   const ma = el.querySelector('[data-ctoggle="ma"]'); if (ma) { ma.hidden = !['6M', '1J', '5J'].includes(r); ma.classList.toggle('on', !!prefs().ma && !prefs().cmp); }
   const cmp = el.querySelector('[data-ctoggle="cmp"]'); if (cmp) cmp.classList.toggle('on', !!prefs().cmp);
   bindChart(el, sym);

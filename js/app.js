@@ -350,8 +350,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.18h';
+const APP_VERSION = '2026.12.18i';
 const WHATS_NEW = [
+  ['chart', 'blue', 'Kurse in Dollar und Euro', 'Jeder Kurs steht jetzt in beiden Währungen da: US-Aktien zeigen unter dem Dollar-Kurs den Euro-Kurs, deutsche Werte und ETFs zusätzlich den Dollar-Kurs. Auch auf der Aktienseite und beim Wischen über den Chart. Umgerechnet wird mit dem aktuellen Euro/Dollar-Kurs.'],
   ['trash', 'green', 'Verkaufen mit einem Tipp', 'Beim Verkauf einer Aktie gibt es jetzt die Knöpfe 25 %, 50 %, 75 % und „Alles“, die die Anzahl genau ausfüllen. Bleibt nach einem Verkauf nur ein Mini-Rest (Rundung), zählt das als komplett verkauft und die Position verschwindet aus dem Depot. Alte Reste wie „1 € übrig“ werden automatisch aufgeräumt.'],
   ['calendar', 'violet', 'Quartalszahlen-Termine', 'Wann deine Aktien ihre Zahlen vorlegen, siehst du jetzt automatisch: als Karte im Aktien-Überblick, auf jeder Aktienseite, im Kalender und am Tag selbst im Briefing auf der Startseite. Gilt für Werte an US-Börsen.'],
   ['eye', 'blue', 'Depot verbergen', 'Ein Tipp auf das Auge in „Mein Depot“ blendet alle Beträge und Stückzahlen aus. Es bleiben nur Prozente sichtbar, praktisch, wenn du jemandem dein Depot zeigen willst. Nochmal tippen blendet alles wieder ein.'],
