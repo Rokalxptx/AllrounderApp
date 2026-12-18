@@ -59,6 +59,7 @@ const exch = e => (['CCC', 'CCY'].includes(e) ? null : e); // Krypto/Devisen: ke
 const digits = v => Math.abs(v) >= 10000 ? 0 : Math.abs(v) < 2 ? 4 : 2;
 const fmtPx = v => fmtNum(v, digits(v));
 const unit = sym => isPoints(sym) ? 'Pkt.' : curSym(quoteCur(sym));
+const fmtQty = n => Math.abs(n).toLocaleString('de-DE', { maximumFractionDigits: 4 });
 const money = (v, sym) => `${fmtPx(v)}\u00a0${unit(sym)}`;
 // derselbe Kurs in der anderen Währung (Dollar ↔ Euro) über den EUR/USD-Kurs
 const altPx = (v, sym) => {
@@ -117,7 +118,7 @@ function row(sym, r, { add = false, edit = false, i = 0, n = 0, reason = '' } = 
   const s = S(), q = s.quotes[sym], hold = s.holdings?.[sym], p = pctOf(q, r);
   const alert = s.alerts?.[sym] && (s.alerts[sym].above || s.alerts[sym].below);
   const inList = s.watchlist.includes(sym);
-  const sub = reason || [sym, q?.marketCap >= TRILLION ? fmtCap(q.marketCap) : '', hold?.qty && !privacyOn() ? `${fmtNum(hold.qty, hold.qty % 1 ? 2 : 0)} Stk` : ''].filter(Boolean).join(' · ');
+  const sub = reason || [sym, q?.marketCap >= TRILLION ? fmtCap(q.marketCap) : '', hold?.qty && !privacyOn() ? `${fmtQty(hold.qty)} Stk` : ''].filter(Boolean).join(' · ');
   const tail = edit
     ? `<div class="srow-edit"><button class="icon-btn" data-mv="-1" data-sym="${esc(sym)}" ${i === 0 ? 'disabled' : ''} aria-label="Nach oben">${icon('arrowup', 17)}</button><button class="icon-btn" data-mv="1" data-sym="${esc(sym)}" ${i === n - 1 ? 'disabled' : ''} aria-label="Nach unten">${icon('arrowdown', 17)}</button><button class="icon-btn danger" data-rmw="${esc(sym)}" aria-label="${esc(shortName(sym, q))} entfernen">${icon('trash', 17)}</button></div>`
     : `${q ? sparkHtml(q, r) : ''}
@@ -231,7 +232,7 @@ function depotCard({ full = false } = {}) {
   const eyeBtn = `<button class="icon-btn ${priv ? 'on' : ''}" data-priv aria-pressed="${priv}" aria-label="${priv ? 'Beträge einblenden' : 'Beträge ausblenden'}" title="${priv ? 'Beträge einblenden' : 'Beträge ausblenden'}">${icon(priv ? 'eyeoff' : 'eye', 18)}</button>`;
   const scanBtn = `<div class="row" style="gap:6px">${eyeBtn}<button class="btn ghost sm" data-scan>${icon('upload', 15)} Screenshot</button></div>`;
   if (!d.pos.length) return `<section class="card depot-empty"><div class="card-head"><h2>${badge('chart', 'green')}Mein Depot</h2>${scanBtn}</div>
-    <p class="muted small" style="margin:0">Mach in deiner Broker-App (z. B. Trade Republic) einen Screenshot von deinem Depot und tippe auf „Screenshot“: Die App erkennt deine Positionen automatisch. Oder öffne eine Aktie und trag deine Käufe unter „Mein Bestand“ ein.</p></section>`;
+    <p class="muted small" style="margin:0">Mach in deiner Broker-App (z. B. Trade Republic) einen Screenshot von deinem Depot und tippe auf „Screenshot“: Die App erkennt deine Positionen automatisch. Oder öffne eine Aktie und trag deine Käufe unter „Mein Bestand“ ein.</p>${full ? closedHtml() : ''}</section>`;
   const dr = DEPOT_RANGES.find(r => r[0] === pf.depot) || DEPOT_RANGES[0];
   const ser = depotSeries(dr[1]);
   const chg = ser ? (ser[ser.length - 1].v - ser[0].v) / ser[0].v * 100 : null;
@@ -250,10 +251,31 @@ function depotCard({ full = false } = {}) {
     <div class="alloc">${d.pos.map(p => `<i style="width:${d.total ? p.value / d.total * 100 : 0}%;background:hsl(${hue(p.sym)} 55% 52%)" title="${esc(p.sym)}"></i>`).join('')}</div>
     ${full ? `<div class="pos-list">${d.pos.map(p => { const pl = p.cost ? (p.value - p.cost) / p.cost * 100 : null; return `<div class="pos" data-open="${esc(p.sym)}" role="link" tabindex="0">
         <i class="dot" style="background:hsl(${hue(p.sym)} 55% 52%)"></i>
-        <div class="sname"><b>${esc(shortName(p.sym, Q[p.sym]))}</b><span class="muted small">${priv ? '' : `${fmtNum(p.qty, p.qty % 1 ? 2 : 0)} Stk · `}${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0% Anteil</span></div>
+        <div class="sname"><b>${esc(shortName(p.sym, Q[p.sym]))}</b><span class="muted small">${priv ? '' : `${fmtQty(p.qty)} Stk · `}${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0% Anteil</span></div>
         <div class="sval">${priv ? `<b class="${tone(pl)}">${signPct(pl)}</b><span class="small muted">seit Kauf</span>` : `<b>${fmtNum(p.value)}\u00a0${d.cur}</b><span class="small ${tone(pl)}">${signPct(pl)}</span>`}</div></div>`; }).join('')}</div>`
     : `<div class="row small muted" style="gap:12px;margin-top:6px;flex-wrap:wrap">${d.pos.map(p => `<span data-open="${esc(p.sym)}" role="link" style="cursor:pointer"><i class="dot" style="background:hsl(${hue(p.sym)} 55% 52%)"></i>${esc(shortName(p.sym, Q[p.sym]))} ${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0%</span>`).join('')}</div>`}
+    ${full ? closedHtml() : ''}
   </section>`;
+}
+// verkaufte Positionen: was du mit abgeschlossenen Verkäufen verdient (oder verloren) hast
+function closedHtml() {
+  const s = S(), Q = s.quotes, priv = privacyOn();
+  const list = Object.entries(s.holdings || {}).filter(([, h]) => !(h.qty > 0) && h.realized && h.lots?.length)
+    .map(([sym, h]) => {
+      const cur = quoteCur(sym), eur = toEur(h.realized, cur);
+      const sells = h.lots.filter(l => l.qty < 0).map(l => l.date || '').sort();
+      return { sym, cur, r: h.realized, eur, last: sells[sells.length - 1] || '' };
+    }).sort((a, b) => b.last.localeCompare(a.last));
+  if (!list.length) return '';
+  const allEur = list.every(x => x.eur != null), tot = allEur ? list.reduce((a, x) => a + x.eur, 0) : null;
+  return `<details class="closed"><summary><span>Verkaufte Positionen <span class="muted">(${list.length})</span></span>${tot != null ? `<b class="${tone(tot)}">${priv ? (tot >= 0 ? 'Gewinn' : 'Verlust') : `${signNum(tot)}\u00a0€`}</b>` : ''}</summary>
+    ${list.map(x => `<div class="pos" data-open="${esc(x.sym)}" role="link" tabindex="0">
+      <i class="dot" style="background:hsl(${hue(x.sym)} 55% 52%)"></i>
+      <div class="sname"><b>${esc(shortName(x.sym, Q[x.sym]))}</b><span class="muted small">${x.last ? `Verkauft am ${fmtDay(new Date(x.last + 'T12:00').getTime())}` : 'Verkauft'}</span></div>
+      <div class="sval"><b class="${tone(x.r)}">${priv ? (x.r >= 0 ? 'Gewinn' : 'Verlust') : `${signNum(x.r)}\u00a0${curSym(x.cur)}`}</b>${!priv && x.cur !== 'EUR' && x.eur != null ? `<span class="small muted">≈ ${signNum(x.eur)}\u00a0€</span>` : ''}</div>
+      <button type="button" class="icon-btn" data-delclosed="${esc(x.sym)}" aria-label="Aus der Liste löschen">${icon('trash', 15)}</button></div>`).join('')}
+    <p class="small muted" style="margin:8px 0 0">Realisierter Gewinn = Verkaufspreis minus dein Durchschnitts-Kaufkurs, ohne Gebühren und Steuern.</p>
+  </details>`;
 }
 // Kacheln: Farbe zeigt auf einen Blick, wie stark sich jeder Wert bewegt hat
 // ---------- Sektoren ----------
@@ -719,7 +741,7 @@ function holdForm(sym) {
   const g = hold.qty && q ? (q.price - hold.price) * hold.qty : null;
   const gp = hold.qty && q && hold.price ? (q.price - hold.price) / hold.price * 100 : null;
   const eur = hold.qty && q ? toEur(q.price * hold.qty, quoteCur(sym)) : null;
-  const fq = n => fmtNum(Math.abs(n), Math.abs(n) % 1 ? 2 : 0);
+  const fq = fmtQty;
   // Beträge ausgeblendet: nur Prozente, keine Stückzahlen, Käufe oder Eingabefelder
   if (privacyOn()) return `${hold.qty && q ? `<div class="hold-sum"><div><span class="meta">Wert</span><b>${amt('')}</b></div>
         <div><span class="meta">Seit Kauf</span><b class="${tone(gp)}">${signPct(gp)}</b></div>
@@ -1156,7 +1178,7 @@ function bind(el) {
     toast('Vorschlag ausgeblendet', { action: 'Rückgängig', onAction: () => { s.hiddenSugg = s.hiddenSugg.filter(x => x !== t.dataset.hide); save({ touch: false }); refresh(); } });
   });
   on(el, 'click', '[data-open]', (e, t) => {
-    if (e.target.closest('[data-add],[data-hide],[data-mv],[data-rmw]') || (e.target.closest('[data-cycle]') && el.querySelector('[data-range]'))) return;
+    if (e.target.closest('[data-add],[data-hide],[data-mv],[data-rmw],[data-delclosed]') || (e.target.closest('[data-cycle]') && el.querySelector('[data-range]'))) return;
     if (editMode && t.closest('.slist') && el.querySelector('[data-edit]')) return;
     openDetail(t.dataset.open);
   });
@@ -1246,16 +1268,25 @@ function bind(el) {
     const have = s.holdings?.[sym]?.qty || 0;
     if (lotKind === 'sell') {
       // leicht über dem Bestand (Rundung) oder winziger Rest danach → komplett verkaufen
-      if (qty > have * 1.005 + 1e-9) { toast(`Du hast nur ${fmtNum(have, have % 1 ? 4 : 0)} Stück`); return; }
+      if (qty > have * 1.005 + 1e-9) { toast(`Du hast nur ${fmtQty(have)} Stück`); return; }
       if (qty >= have || isDust(have - qty, have, price)) qty = have;
       qty = -qty;
     }
+    const prev = s.holdings?.[sym] ? structuredClone(s.holdings[sym]) : null;
     setLots(sym, [...lotsOf(sym), { id: Math.random().toString(36).slice(2, 9), qty, price, date }]);
     if (!s.watchlist.includes(sym)) s.watchlist.push(sym);
     for (const k of ['qty', 'price', 'date']) delete drafts[sym]?.[k];
     lotKind = 'buy';
     const gone = qty < 0 && !(s.holdings?.[sym]?.qty > 0);
-    save(); refresh(); toast(qty > 0 ? 'Kauf eingetragen' : gone ? 'Alles verkauft – Position ist aus dem Depot raus' : 'Verkauf eingetragen'); navigator.vibrate?.(8);
+    save(); refresh(); navigator.vibrate?.(8);
+    toast(qty > 0 ? 'Kauf eingetragen' : gone ? 'Alles verkauft – Position ist aus dem Depot raus' : 'Verkauf eingetragen', { action: 'Rückgängig', onAction: () => {
+      const H = S().holdings; if (prev) H[sym] = prev; else delete H[sym]; save(); refresh(); } });
+  });
+  on(el, 'click', '[data-delclosed]', (e, t) => {
+    e.stopPropagation();
+    const s = S(), sym = t.dataset.delclosed, h = s.holdings?.[sym]; if (!h) return;
+    delete s.holdings[sym]; save(); refresh();
+    toast('Aus „Verkaufte Positionen“ gelöscht', { action: 'Rückgängig', onAction: () => { S().holdings[sym] = h; save(); refresh(); } });
   });
   on(el, 'click', '[data-dellot]', (e, t) => {
     const sym = routeSym(); if (!sym) return;
