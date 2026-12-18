@@ -2,7 +2,7 @@
 import { state, save } from '../store.js';
 import { esc, fmtNum, timeAgo, on } from '../util.js';
 import { toast, tip, longPress, actionMenu } from '../ui.js';
-import { refresh, cameFrom } from '../app.js';
+import { refresh, cameFrom, replaceRoute } from '../app.js';
 import { icon, badge } from '../icons.js';
 import {
   refreshStocks, getUniverse, universeNow, curSym, quoteCur, depot, toEur, POPULAR,
@@ -32,7 +32,7 @@ const INDEX_TILES = [['^GDAXI', 'DAX'], [['^GSPC', 'SPY'], 'S&P 500'], [['^NDX',
 const S = () => state.stocks;
 const prefs = () => {
   const p = (S().view ||= {});
-  p.tab ||= 'overview'; p.range ||= 'd'; p.sort ||= 'own'; p.chart ||= '1T'; p.cat ||= 'Beliebt';
+  p.tab ||= 'overview'; p.range ||= 'd'; p.layout ||= 'list'; p.depot ||= '1M'; p.sort ||= 'own'; p.chart ||= '1T'; p.cat ||= 'Beliebt';
   if (!TABS.some(([k]) => k === p.tab)) p.tab = 'overview';
   if (!RANGES.some(([k]) => k === p.range)) p.range = 'd';
   return p;
@@ -200,19 +200,57 @@ function indexStrip() {
       <div class="row" style="justify-content:space-between;align-items:center;gap:6px"><span class="small ${tone(q.pct)}" style="font-weight:700">${signPct(q.pct)}</span>${sparkHtml(q, q.day?.c?.length > 1 ? 'd' : 'm', { w: 56, h: 22 })}</div></div>`; }).join('')}</div>`;
 }
 
-function depotCard() {
+// Depot-Verlauf: heutige Stückzahlen × frühere Kurse (in Euro mit dem aktuellen Wechselkurs)
+const DEPOT_RANGES = [['1M', 30], ['6M', 182], ['1J', 365]];
+function depotSeries(days) {
+  const h = S().holdings || {}, syms = Object.keys(h).filter(k => h[k].qty > 0);
+  if (!syms.length || syms.some(x => !historyNow(x)?.y1?.c?.length)) return null;
+  const ser = syms.map(x => ({ x, t: historyNow(x).y1.t, c: historyNow(x).y1.c, f: toEur(1, quoteCur(x)) ?? 1 }));
+  const lastDay = Math.max(...ser.map(z => z.t[z.t.length - 1]));
+  const days0 = [...new Set(ser.flatMap(z => z.t))].filter(d => d >= lastDay - days).sort((a, b) => a - b);
+  const pts = days0.map(d => ({ t: d * 864e5, v: ser.reduce((sum, z) => {
+    let v = null; for (let i = 0; i < z.t.length && z.t[i] <= d; i++) v = z.c[i];
+    return sum + (v ?? z.c[0]) * h[z.x].qty * z.f;
+  }, 0) }));
   const d = depot();
+  if (pts.length) pts[pts.length - 1].v = d.total; // Ende = aktueller Wert
+  return pts.length > 2 ? pts : null;
+}
+function depotCard({ full = false } = {}) {
+  const d = depot(), pf = prefs();
   if (!d.pos.length) return `<section class="card depot-empty"><div class="card-head"><h2>${badge('chart', 'green')}Mein Depot</h2></div>
-    <p class="muted small" style="margin:0">Öffne eine Aktie und trage unter „Mein Bestand“ Anzahl und Kaufkurs ein. Dann siehst du hier Wert, Gewinn und Tagesänderung in Euro.</p></section>`;
+    <p class="muted small" style="margin:0">Öffne eine Aktie und trage unter „Mein Bestand“ Anzahl und Kaufkurs ein. Dann siehst du hier Wert, Gewinn, Verlauf und Tagesänderung in Euro.</p></section>`;
+  const dr = DEPOT_RANGES.find(r => r[0] === pf.depot) || DEPOT_RANGES[0];
+  const ser = depotSeries(dr[1]);
+  const chg = ser ? (ser[ser.length - 1].v - ser[0].v) / ser[0].v * 100 : null;
+  const Q = S().quotes;
   return `<section class="card"><div class="card-head"><h2>${badge('chart', 'green')}Mein Depot</h2><span class="muted small">${d.cur === '€' ? 'in Euro' : d.cur === '$' ? 'in US-Dollar' : 'Euro-Umrechnung folgt'}</span></div>
     <div class="kpis">
       <div><div class="meta">Wert</div><div class="kpi">${fmtNum(d.total, d.total >= 10000 ? 0 : 2)}\u00a0${d.cur}</div></div>
       <div><div class="meta">Seit Kauf</div><div class="kpi ${tone(d.pl)}">${signNum(d.pl)} <span class="small">(${signPct(d.plPct)})</span></div></div>
       <div><div class="meta">Heute</div><div class="kpi ${tone(d.day)}">${signNum(d.day)} <span class="small">(${signPct(d.dayPct)})</span></div></div>
     </div>
+    <div class="depot-chart">
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span class="small muted">Verlauf ${chg != null ? `<b class="${tone(chg)}">${signPct(chg)}</b>` : ''}</span>
+        <div class="seg sm">${DEPOT_RANGES.map(([k]) => `<button data-depot="${k}" class="${dr[0] === k ? 'on' : ''}">${k}</button>`).join('')}</div></div>
+      ${ser ? spark(ser.map(p => p.v), { w: 320, h: 70 }) : '<div class="skel" style="height:70px;width:100%;margin-top:6px;border-radius:10px"></div>'}
+    </div>
     <div class="alloc">${d.pos.map(p => `<i style="width:${d.total ? p.value / d.total * 100 : 0}%;background:hsl(${hue(p.sym)} 55% 52%)" title="${esc(p.sym)}"></i>`).join('')}</div>
-    <div class="row small muted" style="gap:12px;margin-top:6px;flex-wrap:wrap">${d.pos.map(p => `<span data-open="${esc(p.sym)}" role="link" style="cursor:pointer"><i class="dot" style="background:hsl(${hue(p.sym)} 55% 52%)"></i>${esc(shortName(p.sym, S().quotes[p.sym]))} ${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0%</span>`).join('')}</div>
+    ${full ? `<div class="pos-list">${d.pos.map(p => { const pl = p.cost ? (p.value - p.cost) / p.cost * 100 : null; return `<div class="pos" data-open="${esc(p.sym)}" role="link" tabindex="0">
+        <i class="dot" style="background:hsl(${hue(p.sym)} 55% 52%)"></i>
+        <div class="sname"><b>${esc(shortName(p.sym, Q[p.sym]))}</b><span class="muted small">${fmtNum(p.qty, p.qty % 1 ? 2 : 0)} Stk · ${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0%</span></div>
+        <div class="sval"><b>${fmtNum(p.value)}\u00a0${d.cur}</b><span class="small ${tone(pl)}">${signPct(pl)}</span></div></div>`; }).join('')}</div>`
+    : `<div class="row small muted" style="gap:12px;margin-top:6px;flex-wrap:wrap">${d.pos.map(p => `<span data-open="${esc(p.sym)}" role="link" style="cursor:pointer"><i class="dot" style="background:hsl(${hue(p.sym)} 55% 52%)"></i>${esc(shortName(p.sym, Q[p.sym]))} ${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0%</span>`).join('')}</div>`}
   </section>`;
+}
+// Kacheln: Farbe zeigt auf einen Blick, wie stark sich jeder Wert bewegt hat
+function heatmap(list, r) {
+  const scale = { d: 3, w: 6, m: 10, y: 30 }[r] || 3, Q = S().quotes;
+  return `<div class="heat">${list.map(sym => {
+    const q = Q[sym], p = pctOf(q, r), a = p == null ? 0 : Math.min(1, Math.abs(p) / scale);
+    return `<div class="htile ${tone(p)} ${a > 0.45 ? 'strong' : ''}" style="--a:${Math.round(14 + a * 76)}%" data-open="${esc(sym)}" role="link" tabindex="0">
+      <b>${esc(shortName(sym, q))}</b><span class="hp">${signPct(p)}</span><span class="hv">${q ? money(q.price, sym) : 'Kurs folgt'}</span></div>`;
+  }).join('')}</div>`;
 }
 
 function newsList(items, n) {
@@ -287,14 +325,15 @@ function watchTab() {
       ${s.watchlist.length ? `<div class="wl-tools">
         <div class="seg sm">${RANGES.map(([k, l]) => `<button data-range="${k}" class="${pf.range === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <span class="spacer"></span>
+        ${editMode ? '' : `<button class="icon-btn" data-layout aria-label="${pf.layout === 'tiles' ? 'Als Liste' : 'Als Kacheln'}">${icon(pf.layout === 'tiles' ? 'note' : 'grid', 18)}</button>`}
         ${editMode ? '' : `<button class="btn plain sm" data-sortmenu aria-label="Sortieren: ${esc(sortLabel)}">${icon('shuffle', 15)} <span class="hide-xs">${esc(sortLabel.split(' ')[0])}</span></button>`}
-        <button class="btn ${editMode ? '' : 'plain'} sm" data-edit>${editMode ? 'Fertig' : `${icon('edit', 15)} Bearbeiten`}</button>
+        <button class="btn ${editMode ? '' : 'plain'} sm" data-edit aria-label="Bearbeiten">${editMode ? 'Fertig' : `${icon('edit', 15)}<span class="hide-xs"> Bearbeiten</span>`}</button>
       </div>
       ${editMode ? '<p class="small muted" style="margin:0 0 6px">Reihenfolge mit den Pfeilen ändern, mit dem Papierkorb entfernen.</p>' : breadthHtml(s.watchlist, pf.range)}` : ''}
-      <div class="slist">${s.watchlist.length ? (editMode ? s.watchlist : list).map((x, i, a) => row(x, pf.range, { edit: editMode, i, n: a.length })).join('') : empty}</div>
+      ${s.watchlist.length && !editMode && pf.layout === 'tiles' ? heatmap(list, pf.range) : `<div class="slist">${s.watchlist.length ? (editMode ? s.watchlist : list).map((x, i, a) => row(x, pf.range, { edit: editMode, i, n: a.length })).join('') : empty}</div>`}
       ${s.watchlist.length && !editMode ? '<p class="small muted" style="margin:10px 0 0">Tippe auf eine Aktie für Chart und News. Lange drücken öffnet das Schnellmenü, ein Tipp auf die Prozentzahl wechselt den Zeitraum.</p>' : ''}
     </section>
-    ${editMode ? '' : `<div style="margin-bottom:14px">${suggestHtml()}</div>${depotCard()}`}
+    ${editMode ? '' : `<div style="margin-bottom:14px">${suggestHtml()}</div>${depotCard({ full: true })}`}
     </div>`;
 }
 
@@ -363,36 +402,87 @@ function chartData(sym, range) {
 let chartState = null;
 const clampX = x => Math.min(90, Math.max(10, x));
 const RANGE_FIELD = { '1T': 'pct', '1W': 'weekPct', '1M': 'monthPct', '6M': 'sixMPct', '1J': 'yearPct' };
+// Vergleichswert: deutsche Werte mit dem DAX, US-Werte mit dem S&P 500, Krypto mit Bitcoin
+export function benchOf(sym) {
+  const Q = S().quotes, k = kindOf(sym);
+  const spx = Q['^GSPC'] ? '^GSPC' : 'SPY';
+  if (sym === '^GDAXI') return spx;
+  if (sym === '^GSPC' || sym === 'SPY') return '^GDAXI';
+  if (k === 'CRYPTO') return sym === 'BTC-USD' ? spx : 'BTC-USD';
+  if (/\.(DE|F|AS|PA|MI)$/.test(sym) || sym === '^STOXX50E') return '^GDAXI';
+  return spx;
+}
+const BENCH_NAME = { '^GDAXI': 'DAX', '^GSPC': 'S&P 500', SPY: 'S&P 500', 'BTC-USD': 'Bitcoin' };
+// gleitender Durchschnitt über n Punkte, als Zeit → Wert
+function smaMap(o, n) {
+  const m = new Map();
+  if (!o?.c || o.c.length < n) return m;
+  let sum = 0;
+  for (let i = 0; i < o.c.length; i++) { sum += o.c[i]; if (i >= n) sum -= o.c[i - n]; if (i >= n - 1) m.set(o.t[i] * 864e5, sum / n); }
+  return m;
+}
+function maLines(sym, range, pts) {
+  const h = historyNow(sym);
+  if (!h || !['6M', '1J', '5J'].includes(range) || pts.some(p => p.t == null)) return [];
+  const src = range === '5J' ? h.y5 : h.y1;
+  const defs = range === '5J' ? [[10, 'Ø 10 Wochen', 'ma1'], [40, 'Ø 40 Wochen', 'ma2']] : [[50, 'Ø 50 Tage', 'ma1'], [200, 'Ø 200 Tage', 'ma2']];
+  return defs.map(([n, label, cls]) => { const m = smaMap(src, n); return { label, cls, vals: pts.map(p => m.get(p.t) ?? null) }; })
+    .filter(l => l.vals.filter(v => v != null).length > 2);
+}
 function chartHtml(sym, range) {
   const { pts, base, fine } = chartData(sym, range);
-  const W = 600, H = 220;
+  const W = 600, H = 220, pf = prefs();
   if (!pts) {
     const waiting = ['1M', '6M', '1J', '5J'].includes(range) && !historyNow(sym);
     chartState = null;
     return `<div class="chart-empty">${waiting ? '<span class="skel" style="height:100%;width:100%;border-radius:12px"></span>' : `<span class="muted small">${range === '1T' ? 'Für heute gibt es noch keinen Tagesverlauf. Er kommt mit dem nächsten Update.' : 'Für diesen Zeitraum gibt es noch keine Daten.'}</span>`}</div>`;
   }
   const vals = pts.map(p => p.v);
-  const lo = Math.min(...vals, range === '1T' ? base : Infinity), hi = Math.max(...vals, range === '1T' ? base : -Infinity);
+  // Vergleich: beide Linien in Prozent ab Beginn des Zeitraums
+  let bench = null, benchPct = null;
+  if (pf.cmp && pts[0].t != null) {
+    bench = benchOf(sym);
+    const bd = bench !== sym ? chartData(bench, range) : null;
+    if (bd?.pts && bd.pts[0].t != null) {
+      let j = 0;
+      const aligned = pts.map(p => { while (j + 1 < bd.pts.length && bd.pts[j + 1].t <= p.t) j++; return bd.pts[j].v; });
+      const bb = range === '1T' ? bd.base : aligned[0];
+      benchPct = aligned.map(v => (v - bb) / bb * 100);
+    } else bench = null;
+  }
+  const cmp = !!benchPct;
+  const main = cmp ? vals.map(v => (v - base) / base * 100) : vals;
+  const mas = !cmp && pf.ma ? maLines(sym, range, pts) : [];
+  const all = [...main, ...(benchPct || []), ...mas.flatMap(m => m.vals.filter(v => v != null))];
+  if (range === '1T') all.push(cmp ? 0 : base);
+  const lo = Math.min(...all), hi = Math.max(...all);
   const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.01 || 1;
   const y0 = lo - pad, y1 = hi + pad;
   const X = i => i / (pts.length - 1) * W, Y = v => H - (v - y0) / (y1 - y0) * H;
-  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p.v).toFixed(1)}`).join('');
+  const path = arr => { let d = '', pen = false; arr.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; pen = true; }); return d; };
+  const line = path(main);
   const last = vals[vals.length - 1], up = last >= base;
-  chartState = { sym, range, pts, base, fine, X: i => X(i) / W * 100, Y: v => Y(v) / H * 100 };
+  chartState = { sym, range, pts, base, fine, benchPct, bench, X: i => X(i) / W * 100, Yi: i => Y(main[i]) / H * 100 };
   const iHi = vals.indexOf(Math.max(...vals)), iLo = vals.indexOf(Math.min(...vals));
   const lbl = (t, first) => t == null ? (first ? 'Anfang' : 'Heute') : range === '1T' ? fmtTime(t) : range === '1W' ? fmtDay(t, false) : fmtDay(t);
-  return `<div class="chart ${up ? 'up' : 'down'}">
+  const baseY = range === '1T' ? Y(cmp ? 0 : base) : cmp ? Y(0) : null;
+  const legend = cmp ? `<div class="chart-legend small"><span><i class="lg-main"></i>${esc(shortName(sym, S().quotes[sym]))} <b class="${tone(main[main.length - 1])}">${signPct(main[main.length - 1])}</b></span><span><i class="lg-bench"></i>${esc(BENCH_NAME[bench] || bench)} <b class="${tone(benchPct[benchPct.length - 1])}">${signPct(benchPct[benchPct.length - 1])}</b></span></div>`
+    : mas.length ? `<div class="chart-legend small">${mas.map(m => `<span><i class="lg-${m.cls}"></i>${m.label}</span>`).join('')}</div>` : '';
+  return `<div class="chart ${up ? 'up' : 'down'}${cmp ? ' cmp' : ''}">
     <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-      <defs><linearGradient id="cg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+      <defs><linearGradient id="cg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity="${cmp ? '.12' : '.28'}"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
       <path d="${line}L${W},${H}L0,${H}Z" fill="url(#cg)"/>
-      ${range === '1T' ? `<line x1="0" x2="${W}" y1="${Y(base).toFixed(1)}" y2="${Y(base).toFixed(1)}" class="chart-base" vector-effect="non-scaling-stroke"/>` : ''}
+      ${baseY != null ? `<line x1="0" x2="${W}" y1="${baseY.toFixed(1)}" y2="${baseY.toFixed(1)}" class="chart-base" vector-effect="non-scaling-stroke"/>` : ''}
+      ${mas.map(m => `<path d="${path(m.vals)}" class="chart-ma ${m.cls}" fill="none" vector-effect="non-scaling-stroke"/>`).join('')}
+      ${cmp ? `<path d="${path(benchPct)}" class="chart-bench" fill="none" vector-effect="non-scaling-stroke"/>` : ''}
       <path d="${line}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
     </svg>
-    <span class="chart-mark hi" style="left:${clampX(chartState.X(iHi))}%;top:${chartState.Y(vals[iHi])}%">${fmtPx(vals[iHi])}</span>
-    <span class="chart-mark lo" style="left:${clampX(chartState.X(iLo))}%;top:${chartState.Y(vals[iLo])}%">${fmtPx(vals[iLo])}</span>
-    <i class="chart-x" hidden></i><i class="chart-dot" style="left:100%;top:${chartState.Y(last)}%"></i>
+    ${cmp ? '' : `<span class="chart-mark hi" style="left:${clampX(chartState.X(iHi))}%;top:${Y(vals[iHi]) / H * 100}%">${fmtPx(vals[iHi])}</span>
+    <span class="chart-mark lo" style="left:${clampX(chartState.X(iLo))}%;top:${Y(vals[iLo]) / H * 100}%">${fmtPx(vals[iLo])}</span>`}
+    <i class="chart-x" hidden></i><i class="chart-dot" style="left:100%;top:${chartState.Yi(pts.length - 1)}%"></i>
   </div>
-  <div class="chart-axis small muted"><span>${esc(lbl(pts[0].t, true))}</span>${range === '1T' ? `<span>Vortag ${fmtPx(base)}</span>` : ''}<span>${esc(lbl(pts[pts.length - 1].t, false))}</span></div>`;
+  <div class="chart-axis small muted"><span>${esc(lbl(pts[0].t, true))}</span>${range === '1T' && !cmp ? `<span>Vortag ${fmtPx(base)}</span>` : ''}<span>${esc(lbl(pts[pts.length - 1].t, false))}</span></div>
+  ${legend}`;
 }
 function readout(sym, range, i = null) {
   const q = S().quotes[sym], c = chartState?.sym === sym && chartState.range === range ? chartState : null;
@@ -405,7 +495,8 @@ function readout(sym, range, i = null) {
   }
   const pt = c.pts[i], p = c.base ? (pt.v - c.base) / c.base * 100 : null;
   const when = pt.t == null ? '' : c.fine ? (range === '1T' ? `${fmtTime(pt.t)} Uhr` : `${fmtDay(pt.t, false)}, ${fmtTime(pt.t)}`) : fmtDay(pt.t);
-  return `<b class="${tone(p)}">${signPct(p)}</b> <span class="muted">${esc(when)}</span>`;
+  const bp = c.benchPct ? ` <span class="muted">· ${esc(BENCH_NAME[c.bench] || c.bench)}</span> <b class="${tone(c.benchPct[i])}">${signPct(c.benchPct[i])}</b>` : '';
+  return `<b class="${tone(p)}">${signPct(p)}</b>${bp} <span class="muted">${esc(when)}</span>`;
 }
 function bindChart(el, sym) {
   const wrap = el.querySelector('.chart');
@@ -418,17 +509,16 @@ function bindChart(el, sym) {
     const r = wrap.getBoundingClientRect();
     const i = Math.max(0, Math.min(c.pts.length - 1, Math.round((e.clientX - r.left) / r.width * (c.pts.length - 1))));
     if (i === lastI) return; lastI = i;
-    const v = c.pts[i].v;
     cx.hidden = false; cx.style.left = `${c.X(i)}%`;
-    dot.style.left = `${c.X(i)}%`; dot.style.top = `${c.Y(v)}%`;
+    dot.style.left = `${c.X(i)}%`; dot.style.top = `${c.Yi(i)}%`;
     wrap.classList.add('scrub');
-    px.textContent = money(v, sym);
+    px.textContent = money(c.pts[i].v, sym);
     rd.innerHTML = readout(sym, range, i);
   };
   const reset = () => {
     const c = chartState; if (!c) return; lastI = -1;
     cx.hidden = true; wrap.classList.remove('scrub');
-    dot.style.left = '100%'; dot.style.top = `${c.Y(c.pts[c.pts.length - 1].v)}%`;
+    dot.style.left = '100%'; dot.style.top = `${c.Yi(c.pts.length - 1)}%`;
     px.textContent = money(S().quotes[sym]?.price ?? c.pts[c.pts.length - 1].v, sym);
     rd.innerHTML = readout(sym, range);
   };
@@ -446,6 +536,23 @@ function perfGrid(sym) {
   return `<div class="perf">${cells.map(([l, v]) => `<div class="perf-c ${tone(v)}"><span class="meta">${l}</span><b>${signPct(v)}</b></div>`).join('')}</div>`;
 }
 
+// Risiko aus dem Jahresverlauf: Schwankung (annualisiert), größter Rückgang, 200-Tage-Linie
+function riskStats(sym) {
+  const h = historyNow(sym), q = S().quotes[sym];
+  const c = h?.y1?.c, t = h?.y1?.t;
+  if (!c || c.length < 30) return null;
+  const rets = [];
+  for (let i = 1; i < c.length; i++) if (c[i - 1] > 0 && c[i] > 0) rets.push(Math.log(c[i] / c[i - 1]));
+  const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
+  const sd = Math.sqrt(rets.reduce((a, b) => a + (b - mean) ** 2, 0) / (rets.length - 1));
+  const perYear = rets.length / Math.max(0.25, (t[t.length - 1] - t[0]) / 365);
+  let peak = c[0], dd = 0;
+  for (const v of c) { peak = Math.max(peak, v); dd = Math.min(dd, (v - peak) / peak); }
+  const n = Math.min(200, c.length), ma200 = c.slice(-n).reduce((a, b) => a + b, 0) / n;
+  return { vol: sd * Math.sqrt(perYear) * 100, dd: dd * 100, ma200, maN: n, vsMa: q ? (q.price - ma200) / ma200 * 100 : null };
+}
+const volWord = v => v < 15 ? 'ruhig' : v < 30 ? 'normal' : v < 50 ? 'lebhaft' : 'sehr stark';
+
 function statsHtml(sym) {
   const q = S().quotes[sym];
   if (!q) return '';
@@ -453,7 +560,7 @@ function statsHtml(sym) {
   const fromHi = q.high52 ? (q.price - q.high52) / q.high52 * 100 : null;
   const dayRng = q.dayHigh && q.dayLow && q.dayHigh > q.dayLow ? Math.min(100, Math.max(0, (q.price - q.dayLow) / (q.dayHigh - q.dayLow) * 100)) : null;
   const k = (l, v) => v == null || v === '' ? '' : `<div><span class="meta">${l}</span><b>${v}</b></div>`;
-  const u = uni(sym);
+  const u = uni(sym), rs = riskStats(sym);
   return `${dayRng != null ? `<div class="meta">Tagesspanne</div>
       <div class="range52 day"><i style="left:${dayRng}%"></i></div>
       <div class="row small muted" style="justify-content:space-between;margin-bottom:10px"><span>Tief ${fmtPx(q.dayLow)}</span><span>Hoch ${fmtPx(q.dayHigh)}</span></div>` : ''}
@@ -467,7 +574,11 @@ function statsHtml(sym) {
       ${k('Börse', exch(q.exchange) ? esc(exch(q.exchange)) : null)}
       ${k('Währung', isPoints(sym) ? 'Punkte' : esc(q.currency || quoteCur(sym)))}
       ${k('Art', esc([KIND[kindOf(sym)] || '', u?.sector && !['ETF', 'Krypto', 'Index', 'Rohstoffe', 'Devisen'].includes(u.sector) ? u.sector : ''].filter(Boolean).join(' · ')))}
-    </div>`;
+      ${rs ? `${k('Schwankung (1 Jahr)', `${fmtNum(rs.vol, 0)}\u00a0% <span class="muted small" style="font-weight:500">${volWord(rs.vol)}</span>`)}
+      ${k('Größter Rückgang (1 Jahr)', `<span class="down">${signPct(rs.dd)}</span>`)}
+      ${k(`Ø ${rs.maN} Tage`, `${fmtPx(rs.ma200)} <span class="small ${tone(rs.vsMa)}">${signPct(rs.vsMa)}</span>`)}` : ''}
+    </div>
+    ${rs ? '<p class="small muted" style="margin:10px 0 0">Schwankung: wie stark der Kurs im letzten Jahr typischerweise hoch und runter ging (pro Jahr hochgerechnet). Größter Rückgang: tiefster Fall von einem Hoch aus.</p>' : ''}`;
 }
 
 function holdForm(sym) {
@@ -486,6 +597,7 @@ function holdForm(sym) {
       <h3 class="small" style="margin:14px 0 6px">${icon('bell', 14)} Kursalarm</h3>
       <div class="frow"><label class="field"><span>Über (${cur})</span><input name="above" type="number" step="any" min="0" inputmode="decimal" value="${val('above', al.above)}" placeholder="${q ? (Math.round(q.price * 105) / 100) : ''}"></label>
         <label class="field"><span>Unter (${cur})</span><input name="below" type="number" step="any" min="0" inputmode="decimal" value="${val('below', al.below)}" placeholder="${q ? (Math.round(q.price * 95) / 100) : ''}"></label></div>
+      ${q ? `<div class="chips qa-chips">${[-10, -5, 5, 10].map(p => `<button type="button" class="chip" data-qa="${p}">${p > 0 ? '+' : '−'}${Math.abs(p)}\u00a0%</button>`).join('')}</div>` : ''}
       <p class="small muted" style="margin:4px 0 0">Du bekommst eine Mitteilung, sobald der Kurs die Marke erreicht (beim nächsten Update, solange die App offen ist).</p>
       <div class="actions"><span class="spacer"></span><button class="btn">Speichern</button></div>
     </form>`;
@@ -510,11 +622,14 @@ function detail(sym) {
   const sim = similar(sym);
   const u = uni(sym);
   const eur = q && !isPoints(sym) && quoteCur(sym) !== 'EUR' ? toEur(q.price, quoteCur(sym)) : null;
+  const nav = stepNav(sym);
+  const ma = ['6M', '1J', '5J'].includes(range);
   const chart = q ? chartHtml(sym, range) : ''; // zuerst, damit die Anzeige darüber die Chartdaten kennt
   return `<a class="back" href="#/stocks" data-back>${icon('left', 20)} ${backLbl}</a>
     <div class="sd-head">
       ${logo(sym, 'lg')}
       <div class="sd-title"><h1>${esc(shortName(sym, q))}</h1><span class="muted small">${esc([sym, exch(q?.exchange), KIND[kindOf(sym)], u?.sector && !['ETF', 'Krypto', 'Index', 'Rohstoffe', 'Devisen'].includes(u.sector) ? u.sector : ''].filter(Boolean).join(' · '))}</span></div>
+      ${nav.prev || nav.next ? `<div class="sd-nav"><button class="icon-btn" data-step="${esc(nav.prev || '')}" ${nav.prev ? '' : 'disabled'} aria-label="Vorheriger Wert">${icon('left', 18)}</button><button class="icon-btn" data-step="${esc(nav.next || '')}" ${nav.next ? '' : 'disabled'} aria-label="Nächster Wert">${icon('right', 18)}</button></div>` : ''}
       <button class="icon-btn lg star-btn ${inList ? 'on' : ''}" data-star aria-pressed="${inList}" aria-label="${inList ? 'Aus der Watchlist entfernen' : 'Zur Watchlist hinzufügen'}">${icon('star', 22)}</button>
     </div>
     ${q ? `<div class="sd-price"><span id="sd-px">${money(q.price, sym)}</span></div>
@@ -524,9 +639,14 @@ function detail(sym) {
     ${q ? `<section class="card sd-chart" style="margin-top:12px">
       <div id="sd-chart-box">${chart}</div>
       <div class="seg full sm" style="margin-top:10px">${CHART_RANGES.map(r => `<button data-crange="${r}" class="${range === r ? 'on' : ''}">${r}</button>`).join('')}</div>
+      <div class="chart-tools">
+        <button class="chip ${pf.cmp ? 'on' : ''}" data-ctoggle="cmp" aria-pressed="${!!pf.cmp}">${icon('chart', 13)} Vergleich mit ${esc(BENCH_NAME[benchOf(sym)] || benchOf(sym))}</button>
+        <button class="chip ${pf.ma && !pf.cmp ? 'on' : ''}" data-ctoggle="ma" aria-pressed="${!!pf.ma}" ${ma ? '' : 'hidden'}>${icon('trend', 13)} Durchschnittslinien</button>
+      </div>
     </section>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('trend', 'green')}Entwicklung</h2></div><div id="sd-perf">${perfGrid(sym)}</div></section>
-    <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('chart', 'blue')}Kennzahlen</h2></div>${statsHtml(sym)}</section>` : ''}
+    <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('chart', 'blue')}Kennzahlen</h2></div><div id="sd-stats">${statsHtml(sym)}</div></section>
+    <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('sparkle', 'amber')}Was wäre wenn …</h2></div><div id="sd-whatif">${whatIf(sym)}</div></section>` : ''}
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('wallet', 'green')}Mein Bestand</h2>${inList ? '' : `<button class="btn ghost sm" data-add="${esc(sym)}">${icon('plus', 15)} Watchlist</button>`}</div>${holdForm(sym)}</section>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('note', 'blue')}News zu ${esc(shortName(sym, q))}</h2></div>
       <div id="sd-news">${newsList(news, 6) || `<div class="empty">${stockNewsNow() && Object.keys(stockNewsNow()).length ? 'Gerade keine aktuellen Meldungen.' : 'News werden geladen …'}</div>`}</div></section>
@@ -534,17 +654,79 @@ function detail(sym) {
       <div class="slist">${sim.map(x => row(x, 'd', { add: true })).join('')}</div></section>` : ''}`;
 }
 
+// Auf dem Kopf der Seite nach links/rechts wischen: nächster/vorheriger Wert
+function bindSwipe(el) {
+  const head = el.querySelector('.sd-head'); if (!head) return;
+  let x0 = null, y0 = 0;
+  const zone = [head, el.querySelector('.sd-price'), el.querySelector('.sd-sub')].filter(Boolean);
+  zone.forEach(z => {
+    z.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    z.addEventListener('touchend', e => {
+      if (x0 == null) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+      if (Math.abs(dx) < 70 || Math.abs(dy) > 45) return;
+      const nav = stepNav(routeSym()), to = dx < 0 ? nav.next : nav.prev;
+      if (to) { navigator.vibrate?.(6); replaceRoute(detailHref(to)); }
+    });
+  });
+}
+function redrawChart(el, sym) {
+  const box = el.querySelector('#sd-chart-box'); if (!box) return;
+  const r = el.querySelector('[data-crange].on')?.dataset.crange || prefs().chart;
+  box.innerHTML = chartHtml(sym, r);
+  el.querySelector('#sd-read').innerHTML = readout(sym, r);
+  el.querySelector('#sd-px').textContent = money(S().quotes[sym].price, sym);
+  const ma = el.querySelector('[data-ctoggle="ma"]'); if (ma) { ma.hidden = !['6M', '1J', '5J'].includes(r); ma.classList.toggle('on', !!prefs().ma && !prefs().cmp); }
+  const cmp = el.querySelector('[data-ctoggle="cmp"]'); if (cmp) cmp.classList.toggle('on', !!prefs().cmp);
+  bindChart(el, sym);
+}
+
+// Vorheriger/nächster Wert in der Reihenfolge der Watchlist
+function stepNav(sym) {
+  const pf = prefs(), list = sortedWatch(pf.range, pf.sort), i = list.indexOf(sym);
+  if (i < 0) return {};
+  return { prev: list[i - 1] || null, next: list[i + 1] || null };
+}
+
+// „Was wäre wenn“: Betrag vor x Monaten investiert → heute
+let wiAmt = 1000, wiPer = '1J';
+const WI = [['1M', 30, '1 Monat'], ['6M', 182, '6 Monaten'], ['1J', 365, '1 Jahr'], ['5J', 1826, '5 Jahren']];
+function whatIf(sym) {
+  const q = S().quotes[sym], h = historyNow(sym);
+  if (!q) return '';
+  const per = WI.find(w => w[0] === wiPer) || WI[2];
+  const src = per[0] === '5J' ? h?.y5 : h?.y1;
+  let then = null, when = null;
+  if (src?.c?.length > 1) {
+    const cut = src.t[src.t.length - 1] - per[1];
+    for (let i = 0; i < src.t.length; i++) if (src.t[i] <= cut || i === 0) { then = src.c[i]; when = src.t[i] * 864e5; }
+  } else if (per[0] === '1M' && q.monthPct != null) then = q.price / (1 + q.monthPct / 100);
+  else if (per[0] === '1J' && q.yearPct != null) then = q.price / (1 + q.yearPct / 100);
+  const cur = isPoints(sym) ? '€' : curSym(quoteCur(sym));
+  const chips = `<div class="chips">${WI.map(([k, , l]) => `<button class="chip ${k === per[0] ? 'on' : ''}" data-wi="${k}">vor ${l}</button>`).join('')}</div>`;
+  if (!then) return `${chips}<div class="empty">${h ? 'Für diesen Zeitraum fehlen Daten.' : 'Wird geladen …'}</div>`;
+  const now = wiAmt * q.price / then, diff = now - wiAmt, pct = (q.price / then - 1) * 100;
+  return `${chips}
+    <div class="wi">
+      <label class="field wi-amt"><span>Betrag (${cur})</span><input id="wi-amt" type="number" min="1" step="any" inputmode="decimal" value="${wiAmt}"></label>
+      <div class="wi-res"><span class="meta">Heute wert</span><b class="${tone(diff)}" id="wi-now">${fmtNum(now)}\u00a0${cur}</b><span class="small ${tone(diff)}" id="wi-diff">${signNum(diff)}\u00a0${cur} (${signPct(pct)})</span></div>
+    </div>
+    <p class="small muted" style="margin:8px 0 0">Gekauft ${when ? `am ${fmtDay(when)} ` : ''}zu ${money(then, sym)}. Nur Kursentwicklung, ohne Dividenden, Gebühren und Währungsschwankungen.</p>`;
+}
+
 // Nachladen für die Detailseite (Historie, News) und nur die betroffenen Teile neu zeichnen
 function loadDetailData(sym) {
   const el = viewEl;
   const stillHere = () => routeSym() === sym && viewEl === el && el.isConnected;
-  if (!historyNow(sym)) loadHistory(sym).then(() => {
+  const bench = benchOf(sym);
+  if (!historyNow(sym) || !historyNow(bench)) Promise.all([loadHistory(sym), loadHistory(bench)]).then(() => {
     if (!stillHere()) return;
-    const box = el.querySelector('#sd-chart-box');
-    if (box) { const r = el.querySelector('[data-crange].on')?.dataset.crange || prefs().chart; box.innerHTML = chartHtml(sym, r); el.querySelector('#sd-read').innerHTML = readout(sym, r); bindChart(el, sym); }
+    redrawChart(el, sym);
     const perf = el.querySelector('#sd-perf'); if (perf) perf.innerHTML = perfGrid(sym);
+    const st = el.querySelector('#sd-stats'); if (st) st.innerHTML = statsHtml(sym);
+    const wi = el.querySelector('#sd-whatif'); if (wi) wi.innerHTML = whatIf(sym);
   });
-  else loadHistory(sym);
+  else { loadHistory(sym); loadHistory(bench); }
   loadStockNews().then(() => {
     if (!stillHere()) return;
     const n = el.querySelector('#sd-news');
@@ -559,6 +741,7 @@ export function render(el) {
     el.innerHTML = detail(sym);
     bind(el);
     bindChart(el, sym);
+    bindSwipe(el);
     loadDetailData(sym);
     return;
   }
@@ -567,6 +750,8 @@ export function render(el) {
   const body = pf.tab === 'watch' ? watchTab() : pf.tab === 'discover' ? discoverTab() : pf.tab === 'news' ? newsTab() : overview();
   el.innerHTML = head() + tabs + body;
   bind(el);
+  const held = Object.keys(S().holdings || {}).filter(k => S().holdings[k].qty > 0 && !historyNow(k));
+  if (held.length && ['overview', 'watch'].includes(pf.tab)) Promise.all(held.map(loadHistory)).then(() => { if (viewEl === el && el.isConnected && !routeSym() && held.some(k => historyNow(k))) refresh(); });
   if (!Object.keys(stockNewsNow()).length) loadStockNews().then(d => { if (d && Object.keys(d.items || {}).length && viewEl === el && el.isConnected && !routeSym() && ['news', 'overview'].includes(prefs().tab)) refresh(); });
 }
 
@@ -636,6 +821,8 @@ function bind(el) {
     const cur = prefs().sort;
     actionMenu('Sortieren', SORTS.map(([k, l]) => [k, icon(k === cur ? 'check' : 'shuffle', 20), l]), k => { prefs().sort = k; save({ touch: false }); refresh(); });
   });
+  on(el, 'click', '[data-layout]', () => { const p = prefs(); p.layout = p.layout === 'tiles' ? 'list' : 'tiles'; save({ touch: false }); refresh(); });
+  on(el, 'click', '[data-depot]', (e, t) => { prefs().depot = t.dataset.depot; save({ touch: false }); refresh(); });
   on(el, 'click', '[data-edit]', () => { editMode = !editMode; refresh(); });
   on(el, 'click', '[data-mv]', (e, t) => { e.stopPropagation(); moveSym(t.dataset.sym, Number(t.dataset.mv)); });
   on(el, 'click', '[data-rmw]', (e, t) => { e.stopPropagation(); removeSym(t.dataset.rmw); });
@@ -682,11 +869,33 @@ function bind(el) {
     const r = t.dataset.crange;
     prefs().chart = r; save({ touch: false });
     el.querySelectorAll('[data-crange]').forEach(b => b.classList.toggle('on', b === t));
-    el.querySelector('#sd-chart-box').innerHTML = chartHtml(sym, r);
-    el.querySelector('#sd-read').innerHTML = readout(sym, r);
-    el.querySelector('#sd-px').textContent = money(S().quotes[sym].price, sym);
-    bindChart(el, sym);
+    redrawChart(el, sym);
     if (['1M', '6M', '1J', '5J'].includes(r) && !historyNow(sym)) loadDetailData(sym);
+  });
+  on(el, 'click', '[data-ctoggle]', (e, t) => {
+    const sym = routeSym(); if (!sym) return;
+    const p = prefs(), k = t.dataset.ctoggle;
+    p[k] = !p[k]; if (k === 'cmp' && p.cmp) p.ma = false; if (k === 'ma' && p.ma) p.cmp = false;
+    save({ touch: false });
+    redrawChart(el, sym);
+    if (p.cmp && !historyNow(benchOf(sym))) loadDetailData(sym);
+  });
+  on(el, 'click', '[data-step]', (e, t) => { if (t.dataset.step) replaceRoute(detailHref(t.dataset.step)); });
+  on(el, 'click', '[data-wi]', (e, t) => { const sym = routeSym(); if (!sym) return; wiPer = t.dataset.wi; el.querySelector('#sd-whatif').innerHTML = whatIf(sym); });
+  on(el, 'input', '#wi-amt', (e, t) => {
+    const sym = routeSym(), v = parseFloat(String(t.value).replace(',', '.'));
+    if (!sym || !(v > 0)) return;
+    wiAmt = v;
+    const tmp = document.createElement('div'); tmp.innerHTML = whatIf(sym);
+    for (const id of ['wi-now', 'wi-diff']) { const a = el.querySelector('#' + id), b = tmp.querySelector('#' + id); if (a && b) { a.outerHTML = b.outerHTML; } }
+  });
+  on(el, 'click', '[data-qa]', (e, t) => {
+    const sym = routeSym(), q = S().quotes[sym]; if (!q) return;
+    const p = Number(t.dataset.qa), name = p > 0 ? 'above' : 'below';
+    const v = Math.round(q.price * (1 + p / 100) * 100) / 100;
+    const inp = el.querySelector(`[data-hold-form] input[name=${name}]`); inp.value = v;
+    (drafts[sym] ||= {})[name] = String(v);
+    inp.classList.add('flash'); setTimeout(() => inp.classList.remove('flash'), 600);
   });
   on(el, 'input', '[data-hold-form] input', (e, t) => { const sym = routeSym(); if (sym) (drafts[sym] ||= {})[t.name] = t.value; });
   on(el, 'submit', '[data-hold-form]', e => {

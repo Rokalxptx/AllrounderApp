@@ -131,6 +131,8 @@ const trail = [];
 const scrollMemo = {};
 const routeKey = () => location.hash || '#/';
 // woher kam man auf die aktuelle Seite? (funktioniert auch beim ersten Zeichnen, bevor der Verlauf ergänzt ist)
+// Seite ersetzen statt neu anlegen (z. B. nächste Aktie): Zurück führt dann weiter zur Liste
+export function replaceRoute(h) { if (trail[trail.length - 1] === routeKey()) trail.pop(); location.replace(h); }
 export const cameFrom = () => (trail[trail.length - 1] === routeKey() ? trail[trail.length - 2] : trail[trail.length - 1]) || null;
 window.addEventListener('scroll', () => {
   scrollMemo[routeKey()] = window.scrollY;
@@ -348,8 +350,11 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17q';
+const APP_VERSION = '2026.12.18a';
 const WHATS_NEW = [
+  ['chart', 'blue', 'Aktie gegen den Markt', 'Im Chart jeder Aktie „Vergleich mit DAX/S&P 500“ antippen: Du siehst sofort, ob sie besser oder schlechter als der Markt lief. Dazu Durchschnittslinien (50 und 200 Tage).'],
+  ['sparkle', 'amber', 'Was wäre wenn …', 'Auf jeder Aktienseite: Was wären 1.000 € (oder dein Betrag) heute wert, wenn du vor 1 Monat, 6 Monaten, 1 oder 5 Jahren gekauft hättest?'],
+  ['grid', 'green', 'Watchlist als Kacheln', 'Ein Tipp oben in der Watchlist zeigt alle Werte als farbige Kacheln: je kräftiger, desto größer die Bewegung. Auf einer Aktie nach links/rechts wischen springt zur nächsten.'],
   ['trend', 'green', 'Aktien komplett neu', 'Jede Aktie hat jetzt eine eigene Seite: großer Chart von 1 Tag bis 5 Jahre (mit dem Finger über den Chart fahren zeigt jeden Kurs), Entwicklung, Kennzahlen, dein Bestand und News genau zu diesem Wert.'],
   ['star', 'amber', 'Watchlist einfacher', 'Vorschläge passend zu deinen Werten mit einem Tipp hinzufügen, Mini-Charts für Tag, Woche, Monat und Jahr, Bearbeiten-Modus zum Sortieren und Entfernen.'],
   ['compass', 'blue', 'Entdecken', 'Über 100 Aktien, ETFs und Krypto nach Branche, dazu die Gewinner und Verlierer des Tages.'],

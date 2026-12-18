@@ -114,7 +114,8 @@ const hist = new Map();
 export const historyNow = sym => hist.get(sym)?.data || null;
 export function loadHistory(sym) {
   const c = hist.get(sym);
-  if (c && (c.data || c.p) && Date.now() - c.at < 30 * 60e3) return c.p || Promise.resolve(c.data);
+  // Erfolg 30 Min. merken, Fehlschlag 5 Min. (sonst würde jedes Neuzeichnen erneut laden)
+  if (c && Date.now() - c.at < (c.data ? 30 : 5) * 60e3) return c.p || Promise.resolve(c.data);
   const entry = { at: Date.now(), data: c?.data || null };
   entry.p = fetch(`data/history/${safeName(sym)}.json?t=${Math.floor(Date.now() / 1800e3)}`)
     .then(r => (r.ok ? r.json() : null)).catch(() => null)

@@ -960,3 +960,49 @@ a.btn { text-decoration: none; }
 .page-head.stk .sub { line-height: 1.45; }
 @media (max-width: 430px) { .srow:has(.add-btn, .added) .spark { display: none; } }
 .sub-upd { display: block; font-size: 12.5px; opacity: .85; }
+
+/* Aktien: Vergleich, Durchschnitte, Kacheln, Depot, Was-wäre-wenn */
+.sd-nav { display: flex; gap: 2px; }
+.sd-nav .icon-btn { width: 34px; height: 34px; background: var(--bg-2); }
+.chart-tools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.chart-tools .chip { cursor: pointer; border: 0; padding: 6px 11px; font-size: 12.5px; background: var(--bg-2); color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+.chart-tools .chip.on { background: var(--accent); color: #fff; }
+.chart-tools .chip[hidden] { display: none; }
+.chart-bench { stroke: var(--text); opacity: .55; stroke-width: 1.8; stroke-dasharray: 5 4; stroke-linejoin: round; }
+.chart-ma { stroke-width: 1.5; stroke-linejoin: round; opacity: .9; }
+.chart-ma.ma1 { stroke: #e5a400; } .chart-ma.ma2 { stroke: #7c5cff; }
+.chart-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; color: var(--muted); }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend i { display: inline-block; width: 16px; height: 0; border-top: 2.5px solid; }
+.chart-legend .lg-main { border-color: var(--accent); }
+.chart.up ~ .chart-legend .lg-main { border-color: var(--good); }
+.chart.down ~ .chart-legend .lg-main { border-color: var(--bad); }
+.chart-legend .lg-bench { border-top: 2px dashed var(--text); opacity: .6; }
+.chart-legend .lg-ma1 { border-color: #e5a400; } .chart-legend .lg-ma2 { border-color: #7c5cff; }
+.qa-chips { margin: 6px 0 0; }
+.qa-chips .chip { flex: none; }
+input.flash { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); transition: box-shadow .2s; }
+.wi { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; align-items: end; }
+.wi-amt { margin: 0; }
+.wi-res { display: flex; flex-direction: column; padding: 8px 12px; border-radius: 14px; background: var(--bg-2); min-width: 0; }
+.wi-res b { font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wi-res .meta { font-size: 12px; color: var(--muted); }
+.heat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+@media (min-width: 700px) { .heat { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.htile { border-radius: 14px; padding: 10px; min-height: 78px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; background: color-mix(in srgb, var(--muted) 14%, var(--bg-2)); min-width: 0; transition: transform .12s; }
+.htile:active { transform: scale(.96); }
+.htile.up { background: color-mix(in srgb, var(--good) var(--a), var(--bg-2)); }
+.htile.down { background: color-mix(in srgb, var(--bad) var(--a), var(--bg-2)); }
+.htile b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.htile .hp { font-size: 17px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.htile .hv { font-size: 11.5px; opacity: .8; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.htile.up:not(.strong) .hp { color: var(--good); } .htile.down:not(.strong) .hp { color: var(--bad); }
+.htile.strong { color: #fff; }
+.depot-chart { margin: 4px 0 12px; }
+.depot-chart .spark { width: 100%; height: 70px; margin-top: 6px; }
+.pos-list { margin-top: 10px; }
+.pos { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--line); cursor: pointer; }
+.pos .sval { min-width: 0; }
+:root[data-glass="on"] .wi-res, :root[data-glass="on"] .sd-nav .icon-btn, :root[data-glass="on"] .chart-tools .chip:not(.on) { background: color-mix(in srgb, var(--bg-2) 55%, transparent); }
+.sugg-px { flex-direction: column; align-items: flex-start; gap: 1px; }
+.sugg-px .small { font-weight: 600; }
