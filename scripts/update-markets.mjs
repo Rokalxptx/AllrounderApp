@@ -21,6 +21,7 @@ const readJson = async (f, d) => { try { return JSON.parse(await readFile(f, 'ut
 // ---------- Börsenwerte (Nasdaq-Screener: alle an US-Börsen gehandelten Aktien, auch ADRs wie TSMC) ----------
 // Etwa alle 12 Stunden neu; damit erkennt die App automatisch alle Firmen über 1 Billion Dollar.
 const CAPS_MAX_AGE = 12 * 3600e3, TRILLION = 1e12;
+const SECTOR_DE = { Technology: 'Tech', Finance: 'Finanzen', 'Health Care': 'Gesundheit', 'Consumer Discretionary': 'Konsum', 'Consumer Staples': 'Konsum', Industrials: 'Industrie', Energy: 'Energie & Chemie', Utilities: 'Energie & Chemie', 'Basic Materials': 'Energie & Chemie', 'Real Estate': 'Immobilien', Telecommunications: 'Telekom & Medien' };
 let caps = await readJson('data/marketcaps.json', { updated: 0, caps: {}, names: {} });
 if (Date.now() - caps.updated > CAPS_MAX_AGE) {
   try {
@@ -32,15 +33,27 @@ if (Date.now() - caps.updated > CAPS_MAX_AGE) {
       if (!row.symbol || !(cap > 1e9)) continue; // nur Firmen über 1 Mrd. speichern
       const sym = row.symbol.trim().replace('/', '-');
       next.caps[sym] = Math.round(cap);
-      if (cap >= TRILLION) next.names[sym] = String(row.name || sym).replace(/\s+(Common Stock|Class [A-C].*|Inc\.?|Corporation|American Depositary Shares.*|Ordinary Shares.*)$/i, '').trim();
+      if (cap >= TRILLION) {
+        next.names[sym] = String(row.name || sym).replace(/\s+(Common Stock|Class [A-C]\b.*|American Depositary Shares.*|Ordinary Shares.*)$/i, '')
+          .replace(/,?\s+(Inc\.?|Corporation|Corp\.?|PBC|Ltd\.?|plc|Company Ltd\.?|and Company|Platforms Inc\.?)$/i, '').replace(/\.com$/i, '').trim();
+        next.sectors = next.sectors || {};
+        next.sectors[sym] = SECTOR_DE[row.sector] || '';
+      }
     }
     if (Object.keys(next.caps).length > 500) { caps = next; await writeFile('data/marketcaps.json', JSON.stringify(caps)); console.log('Börsenwerte', Object.keys(caps.caps).length); }
     else console.warn('Börsenwerte: Antwort unvollständig', r.status, rows.length);
   } catch (e) { console.warn('Börsenwerte', e.message); }
 }
 // Billionen-Firmen, die noch nicht im Verzeichnis stehen, kommen automatisch dazu
-const giants = Object.entries(caps.caps).filter(([, c]) => c >= TRILLION).map(([s]) => s);
-for (const s of giants) if (!META[s]) META[s] = { name: caps.names?.[s] || s, kind: 'US', sector: '' };
+// (mehrere Aktiengattungen derselben Firma wie GOOG/GOOGL oder BRK-A/BRK-B nur einmal: bevorzugt die aus dem Verzeichnis)
+const byName = new Map();
+for (const [s, c] of Object.entries(caps.caps)) {
+  if (c < TRILLION) continue;
+  const key = (caps.names?.[s] || s).toLowerCase(), had = byName.get(key);
+  if (!had || (META[s] && !META[had])) byName.set(key, s);
+}
+const giants = [...byName.values()];
+for (const s of giants) if (!META[s]) META[s] = { name: caps.names?.[s] || s, kind: 'US', sector: caps.sectors?.[s] || '' };
 const symbols = [...new Set([...watch, ...universe.map(u => u[0]), ...giants])];
 const prev = await readJson('data/markets.json', {});
 export const safeName = sym => sym.replace(/[^A-Za-z0-9.-]/g, '_');
@@ -139,6 +152,7 @@ async function quote(sym) {
     high52: m.fiftyTwoWeekHigh ?? hi, low52: m.fiftyTwoWeekLow ?? lo,
     name: NAMES[sym] || META[sym]?.name || m.shortName || sym,
     marketCap: caps.caps[sym] ?? null,
+    ...(universe.some(u => u[0] === sym) ? {} : { sector: META[sym]?.sector || '', auto: true }),
     longName: m.longName || m.shortName || null,
     t: (m.regularMarketTime || Date.now() / 1000) * 1000,
     _daily: pts,
