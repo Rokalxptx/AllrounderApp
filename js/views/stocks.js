@@ -53,6 +53,7 @@ export const shortName = (sym, q) => {
 const kindOf = sym => uni(sym)?.kind || (sym.startsWith('^') ? 'IDX' : /-USD$/.test(sym) ? 'CRYPTO' : /=X$/.test(sym) ? 'FX' : /=F$/.test(sym) ? 'CMD' : /\.DE$/.test(sym) ? 'DE' : 'US');
 const sectorOf = sym => uni(sym)?.sector || '';
 const isPoints = sym => sym.startsWith('^');
+const exch = e => (['CCC', 'CCY'].includes(e) ? null : e); // Krypto/Devisen: keine echte Börse
 const digits = v => Math.abs(v) >= 10000 ? 0 : Math.abs(v) < 2 ? 4 : 2;
 const fmtPx = v => fmtNum(v, digits(v));
 const unit = sym => isPoints(sym) ? 'Pkt.' : curSym(quoteCur(sym));
@@ -463,7 +464,7 @@ function statsHtml(sym) {
       ${k('Vortag', q.prevClose != null ? money(q.prevClose, sym) : null)}
       ${k('Abstand zum Hoch', fromHi != null ? `<span class="${tone(fromHi)}">${signPct(fromHi)}</span>` : null)}
       ${k('Volumen heute', q.volume ? fmtBig(q.volume) : null)}
-      ${k('Börse', q.exchange ? esc(q.exchange) : null)}
+      ${k('Börse', exch(q.exchange) ? esc(exch(q.exchange)) : null)}
       ${k('Währung', isPoints(sym) ? 'Punkte' : esc(q.currency || quoteCur(sym)))}
       ${k('Art', esc([KIND[kindOf(sym)] || '', u?.sector && !['ETF', 'Krypto', 'Index', 'Rohstoffe', 'Devisen'].includes(u.sector) ? u.sector : ''].filter(Boolean).join(' · ')))}
     </div>`;
@@ -513,7 +514,7 @@ function detail(sym) {
   return `<a class="back" href="#/stocks" data-back>${icon('left', 20)} ${backLbl}</a>
     <div class="sd-head">
       ${logo(sym, 'lg')}
-      <div class="sd-title"><h1>${esc(shortName(sym, q))}</h1><span class="muted small">${esc([sym, q?.exchange, KIND[kindOf(sym)], u?.sector && !['ETF', 'Krypto', 'Index', 'Rohstoffe', 'Devisen'].includes(u.sector) ? u.sector : ''].filter(Boolean).join(' · '))}</span></div>
+      <div class="sd-title"><h1>${esc(shortName(sym, q))}</h1><span class="muted small">${esc([sym, exch(q?.exchange), KIND[kindOf(sym)], u?.sector && !['ETF', 'Krypto', 'Index', 'Rohstoffe', 'Devisen'].includes(u.sector) ? u.sector : ''].filter(Boolean).join(' · '))}</span></div>
       <button class="icon-btn lg star-btn ${inList ? 'on' : ''}" data-star aria-pressed="${inList}" aria-label="${inList ? 'Aus der Watchlist entfernen' : 'Zur Watchlist hinzufügen'}">${icon('star', 22)}</button>
     </div>
     ${q ? `<div class="sd-price"><span id="sd-px">${money(q.price, sym)}</span></div>
