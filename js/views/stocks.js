@@ -8,6 +8,7 @@ import {
   refreshStocks, getUniverse, universeNow, giants, syncGiants, fmtCap, TRILLION, privacyOn, amt, curSym, quoteCur, depot, toEur, POPULAR,
   loadHistory, historyNow, loadStockNews, stockNewsNow, newsForSym, lotsOf, setLots, isDust,
   loadEarnings, earningsNow, myEarnings, earnTimeTxt,
+  realizedYear, dividendInfo, divTTM, divsOf, runPlans, plansOf, nextPlanDate,
 } from '../services/stocks.js';
 import { briefingHtml } from './briefingCard.js';
 import { marketOpen } from '../services/briefing.js';
@@ -226,6 +227,63 @@ function depotSeries(days) {
   if (pts.length) pts[pts.length - 1].v = d.total; // Ende = aktueller Wert
   return pts.length > 2 ? pts : null;
 }
+// Vergleich: MSCI World (iShares Core MSCI World, in Euro) auf denselben Startwert wie dein Depot gesetzt
+const BENCH = 'EUNL.DE';
+function benchSeries(ser) {
+  const h = historyNow(BENCH)?.y1; if (!h?.t?.length || !ser?.length) return null;
+  const at = ms => { const d = Math.floor(ms / 864e5); let v = null; for (let i = 0; i < h.t.length && h.t[i] <= d; i++) v = h.c[i]; return v ?? h.c[0]; };
+  const b0 = at(ser[0].t); if (!b0) return null;
+  const out = ser.map(p => at(p.t) / b0 * ser[0].v);
+  const q = S().quotes[BENCH]; if (q?.price) out[out.length - 1] = q.price / b0 * ser[0].v;
+  return out;
+}
+function depotChart(ser) {
+  const w = 320, h = 70, v = ser.map(p => p.v), b = benchSeries(ser);
+  const all = b ? [...v, ...b] : v, min = Math.min(...all), max = Math.max(...all), r = max - min || 1;
+  const pts = a => a.map((x, i) => `${(i / (a.length - 1) * w).toFixed(1)},${(h - 2 - (x - min) / r * (h - 4)).toFixed(1)}`).join(' ');
+  const up = v[v.length - 1] >= v[0];
+  const dp = (v[v.length - 1] / v[0] - 1) * 100, bp = b ? (b[b.length - 1] / b[0] - 1) * 100 : null;
+  return `<svg class="spark depot-spark ${up ? 'up' : 'down'}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+    ${b ? `<polyline class="bench-line" points="${pts(b)}" fill="none" stroke-width="1.4" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>` : ''}
+    <polyline points="${pts(v)}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
+    ${b ? `<div class="bench-leg small"><span><i class="lg-dep ${up ? 'up' : 'down'}"></i>Dein Depot <b class="${tone(dp)}">${signPct(dp)}</b></span><span><i class="lg-bench2"></i>MSCI World <b class="${tone(bp)}">${signPct(bp)}</b></span>
+      <span class="bench-verdict ${tone(dp - bp)}">${Math.abs(dp - bp) < 0.5 ? 'etwa gleich auf' : dp > bp ? `${fmtNum(dp - bp, 1)} Pkt. besser` : `${fmtNum(bp - dp, 1)} Pkt. schlechter`}</span></div>` : ''}`;
+}
+// Dividenden deines Depots (Zahlungen der letzten 12 Monate hochgerechnet)
+function dividendCard() {
+  const d = dividendInfo(90), priv = privacyOn(), Q = S().quotes;
+  const held = Object.values(S().holdings || {}).some(h => h.qty > 0);
+  if (!held) return '';
+  if (!d.pos.length) return Object.values(Q).some(q => q.divs) ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('wallet', 'green')}Dividenden</h2></div>
+    <p class="small muted" style="margin:0">Deine Werte haben in den letzten 12 Monaten keine Dividende gezahlt. Thesaurierende ETFs (z. B. MSCI World „Acc“) legen Ausschüttungen automatisch wieder an.</p></section>` : '';
+  return `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('wallet', 'green')}Dividenden</h2><span class="small muted">geschätzt</span></div>
+    <div class="hold-sum"><div><span class="meta">Pro Jahr</span><b>${amt(`${fmtNum(d.total)}\u00a0€`)}</b></div>
+      <div><span class="meta">Pro Monat</span><b>${amt(`${fmtNum(d.total / 12)}\u00a0€`)}</b></div>
+      <div><span class="meta">Rendite</span><b>${d.yieldPct != null ? `${fmtNum(d.yieldPct)}\u00a0%` : '–'}</b></div></div>
+    ${d.next.length ? `<div class="group-label">Nächste Ausschüttungen</div><ul class="list earn-list">${d.next.slice(0, 6).map(e => `<li data-open="${esc(e.sym)}" role="link" tabindex="0" style="cursor:pointer">
+      <div class="earn-date"><b>${esc(earnDay(e.date))}</b><span>ca.</span></div>
+      <div class="grow"><div class="title">${esc(shortName(e.sym, Q[e.sym]))}</div><div class="meta">${fmtNum(e.perShare, e.perShare >= 0.1 ? 2 : 4)}\u00a0${curSym(e.cur)} je Aktie</div></div>
+      ${e.eur != null ? `<b class="pos-tone">${priv ? '' : `+${fmtNum(e.eur)}\u00a0€`}</b>` : ''}</li>`).join('')}</ul>` : ''}
+    <div class="group-label">Nach Wert</div><div class="pos-list">${d.pos.slice(0, 8).map(p => `<div class="pos" data-open="${esc(p.sym)}" role="link" tabindex="0">
+      <i class="dot" style="background:hsl(${hue(p.sym)} 55% 52%)"></i>
+      <div class="sname"><b>${esc(shortName(p.sym, Q[p.sym]))}</b><span class="muted small">${p.n}× im Jahr · ${p.yield != null ? `${fmtNum(p.yield)}\u00a0% Rendite` : ''}</span></div>
+      <div class="sval"><b>${amt(`${fmtNum(p.yearEur)}\u00a0€`)}</b><span class="small muted">pro Jahr</span></div></div>`).join('')}</div>
+    <p class="small muted" style="margin:8px 0 0">Hochgerechnet aus den Zahlungen der letzten 12 Monate und deiner aktuellen Stückzahl, vor Steuern. Termine sind geschätzt (gleiches Datum wie im Vorjahr).</p></section>`;
+}
+// Sparerpauschbetrag: 1.000 € (verheiratet 2.000 €) Kapitalerträge pro Jahr steuerfrei
+function taxCard() {
+  const s = S(), year = new Date().getFullYear(), r = realizedYear(year), d = dividendInfo(0);
+  if (!r.items.length && !d.thisYear) return '';
+  const limit = s.taxLimit || 1000;
+  const used = Math.max(0, r.sum + d.thisYear), pct = Math.min(100, used / limit * 100), priv = privacyOn();
+  const gainPct = Math.max(0, Math.min(100, r.sum / limit * 100));
+  return `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('check', 'blue')}Freibetrag ${year}</h2>
+      <div class="seg sm tax-seg"><button data-taxlimit="1000" class="${limit === 1000 ? 'on' : ''}">1.000 €</button><button data-taxlimit="2000" class="${limit === 2000 ? 'on' : ''}">2.000 €</button></div></div>
+    <div class="tax-bar" role="img" aria-label="${fmtNum(pct, 0)} Prozent verbraucht"><i class="tb-gain" style="width:${gainPct}%"></i><i class="tb-div" style="width:${Math.max(0, Math.min(100 - gainPct, d.thisYear / limit * 100))}%"></i></div>
+    <div class="row small" style="justify-content:space-between;margin-top:6px"><span><b>${fmtNum(pct, 0)}\u00a0%</b> verbraucht</span><span class="muted">${priv ? '' : `noch ${fmtNum(Math.max(0, limit - used))}\u00a0€ frei`}</span></div>
+    ${priv ? '' : `<div class="tax-legend small"><span><i class="tb-gain"></i>Gewinne aus Verkäufen <b class="${tone(r.sum)}">${signNum(r.sum)}\u00a0€</b></span>${d.thisYear ? `<span><i class="tb-div"></i>Dividenden (geschätzt) <b>+${fmtNum(d.thisYear)}\u00a0€</b></span>` : ''}</div>`}
+    <p class="small muted" style="margin:8px 0 0">${used >= limit ? 'Der Freibetrag ist ausgeschöpft: Auf weitere Gewinne fällt Abgeltungssteuer an (ca. 26,4 %). ' : ''}Vereinfacht: ohne Teilfreistellung bei ETFs, Gebühren und Verlustverrechnung deines Brokers. Stell bei deinem Broker einen Freistellungsauftrag, damit der Betrag genutzt wird.</p></section>`;
+}
 function depotCard({ full = false } = {}) {
   const d = depot(), pf = prefs();
   const priv = privacyOn();
@@ -246,7 +304,7 @@ function depotCard({ full = false } = {}) {
     <div class="depot-chart">
       <div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span class="small muted">Verlauf ${chg != null ? `<b class="${tone(chg)}">${signPct(chg)}</b>` : ''}</span>
         <div class="seg sm">${DEPOT_RANGES.map(([k]) => `<button data-depot="${k}" class="${dr[0] === k ? 'on' : ''}">${k}</button>`).join('')}</div></div>
-      ${ser ? spark(ser.map(p => p.v), { w: 320, h: 70 }) : '<div class="skel" style="height:70px;width:100%;margin-top:6px;border-radius:10px"></div>'}
+      ${ser ? depotChart(ser) : '<div class="skel" style="height:70px;width:100%;margin-top:6px;border-radius:10px"></div>'}
     </div>
     <div class="alloc">${d.pos.map(p => `<i style="width:${d.total ? p.value / d.total * 100 : 0}%;background:hsl(${hue(p.sym)} 55% 52%)" title="${esc(p.sym)}"></i>`).join('')}</div>
     ${full ? `<div class="pos-list">${d.pos.map(p => { const pl = p.cost ? (p.value - p.cost) / p.cost * 100 : null; return `<div class="pos" data-open="${esc(p.sym)}" role="link" tabindex="0">
@@ -421,6 +479,8 @@ function overview() {
     </section>` : ''}
     ${earningsCard()}
     <div style="margin-bottom:14px">${depotCard()}</div>
+    ${dividendCard()}
+    ${taxCard()}
     <div style="margin-bottom:14px">${suggestHtml()}</div>
     ${mm.up.length || mm.down.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('trend', 'green')}Markt heute</h2><button class="btn ghost sm" data-tab="discover">Entdecken</button></div>
       ${mm.up.length ? `<div class="group-label">Größte Gewinner</div><div class="slist">${mm.up.map(x => row(x, 'd', { add: true })).join('')}</div>` : ''}
@@ -719,6 +779,7 @@ function statsHtml(sym) {
       ${k('Börsenwert', q.marketCap ? esc(fmtCap(q.marketCap)) : null)}
       ${k('Quartalszahlen', earningsNow()[sym] ? `${esc(earnDay(earningsNow()[sym].date))}${earningsNow()[sym].time ? ` <span class="muted small" style="font-weight:500">${esc(earnTimeTxt(earningsNow()[sym].time))}</span>` : ''}` : null)}
       ${k('Vortag', q.prevClose != null ? money(q.prevClose, sym) : null)}
+      ${divTTM(sym) ? k('Dividende (12 M.)', `${fmtNum(divTTM(sym), divTTM(sym) >= 0.1 ? 2 : 4)}\u00a0${unit(sym)} · ${fmtNum(divTTM(sym) / q.price * 100)}\u00a0%`) : ''}
       ${k('Abstand zum Hoch', fromHi != null ? `<span class="${tone(fromHi)}">${signPct(fromHi)}</span>` : null)}
       ${k('Volumen heute', q.volume ? fmtBig(q.volume) : null)}
       ${k('Börse', exch(q.exchange) ? esc(exch(q.exchange)) : null)}
@@ -731,7 +792,22 @@ function statsHtml(sym) {
     ${rs ? '<p class="small muted" style="margin:10px 0 0">Schwankung: wie stark der Kurs im letzten Jahr typischerweise hoch und runter ging (pro Jahr hochgerechnet). Größter Rückgang: tiefster Fall von einem Hoch aus.</p>' : ''}`;
 }
 
-let lotKind = 'buy';
+let lotKind = 'buy', planEdit = null;
+const DAY_OPTS = [1, 2, 5, 8, 15, 16, 20, 28];
+function planBox(sym) {
+  if (isPoints(sym) || sym.endsWith('=X')) return '';
+  const p = plansOf(sym)[0], cur = quoteCur(sym), ed = planEdit === sym;
+  if (!p && !ed) return `<div class="plan-box"><button type="button" class="btn ghost sm" data-planedit>${icon('repeat', 15)} Sparplan anlegen</button><span class="small muted">Monatlich automatisch kaufen</span></div>`;
+  if (ed) return `<form class="plan-box plan-form" data-plan-form><b class="small">Sparplan</b>
+      <div class="frow"><label class="field"><span>Betrag (€)</span><input name="amount" type="number" min="1" step="any" inputmode="decimal" value="${p?.amount ?? 50}" required></label>
+      <label class="field"><span>Am Tag</span><select name="day">${[...new Set([...DAY_OPTS, p?.day].filter(Boolean))].sort((a, b) => a - b).map(d => `<option value="${d}" ${(p?.day ?? 2) === d ? 'selected' : ''}>${d}. des Monats</option>`).join('')}</select></label></div>
+      <p class="small muted" style="margin:0 0 8px">Die App trägt jeden Monat an diesem Tag einen Kauf zum Schlusskurs ein${cur !== 'EUR' ? ', umgerechnet in Euro' : ''}. Bei Trade Republic kannst du Sparpläne am 1., 2., 16. oder 17. ausführen lassen.</p>
+      <div class="actions">${p ? '<button type="button" class="btn plain danger" data-plandel>Löschen</button>' : ''}<button type="button" class="btn plain" data-plancancel>Abbrechen</button><span class="spacer"></span><button class="btn">Speichern</button></div></form>`;
+  const nx = nextPlanDate(p), n = lotsOf(sym).filter(l => l.plan === p.id).length;
+  return `<div class="plan-box ${p.paused ? 'paused' : ''}"><div class="grow"><b>${icon('repeat', 15)} Sparplan: ${fmtNum(p.amount, p.amount % 1 ? 2 : 0)}\u00a0€ am ${p.day}. jeden Monats</b>
+      <span class="small muted">${p.paused ? 'Pausiert' : nx ? `Nächste Ausführung ${fmtDay(new Date(nx + 'T12:00').getTime())}` : ''}${n ? ` · schon ${n}× ausgeführt` : ''}</span></div>
+    <button type="button" class="btn plain sm" data-planpause>${p.paused ? 'Fortsetzen' : 'Pausieren'}</button><button type="button" class="icon-btn" data-planedit aria-label="Sparplan ändern">${icon('edit', 16)}</button></div>`;
+}
 function holdForm(sym) {
   const s = S(), q = s.quotes[sym], cur = unit(sym);
   const hold = s.holdings?.[sym] || {}, d = drafts[sym] || {};
@@ -752,7 +828,7 @@ function holdForm(sym) {
         <div><span class="meta">Heute</span><b class="${tone(q.change)}">${signNum(q.change * hold.qty)}\u00a0${cur}</b><span class="small muted">Ø ${fmtPx(hold.price)}</span></div></div>` : ''}
       ${hold.realized ? `<p class="small" style="margin:-4px 0 10px">Schon realisiert (verkauft): <b class="${tone(hold.realized)}">${signNum(hold.realized)}\u00a0${cur}</b></p>` : ''}
       ${lots.length ? `<div class="lots">${[...lots].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(l => `<div class="lot">
-          <span class="lot-k ${l.qty < 0 ? 'sell' : 'buy'}">${l.qty < 0 ? 'Verkauf' : 'Kauf'}</span>
+          <span class="lot-k ${l.qty < 0 ? 'sell' : 'buy'}">${l.qty < 0 ? 'Verkauf' : l.plan ? 'Sparplan' : 'Kauf'}</span>
           <span class="lot-d">${l.date ? fmtDay(new Date(l.date + 'T12:00').getTime()) : 'ohne Datum'}</span>
           <span class="lot-v">${fq(l.qty)} × ${fmtPx(l.price)}\u00a0${cur}</span>
           <button type="button" class="icon-btn" data-dellot="${esc(l.id)}" aria-label="Eintrag löschen">${icon('trash', 15)}</button></div>`).join('')}</div>` : '<p class="small muted" style="margin:0 0 10px">Trag deine Käufe ein, dann rechnet die App Durchschnittskurs, Gewinn und Depotwert automatisch aus.</p>'}
@@ -820,7 +896,7 @@ function detail(sym) {
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('trend', 'green')}Entwicklung</h2></div><div id="sd-perf">${perfGrid(sym)}</div>${sectorRank(sym)}</section>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('chart', 'blue')}Kennzahlen</h2></div><div id="sd-stats">${statsHtml(sym)}</div></section>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('sparkle', 'amber')}Was wäre wenn …</h2></div><div id="sd-whatif">${whatIf(sym)}</div></section>` : ''}
-    <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('wallet', 'green')}Mein Bestand</h2><div class="row" style="gap:6px">${s.holdings?.[sym]?.qty ? `<button class="icon-btn ${privacyOn() ? 'on' : ''}" data-priv aria-pressed="${privacyOn()}" aria-label="${privacyOn() ? 'Beträge einblenden' : 'Beträge ausblenden'}">${icon(privacyOn() ? 'eyeoff' : 'eye', 18)}</button>` : ''}${inList ? '' : `<button class="btn ghost sm" data-add="${esc(sym)}">${icon('plus', 15)} Watchlist</button>`}</div></div>${holdForm(sym)}</section>
+    <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('wallet', 'green')}Mein Bestand</h2><div class="row" style="gap:6px">${s.holdings?.[sym]?.qty ? `<button class="icon-btn ${privacyOn() ? 'on' : ''}" data-priv aria-pressed="${privacyOn()}" aria-label="${privacyOn() ? 'Beträge einblenden' : 'Beträge ausblenden'}">${icon(privacyOn() ? 'eyeoff' : 'eye', 18)}</button>` : ''}${inList ? '' : `<button class="btn ghost sm" data-add="${esc(sym)}">${icon('plus', 15)} Watchlist</button>`}</div></div>${holdForm(sym)}${privacyOn() ? '' : planBox(sym)}</section>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('bell', 'amber')}Kursalarm</h2></div>${alarmForm(sym)}</section>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('note', 'pink')}Meine Notiz</h2><span class="muted small" id="sd-note-st"></span></div>
       <textarea id="sd-note" rows="3" placeholder="Warum beobachtest du die Aktie? Dein Plan, z. B. „Nachkaufen unter 300 €“ …">${esc(drafts[sym]?.note ?? s.notes?.[sym] ?? '')}</textarea></section>
@@ -931,6 +1007,7 @@ export function render(el) {
   el.innerHTML = head() + tabs + body;
   bind(el);
   const held = Object.keys(S().holdings || {}).filter(k => S().holdings[k].qty > 0 && !historyNow(k));
+  if (Object.keys(S().holdings || {}).length && !historyNow(BENCH) && !held.includes(BENCH)) held.push(BENCH);
   if (held.length && ['overview', 'watch'].includes(pf.tab)) Promise.all(held.map(loadHistory)).then(() => { if (viewEl === el && el.isConnected && !routeSym() && held.some(k => historyNow(k))) refresh(); });
   if (!earningsNow() || !Object.keys(earningsNow()).length) loadEarnings().then(d => { if (d && Object.keys(d.items || {}).length && viewEl === el && el.isConnected && !routeSym() && prefs().tab === 'overview' && myEarnings(45).length) refresh(); });
   if (!Object.keys(stockNewsNow()).length) loadStockNews().then(d => { if (d && Object.keys(d.items || {}).length && viewEl === el && el.isConnected && !routeSym() && ['news', 'overview'].includes(prefs().tab)) refresh(); });
@@ -1281,6 +1358,29 @@ function bind(el) {
     save(); refresh(); navigator.vibrate?.(8);
     toast(qty > 0 ? 'Kauf eingetragen' : gone ? 'Alles verkauft – Position ist aus dem Depot raus' : 'Verkauf eingetragen', { action: 'Rückgängig', onAction: () => {
       const H = S().holdings; if (prev) H[sym] = prev; else delete H[sym]; save(); refresh(); } });
+  });
+  on(el, 'click', '[data-taxlimit]', (e, t) => { S().taxLimit = Number(t.dataset.taxlimit); save(); refresh(); });
+  on(el, 'click', '[data-planedit]', () => { planEdit = routeSym(); refresh(); });
+  on(el, 'click', '[data-plancancel]', () => { planEdit = null; refresh(); });
+  on(el, 'click', '[data-planpause]', () => { const p = plansOf(routeSym())[0]; if (!p) return; p.paused = !p.paused; if (!p.paused) p.last = new Date().toLocaleDateString('sv-SE'); save(); refresh(); toast(p.paused ? 'Sparplan pausiert' : 'Sparplan läuft wieder'); });
+  on(el, 'click', '[data-plandel]', () => {
+    const s = S(), sym = routeSym(), p = plansOf(sym)[0]; if (!p) return;
+    s.plans = s.plans.filter(x => x !== p); planEdit = null; save(); refresh();
+    toast('Sparplan gelöscht (bisherige Käufe bleiben)', { action: 'Rückgängig', onAction: () => { S().plans.push(p); save(); refresh(); } });
+  });
+  on(el, 'submit', '[data-plan-form]', e => {
+    e.preventDefault();
+    const s = S(), sym = routeSym(), f = new FormData(e.target);
+    const amount = num(f.get('amount')), day = Number(f.get('day'));
+    if (!amount || !day) { toast('Bitte Betrag eintragen'); return; }
+    s.plans ||= [];
+    const today = new Date().toLocaleDateString('sv-SE');
+    let p = plansOf(sym)[0];
+    if (p) Object.assign(p, { amount, day });
+    else { p = { id: Math.random().toString(36).slice(2, 8), sym, amount, day, start: today, last: today }; s.plans.push(p); }
+    if (!s.watchlist.includes(sym)) s.watchlist.push(sym);
+    planEdit = null; save(); refresh();
+    toast(`Sparplan gespeichert: ${fmtNum(amount, amount % 1 ? 2 : 0)} € am ${day}.`);
   });
   on(el, 'click', '[data-delclosed]', (e, t) => {
     e.stopPropagation();

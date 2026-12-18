@@ -33,7 +33,7 @@ import { parseExpense, addExpense, eur, CATS } from './services/money.js';
 import { loadNews } from './services/news.js';
 import * as search from './views/search.js';
 import * as focus from './views/focus.js';
-import { startStockScheduler, setAlertHook, checkAlerts } from './services/stocks.js';
+import { startStockScheduler, setAlertHook, checkAlerts, setPlanHook } from './services/stocks.js';
 import { startReminders, notify } from './services/reminders.js';
 import { startSync, isSetup as syncOn, syncNow } from './services/sync.js';
 import { initPullToRefresh } from './ptr.js';
@@ -300,6 +300,7 @@ applyDesign();
 applySeason();
 navigate();
 setAlertHook(() => checkAlerts(notify));
+setPlanHook(n => { toast(n === 1 ? 'Sparplan ausgeführt: 1 Kauf eingetragen' : `Sparpläne ausgeführt: ${n} Käufe eingetragen`); if (current && (current.mod === stocks || current.mod === dashboard)) refresh(); });
 startStockScheduler(() => { if (current && (current.mod === stocks || current.mod === dashboard)) refresh(); });
 startReminders();
 // Nachrichten laden und alle 20 Min. prüfen
@@ -350,8 +351,14 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.18j';
+const APP_VERSION = '2026.12.19';
 const WHATS_NEW = [
+  ['repeat', 'green', 'Sparpläne', 'Öffne eine Aktie oder einen ETF und tippe unter „Mein Bestand“ auf „Sparplan anlegen“. Die App trägt dann jeden Monat automatisch einen Kauf zum Kurs des Tages ein, z. B. 100 € MSCI World am 2. Pausieren und ändern geht jederzeit.'],
+  ['wallet', 'green', 'Dividenden', 'Im Aktien-Überblick siehst du, wie viel Dividende dein Depot ungefähr im Jahr und im Monat bringt, welche Werte am meisten zahlen und wann die nächsten Ausschüttungen kommen. Die Termine stehen auch im Kalender.'],
+  ['check', 'blue', 'Steuer-Freibetrag', 'Ein Balken zeigt, wie viel von deinem Sparerpauschbetrag (1.000 €, verheiratet 2.000 €) dieses Jahr schon durch Verkaufsgewinne und Dividenden verbraucht ist.'],
+  ['chart', 'violet', 'Depot gegen den Markt', 'Im Depot-Verlauf läuft jetzt gestrichelt der MSCI World mit. So siehst du sofort, ob du besser oder schlechter als der Weltmarkt liegst.'],
+  ['grid', 'amber', 'Startseite sortieren', 'Halte eine Kartenüberschrift auf der Startseite gedrückt: Du kannst die Karte nach oben oder unten schieben oder ausblenden. Unter „Startseite anpassen“ sortierst du jetzt per Ziehen.'],
+  ['calendar', 'pink', 'Deine Woche', 'Sonntags und montags zeigt die Startseite eine Karte mit deiner Woche: erledigte Aufgaben, Trainings, Ausgaben und wie sich dein Depot entwickelt hat.'],
   ['check', 'green', 'Verkaufte Positionen', 'Unter „Mein Depot“ siehst du jetzt, was deine Verkäufe gebracht haben: jede verkaufte Aktie mit realisiertem Gewinn oder Verlust und die Summe in Euro. Außerdem kannst du jeden Kauf und Verkauf direkt rückgängig machen, und Stückzahlen werden genau angezeigt (z. B. 5,3625 statt 5,36).'],
   ['chart', 'blue', 'Kurse in Dollar und Euro', 'Jeder Kurs steht jetzt in beiden Währungen da: US-Aktien zeigen unter dem Dollar-Kurs den Euro-Kurs, deutsche Werte und ETFs zusätzlich den Dollar-Kurs. Auch auf der Aktienseite und beim Wischen über den Chart. Umgerechnet wird mit dem aktuellen Euro/Dollar-Kurs.'],
   ['trash', 'green', 'Verkaufen mit einem Tipp', 'Beim Verkauf einer Aktie gibt es jetzt die Knöpfe 25 %, 50 %, 75 % und „Alles“, die die Anzahl genau ausfüllen. Bleibt nach einem Verkauf nur ein Mini-Rest (Rundung), zählt das als komplett verkauft und die Position verschwindet aus dem Depot. Alte Reste wie „1 € übrig“ werden automatisch aufgeräumt.'],

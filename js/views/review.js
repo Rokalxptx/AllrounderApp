@@ -5,6 +5,7 @@ import { badge } from '../icons.js';
 import { refresh } from '../app.js';
 import { dayBalance, weekKey } from '../services/meals.js';
 import { weekSpend, eur } from '../services/money.js';
+import { depot } from '../services/stocks.js';
 
 let back = 0; // Wochen zurück
 
@@ -32,14 +33,10 @@ function bars(vals, goal, unit, tone) {
     ${goal ? `<em style="bottom:${Math.round(goal / max * 100)}%"><span>Ziel ${goal}${unit}</span></em>` : ''}</div>`;
 }
 
-export function render(el) {
-  const s = stats(back), prev = stats(back + 1);
-  const dayLbl = `<div class="bars-x">${s.days.map(d => `<span>${DOW[(d.getDay() + 6) % 7]}</span>`).join('')}</div>`;
+function buildLines(s, prev) {
   const td = sum(s.todos), tdPrev = sum(prev.todos);
-  const pAvg = Math.round(sum(s.protein) / 7), wAvg = Math.round(sum(s.water) / 7 * 10) / 10;
+  const wAvg = Math.round(sum(s.water) / 7 * 10) / 10;
   const goalDays = s.protein.filter(p => p >= state.meals.goalProtein).length;
-  const delta = (a, b) => b ? `<span class="${a >= b ? 'up' : 'down'} small">${a >= b ? '▲' : '▼'} ${Math.abs(a - b)} zur Vorwoche</span>` : '';
-  const fmt = d => d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
   const best = [...s.habits].sort((a, b) => b.n - a.n)[0];
   const lines = [];
   if (td) lines.push(`Du hast <b>${td} Aufgabe${td > 1 ? 'n' : ''}</b> erledigt${tdPrev ? (td >= tdPrev ? ', mehr als in der Woche davor' : ', etwas weniger als in der Woche davor') : ''}.`);
@@ -53,7 +50,36 @@ export function render(el) {
   const sp = sum(s.spend), spPrev = sum(prev.spend);
   if (sp) lines.push(`Du hast <b>${eur(sp)}</b> ausgegeben${spPrev ? (sp <= spPrev ? `, ${eur(spPrev - sp)} weniger als in der Woche davor` : `, ${eur(sp - spPrev)} mehr als in der Woche davor`) : ''}.`);
   if (wAvg) lines.push(`Im Schnitt <b>${String(wAvg).replace('.', ',')} Gläser</b> Wasser am Tag.`);
+  const dp = depotWeek();
+  if (dp != null) lines.push(`Dein Depot hat sich in den letzten 7 Tagen um <b class="${dp >= 0 ? 'up' : 'down'}">${dp >= 0 ? '+' : '−'}${Math.abs(dp).toFixed(1).replace('.', ',')} %</b> entwickelt.`);
   if (!lines.length) lines.push('Für diese Woche gibt es noch nicht viel zu zeigen. Hake Aufgaben, Mahlzeiten und Gewohnheiten ab, dann füllt sich der Rückblick von selbst.');
+  return { lines, stu, sp };
+}
+// Depot-Entwicklung der letzten 7 Tage (gewichtet nach Wert)
+function depotWeek() {
+  const d = depot(); if (!d.pos.length) return null;
+  let now = 0, then = 0;
+  for (const p of d.pos) { const w = state.stocks.quotes[p.sym]?.weekPct; if (w == null) continue; now += p.value; then += p.value / (1 + w / 100); }
+  return then ? (now / then - 1) * 100 : null;
+}
+// Karte für die Startseite (sonntags und montags)
+export function weekCard() {
+  const wd = new Date().getDay();
+  if (wd !== 0 && wd !== 1) return '';
+  const { lines } = buildLines(stats(0), stats(1));
+  return `<section class="card week-card" data-card="review"><div class="card-head"><h2>${badge('chart', 'green')}Deine Woche</h2><a href="#/review">Rückblick</a></div>
+    ${lines.slice(0, 5).map(l => `<p class="small" style="margin:0 0 6px">${l}</p>`).join('')}</section>`;
+}
+
+export function render(el) {
+  const s = stats(back), prev = stats(back + 1);
+  const dayLbl = `<div class="bars-x">${s.days.map(d => `<span>${DOW[(d.getDay() + 6) % 7]}</span>`).join('')}</div>`;
+  const td = sum(s.todos), tdPrev = sum(prev.todos);
+  const pAvg = Math.round(sum(s.protein) / 7), wAvg = Math.round(sum(s.water) / 7 * 10) / 10;
+  const goalDays = s.protein.filter(p => p >= state.meals.goalProtein).length;
+  const delta = (a, b) => b ? `<span class="${a >= b ? 'up' : 'down'} small">${a >= b ? '▲' : '▼'} ${Math.abs(a - b)} zur Vorwoche</span>` : '';
+  const fmt = d => d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+  const { lines, stu, sp } = buildLines(s, prev);
   el.innerHTML = `
     <div class="page-head"><div><h1>Rückblick</h1><p class="sub">${fmt(s.days[0])} – ${fmt(s.days[6])}</p></div>
       <div class="row nowrap"><button class="icon-btn lg" data-wk="1" aria-label="Woche davor">‹</button><button class="icon-btn lg" data-wk="-1" ${back ? '' : 'disabled'} aria-label="Woche danach">›</button></div></div>

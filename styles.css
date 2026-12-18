@@ -1090,3 +1090,32 @@ input.flash { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transp
 .earn-date span { font-size: 11.5px; color: var(--muted); }
 .earn-date.today b { color: var(--accent); }
 .chip.violet { background: rgba(139,92,246,.14); color: #8b5cf6; }
+
+/* Depot gegen MSCI World */
+.depot-spark .bench-line { stroke: var(--muted); opacity: .8; }
+.bench-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; margin-top: 6px; color: var(--muted); }
+.bench-leg i { display: inline-block; width: 14px; height: 0; vertical-align: middle; margin-right: 5px; border-top: 2px solid; }
+.bench-leg .lg-dep.up { border-color: var(--good); } .bench-leg .lg-dep.down { border-color: var(--bad); }
+.bench-leg .lg-bench2 { border-top: 2px dashed var(--muted); }
+.bench-verdict { margin-left: auto; font-weight: 600; }
+/* Dividenden & Steuer */
+.pos-tone { color: var(--good); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tax-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: var(--line); margin-top: 4px; }
+.tax-bar i { display: block; height: 100%; }
+.tb-gain { background: #3b82f6; } .tb-div { background: #16a34a; }
+.seg.tax-seg button { white-space: nowrap; }
+.tax-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; color: var(--muted); }
+.tax-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.tax-legend b { color: var(--text); }
+/* Sparplan */
+.plan-box { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--accent-soft); flex-wrap: wrap; }
+.plan-box .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.plan-box .grow b { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.plan-box.paused { opacity: .7; }
+.plan-form { display: block; }
+.plan-form .frow { margin-top: 8px; }
+/* Startseite sortieren */
+.dash-sort li { touch-action: pan-y; }
+.dash-sort .drag-h { display: grid; place-items: center; width: 28px; height: 32px; color: var(--muted); cursor: grab; touch-action: none; flex: none; }
+.dash-sort li.dragging { background: var(--accent-soft); border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.week-card p b.up { color: var(--good); } .week-card p b.down { color: var(--bad); }

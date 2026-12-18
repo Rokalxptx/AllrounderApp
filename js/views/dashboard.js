@@ -6,7 +6,8 @@ import { getWeather, peekWeather, wxIcon, wxText, fromToday, usingDefault } from
 import { todaysMeals, dayBalance, isEaten, toggleEaten } from '../services/meals.js';
 import { senderName } from '../services/gmail.js';
 import { refresh, quickAddType } from '../app.js';
-import { openSheet, longPress } from '../ui.js';
+import { openSheet, longPress, actionMenu, toast } from '../ui.js';
+import { weekCard } from './review.js';
 import { briefingHtml } from './briefingCard.js';
 import { icon, badge } from '../icons.js';
 import { openRecipe } from './meals.js';
@@ -207,6 +208,7 @@ export function render(el) {
     ${backupHint()}
     <div class="grid cols-2" id="dash-grid">
       ${briefCard()}
+      ${weekCard()}
       ${fitnessCard()}
       ${newsCard()}
       ${moneyCard()}
@@ -394,11 +396,12 @@ function daySheet() {
   });
 }
 
-export const CARDS = { brief: 'Dein Tag (Briefing)', today: 'Heute & Demnächst', fitness: 'Fitness', news: 'Nachrichten', money: 'Finanzen', goals: 'Jahresziele', study: 'Studium', todos: 'Aufgaben', meals: 'Essen heute', shopping: 'Einkaufsliste', stocks: 'Börsen-Briefing', weather: 'Wetter', mail: 'Wichtige E-Mails', countdown: 'Countdowns', water: 'Wasser', habits: 'Gewohnheiten' };
-const DEFAULT_ORDER = ['brief', 'today', 'todos', 'study', 'weather', 'fitness', 'meals', 'money', 'shopping', 'stocks', 'news', 'countdown', 'goals', 'mail', 'water', 'habits'];
+export const CARDS = { brief: 'Dein Tag (Briefing)', review: 'Deine Woche (So & Mo)', today: 'Heute & Demnächst', fitness: 'Fitness', news: 'Nachrichten', money: 'Finanzen', goals: 'Jahresziele', study: 'Studium', todos: 'Aufgaben', meals: 'Essen heute', shopping: 'Einkaufsliste', stocks: 'Börsen-Briefing', weather: 'Wetter', mail: 'Wichtige E-Mails', countdown: 'Countdowns', water: 'Wasser', habits: 'Gewohnheiten' };
+const DEFAULT_ORDER = ['brief', 'review', 'today', 'todos', 'study', 'weather', 'fitness', 'meals', 'money', 'shopping', 'stocks', 'news', 'countdown', 'goals', 'mail', 'water', 'habits'];
 const order = () => {
   const o = (state.settings.dashOrder || []).filter(k => CARDS[k]);
   if (o.length && !o.includes('brief')) o.unshift('brief'); // Briefing für bestehende Nutzer oben einfügen
+  if (o.length && !o.includes('review')) o.splice(o.indexOf('brief') + 1, 0, 'review'); // Wochenkarte direkt darunter
   return [...o, ...DEFAULT_ORDER.filter(k => !o.includes(k))];
 };
 
@@ -412,10 +415,32 @@ function arrange(el) {
   }
 }
 
+// Schnellmenü für eine Karte: verschieben, ausblenden
+function cardMenu(k) {
+  if (!CARDS[k]) return;
+  const vis = [...document.querySelectorAll('#dash-grid > [data-card]')].map(x => x.dataset.card);
+  const i = vis.indexOf(k);
+  const acts = [];
+  if (i > 0) acts.push(['up', icon('arrowup', 18), 'Nach oben']);
+  if (i >= 0 && i < vis.length - 1) acts.push(['down', icon('arrowdown', 18), 'Nach unten']);
+  acts.push(['top', icon('arrowup', 18), 'Ganz nach oben'], ['hide', icon('eyeoff', 18), 'Ausblenden', true], ['all', icon('settings', 18), 'Startseite anpassen']);
+  actionMenu(CARDS[k], acts, act => {
+    if (act === 'all') return customize();
+    const o = order(), before = [...o], hidBefore = [...(state.settings.dashHidden || [])];
+    const move = other => { const a = o.indexOf(k), b = o.indexOf(other); o.splice(a, 1); o.splice(b, 0, k); };
+    if (act === 'up') move(vis[i - 1]);
+    else if (act === 'down') { const a = o.indexOf(k); o.splice(a, 1); o.splice(o.indexOf(vis[i + 1]) + 1, 0, k); }
+    else if (act === 'top') { o.splice(o.indexOf(k), 1); o.unshift(k); }
+    else if (act === 'hide') state.settings.dashHidden = [...hidBefore, k];
+    state.settings.dashOrder = o; save(); refresh();
+    if (act === 'hide') toast(`„${CARDS[k]}“ ausgeblendet`, { action: 'Rückgängig', onAction: () => { state.settings.dashHidden = hidBefore; state.settings.dashOrder = before; save(); refresh(); } });
+  });
+}
+
 function customize() {
   let o = order(); const hidden = new Set(state.settings.dashHidden || []);
-  const body = () => `<p class="small muted" style="margin-top:0">Wähle, was auf der Startseite erscheint, und ändere die Reihenfolge mit den Pfeilen.</p>
-    <ul class="list">${o.map((k, i) => `<li><input type="checkbox" class="check" data-show="${k}" ${hidden.has(k) ? '' : 'checked'}><span class="grow">${CARDS[k]}</span>
+  const body = () => `<p class="small muted" style="margin-top:0">Wähle, was auf der Startseite erscheint. Zum Sortieren am Griff ziehen oder die Pfeile nutzen. Tipp: Langes Drücken auf eine Kartenüberschrift öffnet ein Schnellmenü.</p>
+    <ul class="list dash-sort">${o.map((k, i) => `<li data-k="${k}"><span class="drag-h" data-drag aria-hidden="true">${icon('grip', 18)}</span><input type="checkbox" class="check" data-show="${k}" ${hidden.has(k) ? '' : 'checked'}><span class="grow">${CARDS[k]}</span>
       <button type="button" class="icon-btn" data-mv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Nach oben">${icon('left', 16).replace('<svg', '<svg style="transform:rotate(90deg)"')}</button>
       <button type="button" class="icon-btn" data-mv="${i}:1" ${i === o.length - 1 ? 'disabled' : ''} aria-label="Nach unten">${icon('right', 16).replace('<svg', '<svg style="transform:rotate(90deg)"')}</button></li>`).join('')}</ul>
     <div class="actions"><button type="button" class="btn plain" data-resetdash>Standard</button><span class="spacer"></span><button type="button" class="btn" data-close>Fertig</button></div>`;
@@ -424,6 +449,20 @@ function customize() {
       const box = sh.querySelector('#cust');
       const draw = () => { box.innerHTML = body(); box.querySelector('[data-close]').onclick = () => sh.closest('.sheet-backdrop').click(); };
       draw();
+      // Ziehen zum Sortieren (Finger oder Maus)
+      let drag = null;
+      box.addEventListener('pointerdown', e => {
+        const h = e.target.closest('[data-drag]'); if (!h) return;
+        e.preventDefault(); drag = h.closest('li'); drag.classList.add('dragging'); h.setPointerCapture?.(e.pointerId);
+      });
+      box.addEventListener('pointermove', e => {
+        if (!drag) return;
+        const ul = drag.parentElement, items = [...ul.children].filter(x => x !== drag);
+        const after = items.find(x => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+        if (after) { if (drag.nextElementSibling !== after) ul.insertBefore(drag, after); } else if (ul.lastElementChild !== drag) ul.appendChild(drag);
+      });
+      const drop = () => { if (!drag) return; drag.classList.remove('dragging'); drag = null; o = [...box.querySelectorAll('li[data-k]')].map(x => x.dataset.k); draw(); navigator.vibrate?.(6); };
+      box.addEventListener('pointerup', drop); box.addEventListener('pointercancel', drop);
       box.addEventListener('click', e => {
         const mv = e.target.closest('[data-mv]');
         if (mv) { const [i, d] = mv.dataset.mv.split(':').map(Number); [o[i], o[i + d]] = [o[i + d], o[i]]; draw(); }
@@ -442,6 +481,7 @@ function bind(el) {
   on(el, 'click', '[data-customize]', customize);
   on(el, 'click', '[data-day]', daySheet);
   longPress(el, '[data-ev]', it => eventMenu(it.dataset.ev));
+  longPress(el, '[data-card] > .card-head', it => cardMenu(it.closest('[data-card]').dataset.card));
   on(el, 'click', '[data-later]', (e, t) => { e.stopPropagation(); snoozeTodo(t.dataset.later); });
   on(el, 'change', '[data-todo]', (e, t) => { toggleTodo(t.dataset.todo); setTimeout(refresh, 250); });
   on(el, 'change', '[data-habit]', (e, t) => {

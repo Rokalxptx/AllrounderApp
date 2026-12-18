@@ -18,6 +18,8 @@ async function get(path, params) {
 // Kurse & News aus data/markets.json (wird auf GitHub alle 2 Std. automatisch aktualisiert, kein Schlüssel nötig)
 let alertHook = null;
 export const setAlertHook = fn => { alertHook = fn; };
+let planHook = null;
+export const setPlanHook = fn => { planHook = fn; };
 export const INDICES = ['^GDAXI', 'SPY', 'QQQ', 'BTC-USD'];
 let feed = null;
 export const feedInfo = () => feed;
@@ -31,6 +33,7 @@ export async function loadFeed() {
     if (!cur || !s.apiKey || (q.t || 0) > (cur.t || 0)) s.quotes[sym] = q;
   }
   syncGiants();
+  runPlans().then(n => { if (n) planHook?.(n); });
   if (!s.apiKey || !s.news?.length) s.news = feed.news || [];
   if (!s.apiKey) s.lastUpdate = feed.updated;
   s.feedUpdated = feed.updated;
@@ -213,18 +216,20 @@ export const isDust = (rest, before, price) => rest > 1e-9 && (rest < before * 0
 // lots: [{ id, qty, price, date }] mit qty < 0 für Verkäufe
 export function aggLots(lots = []) {
   const sorted = [...lots].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-  let qty = 0, cost = 0, realized = 0;
+  let qty = 0, cost = 0, realized = 0; const byYear = {};
   for (const l of sorted) {
     if (l.qty > 0) { qty += l.qty; cost += l.qty * l.price; }
     else if (l.qty < 0 && qty > 0) {
-      const sell = Math.min(-l.qty, qty), avg = cost / qty;
+      const sell = Math.min(-l.qty, qty), avg = cost / qty, r0 = realized;
       realized += (l.price - avg) * sell; cost -= avg * sell; qty -= sell;
       // Kleinst-Rest nach einem Verkauf (Rundung, z. B. 5,3625 gekauft, 5,36 verkauft) = alles verkauft
       if (isDust(qty, qty + sell, l.price)) { realized += (l.price - avg) * qty; qty = 0; cost = 0; }
+      const y = (l.date || '').slice(0, 4) || String(new Date().getFullYear());
+      byYear[y] = (byYear[y] || 0) + realized - r0;
     }
   }
   if (qty < 1e-9) { qty = 0; cost = 0; }
-  return { qty, price: qty ? cost / qty : 0, cost, realized };
+  return { qty, price: qty ? cost / qty : 0, cost, realized, byYear };
 }
 export function setLots(sym, lots) {
   const s = state.stocks; s.holdings ||= {};
@@ -263,3 +268,110 @@ export function depot() {
   const allEur = pos.every(p => p.cur === 'EUR');
   return { pos, total, cost, day, pl: total - cost, plPct: cost ? (total - cost) / cost * 100 : 0, dayPct: total - day ? day / (total - day) * 100 : 0, cur: rate || allEur ? '€' : pos.every(p => p.cur === 'USD') ? '$' : '' };
 }
+
+
+// ---------- Steuer: realisierte Gewinne & Sparerpauschbetrag ----------
+const dayNum = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+const dayStr = n => new Date(n * 864e5).toISOString().slice(0, 10);
+// realisierte Gewinne/Verluste eines Jahres in Euro (Verkäufe mit Datum in diesem Jahr)
+export function realizedYear(year = new Date().getFullYear()) {
+  let sum = 0, missing = false; const items = [];
+  for (const [sym, h] of Object.entries(state.stocks.holdings || {})) {
+    if (!h?.lots?.some(l => l.qty < 0)) continue;
+    const v = aggLots(h.lots).byYear[String(year)];
+    if (!v) continue;
+    const e = toEur(v, quoteCur(sym));
+    if (e == null) { missing = true; continue; }
+    sum += e; items.push({ sym, eur: e });
+  }
+  return { sum, items, missing };
+}
+
+// ---------- Dividenden (Zahlungen der letzten 12 Monate aus den Marktdaten) ----------
+export const divsOf = sym => state.stocks.quotes?.[sym]?.divs || [];
+export function divTTM(sym) {
+  const from = dayNum() - 365;
+  return divsOf(sym).filter(([d]) => d > from).reduce((a, [, v]) => a + v, 0);
+}
+// Jahresbetrag, Rendite und voraussichtliche nächste Zahlungen für dein Depot
+export function dividendInfo(days = 90) {
+  const h = state.stocks.holdings || {}, today = dayNum(), year = String(new Date().getFullYear());
+  const pos = [], next = []; let total = 0, thisYear = 0, value = 0;
+  for (const [sym, x] of Object.entries(h)) {
+    if (!(x.qty > 0)) continue;
+    const q = state.stocks.quotes?.[sym], cur = quoteCur(sym);
+    if (q) value += toEur(q.price * x.qty, cur) ?? 0;
+    const ttm = divTTM(sym);
+    if (!ttm) continue;
+    const yearEur = toEur(ttm * x.qty, cur);
+    if (yearEur == null) continue;
+    total += yearEur;
+    pos.push({ sym, perShare: ttm, cur, yearEur, yield: q?.price ? ttm / q.price * 100 : null, n: divsOf(sym).filter(([d]) => d > today - 365).length });
+    for (const [d, v] of divsOf(sym)) {
+      if (dayStr(d).startsWith(year)) thisYear += toEur(v * x.qty, cur) ?? 0;
+      const est = d + 365; // gleiches Datum wie vor einem Jahr (geschätzt)
+      if (est >= today && est <= today + days) next.push({ sym, date: dayStr(est), eur: toEur(v * x.qty, cur), perShare: v, cur });
+    }
+  }
+  pos.sort((a, b) => b.yearEur - a.yearEur); next.sort((a, b) => a.date.localeCompare(b.date));
+  return { pos, next, total, thisYear, yieldPct: value ? total / value * 100 : null };
+}
+// für den Kalender: geschätzte Ausschüttungen deiner Depotwerte an einem Tag
+export const divOn = k => dividendInfo(400).next.filter(e => e.date === k);
+
+// ---------- Sparpläne ----------
+// state.stocks.plans = [{ id, sym, amount (€), day (1–28), start: 'JJJJ-MM-TT', last: 'JJJJ-MM-TT', paused }]
+const pad = n => String(n).padStart(2, '0');
+// alle Ausführungstermine eines Plans zwischen zwei Tagen (Strings JJJJ-MM-TT)
+export function planDates(p, from, to) {
+  const out = []; let [y, m] = from.split('-').map(Number);
+  for (let i = 0; i < 400; i++) {
+    const d = `${y}-${pad(m)}-${pad(p.day)}`;
+    if (d > to) break;
+    if (d >= from) out.push(d);
+    if (++m > 12) { m = 1; y++; }
+  }
+  return out;
+}
+export function nextPlanDate(p) {
+  const t = new Date().toLocaleDateString('sv-SE');
+  const from = p.last && p.last >= t ? dayStr(dayNum(new Date(p.last + 'T12:00')) + 1) : t;
+  return planDates(p, from > p.start ? from : p.start, '2999-12-31')[0];
+}
+// Schlusskurs an oder vor einem Tag aus dem 1-Jahres-Verlauf, sonst aktueller Kurs
+function priceOn(sym, date) {
+  const h = historyNow(sym), want = dayNum(new Date(date + 'T12:00'));
+  if (h?.y1?.t?.length && want >= h.y1.t[0] && want < dayNum()) {
+    let v = null; for (let i = 0; i < h.y1.t.length && h.y1.t[i] <= want; i++) v = h.y1.c[i];
+    if (v != null) return v;
+  }
+  return state.stocks.quotes?.[sym]?.price ?? null;
+}
+// fällige Sparplan-Käufe als Kauf eintragen; gibt die Anzahl neuer Käufe zurück
+let planBusy = false;
+export async function runPlans() {
+  const plans = (state.stocks.plans || []).filter(p => !p.paused);
+  if (!plans.length || planBusy) return 0;
+  planBusy = true;
+  try {
+    const t = new Date().toLocaleDateString('sv-SE'); let n = 0;
+    for (const p of plans) {
+      const from = p.last ? dayStr(dayNum(new Date(p.last + 'T12:00')) + 1) : p.start;
+      const due = planDates(p, from > p.start ? from : p.start, t);
+      if (!due.length) continue;
+      if (due[0] < t) await loadHistory(p.sym);
+      const lots = [...lotsOf(p.sym)];
+      for (const d of due) {
+        const px = priceOn(p.sym, d), pxEur = px != null ? toEur(px, quoteCur(p.sym)) : null;
+        if (!pxEur) break; // ohne Kurs (noch) nicht buchen
+        lots.push({ id: `sp-${p.id}-${d}`, qty: Math.round(p.amount / pxEur * 1e6) / 1e6, price: px, date: d, plan: p.id });
+        p.last = d; n++;
+      }
+      setLots(p.sym, lots);
+      if (!state.stocks.watchlist.includes(p.sym)) state.stocks.watchlist.push(p.sym);
+    }
+    if (n) save({ touch: false });
+    return n;
+  } finally { planBusy = false; }
+}
+export const plansOf = sym => (state.stocks.plans || []).filter(p => p.sym === sym);

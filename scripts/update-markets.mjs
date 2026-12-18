@@ -120,7 +120,7 @@ function intraday(sym, pts) {
 
 // ---------- Kurs + Kennzahlen + Verläufe je Wert ----------
 async function quote(sym) {
-  const daily = await chart(sym, 'range=1y&interval=1d');
+  const daily = await chart(sym, 'range=1y&interval=1d&events=div');
   const m = daily.meta;
   if (!m.regularMarketPrice) throw new Error(`${sym}: kein Kurs`);
   const price = m.regularMarketPrice;
@@ -137,11 +137,15 @@ async function quote(sym) {
   let intra = { day: null, week: null };
   try { intra = intraday(sym, series(await chart(sym, 'range=5d&interval=15m'))); } catch (e) { console.warn('Intraday', e.message); }
 
+  // Dividenden der letzten 12 Monate: [Tag (seit 1970), Betrag je Aktie]
+  const divs = Object.values(daily.events?.dividends || {}).filter(d => d?.amount > 0 && d.date)
+    .map(d => [Math.round(d.date / DAY), rd(d.amount, 6)]).sort((a, b) => a[0] - b[0]);
   const hi = closes.length ? Math.max(...closes) : null, lo = closes.length ? Math.min(...closes) : null;
   return {
     price, change: rd(change, 6), pct: prevClose ? rd(change / prevClose * 100) : 0, prevClose: rd(prevClose, 6),
     weekPct: pct(price, at(7)), monthPct: pct(price, at(30)), sixMPct: pct(price, at(182)),
     ytdPct: pct(price, ytdBase), yearPct: pct(price, closes[0]),
+    ...(divs.length ? { divs } : {}),
     spark: closes.slice(-22).map(r5),
     sparkY: thin(closes, 40).map(r5),
     day: intra.day, week: intra.week,
