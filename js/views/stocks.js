@@ -1,7 +1,7 @@
 // Aktien: Überblick · Watchlist · Entdecken · News, dazu eine eigene Seite je Wert (#/stocks?s=SYMBOL)
 import { state, save } from '../store.js';
 import { esc, fmtNum, timeAgo, on, dkey } from '../util.js';
-import { toast, tip, longPress, actionMenu } from '../ui.js';
+import { toast, tip, longPress, actionMenu, openSheet } from '../ui.js';
 import { refresh, cameFrom, replaceRoute } from '../app.js';
 import { icon, badge } from '../icons.js';
 import {
@@ -218,13 +218,14 @@ function depotSeries(days) {
 }
 function depotCard({ full = false } = {}) {
   const d = depot(), pf = prefs();
-  if (!d.pos.length) return `<section class="card depot-empty"><div class="card-head"><h2>${badge('chart', 'green')}Mein Depot</h2></div>
-    <p class="muted small" style="margin:0">Öffne eine Aktie und trage unter „Mein Bestand“ Anzahl und Kaufkurs ein. Dann siehst du hier Wert, Gewinn, Verlauf und Tagesänderung in Euro.</p></section>`;
+  const scanBtn = `<button class="btn ghost sm" data-scan>${icon('upload', 15)} Screenshot</button>`;
+  if (!d.pos.length) return `<section class="card depot-empty"><div class="card-head"><h2>${badge('chart', 'green')}Mein Depot</h2>${scanBtn}</div>
+    <p class="muted small" style="margin:0">Mach in deiner Broker-App (z. B. Trade Republic) einen Screenshot von deinem Depot und tippe auf „Screenshot“: Die App erkennt deine Positionen automatisch. Oder öffne eine Aktie und trag deine Käufe unter „Mein Bestand“ ein.</p></section>`;
   const dr = DEPOT_RANGES.find(r => r[0] === pf.depot) || DEPOT_RANGES[0];
   const ser = depotSeries(dr[1]);
   const chg = ser ? (ser[ser.length - 1].v - ser[0].v) / ser[0].v * 100 : null;
   const Q = S().quotes;
-  return `<section class="card"><div class="card-head"><h2>${badge('chart', 'green')}Mein Depot</h2><span class="muted small">${d.cur === '€' ? 'in Euro' : d.cur === '$' ? 'in US-Dollar' : 'Euro-Umrechnung folgt'}</span></div>
+  return `<section class="card"><div class="card-head"><h2>${badge('chart', 'green')}Mein Depot</h2>${scanBtn}</div>
     <div class="kpis">
       <div><div class="meta">Wert</div><div class="kpi">${fmtNum(d.total, d.total >= 10000 ? 0 : 2)}\u00a0${d.cur}</div></div>
       <div><div class="meta">Seit Kauf</div><div class="kpi ${tone(d.pl)}">${signNum(d.pl)} <span class="small">(${signPct(d.plPct)})</span></div></div>
@@ -883,6 +884,110 @@ function rowMenu(sym) {
   });
 }
 
+// ---------- Depot aus Screenshot ----------
+// Am PC: Screenshot einfach mit Strg/Cmd+V auf der Aktienseite einfügen
+document.addEventListener('paste', e => {
+  if (!location.hash.startsWith('#/stocks') || document.querySelector('.sheet-backdrop') || e.target.closest?.('input, textarea')) return;
+  const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/'));
+  if (f) { e.preventDefault(); scanDepot(f); }
+});
+function pickScreenshot() {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => { const f = inp.files?.[0]; if (f) scanDepot(f); };
+  inp.click();
+}
+export async function scanDepot(file) {
+  const { el, close } = openSheet('Depot erkennen', `<div class="scan">
+      <p class="small muted" style="margin:0 0 10px">Die Texterkennung läuft nur auf deinem Gerät. Der Screenshot wird nirgendwohin hochgeladen.</p>
+      <div class="scan-prog"><i style="width:3%"></i></div><p class="small" id="scan-st">Texterkennung wird geladen …</p></div>`);
+  const st = el.querySelector('#scan-st'), bar = el.querySelector('.scan-prog i');
+  let text = '';
+  try {
+    const mod = await import('../services/depotscan.js');
+    await getUniverse();
+    const res = await mod.recognize(file, m => { if (!el.isConnected) return; st.textContent = `${m.status} … ${Math.round(m.progress * 100)} %`; bar.style.width = `${Math.max(3, (m.status === 'Text wird erkannt' ? 0.3 + m.progress * 0.7 : m.progress * 0.3) * 100)}%`; });
+    if (!el.isConnected) return;
+    text = res.text;
+    const parsed = mod.parseDepot(res);
+    close();
+    reviewScan(mod, parsed, text);
+  } catch (e) {
+    if (!el.isConnected) return;
+    st.textContent = e.message || 'Das hat nicht geklappt.';
+    bar.parentElement.remove();
+  }
+}
+function reviewScan(mod, parsed, text) {
+  const s = S(), U = universeNow();
+  let mode = 'buy', replace = Object.keys(s.holdings || {}).length > 0;
+  const list = () => mod.toPositions(parsed, { pctMeans: mode });
+  const cur = c => curSym(c);
+  const body = () => {
+    const pos = list(), found = pos.filter(p => p.sym), sum = pos.reduce((a, p) => a + (p.value || 0), 0);
+    if (!pos.length) return `<p>Auf dem Bild habe ich keine Positionen gefunden.</p><p class="small muted">Am besten klappt es mit einem Screenshot der Depot-Übersicht, auf dem Name und Wert in Euro jeder Position zu sehen sind. Du kannst auch mehrere Screenshots nacheinander übernehmen.</p>
+      <details class="small muted"><summary>Erkannter Text</summary><pre class="scan-raw">${esc(text.slice(0, 2000))}</pre></details>
+      <div class="actions"><span class="spacer"></span><button class="btn" data-close>OK</button></div>`;
+    return `<p class="small muted" style="margin:0 0 8px">${found.length} von ${pos.length} Positionen erkannt${parsed.total ? ` · Depot laut Bild ${fmtNum(parsed.total)} €, erkannt ${fmtNum(sum)} €` : ''}. Prüf kurz Anzahl und Kaufkurs.</p>
+      <div class="seg sm" style="margin-bottom:8px"><button type="button" data-pm="buy" class="${mode === 'buy' ? 'on' : ''}">% = seit Kauf</button><button type="button" data-pm="day" class="${mode === 'day' ? 'on' : ''}">% = heute</button></div>
+      <div class="scan-list">${pos.map((p, i) => `<div class="scan-row ${p.sym ? '' : 'unknown'}" data-i="${i}">
+        <label class="scan-check"><input type="checkbox" ${p.sym && p.qty ? 'checked' : ''} data-use></label>
+        <div class="scan-main">
+          ${p.sym ? `<b>${esc(shortName(p.sym, s.quotes[p.sym]))}</b><span class="muted small">${esc(p.sym)} · ${p.value != null ? `${fmtNum(p.value)} €` : ''}${p.pct != null ? ` · ${signPct(p.pct)}` : ''}</span>`
+            : `<span class="small">Nicht erkannt: <b>${esc(p.label)}</b>${p.value != null ? ` · ${fmtNum(p.value)} €` : ''}</span><input list="scan-uni" data-pick placeholder="Aktie wählen …" autocomplete="off">`}
+          <div class="scan-in"><label><span>Anzahl</span><input type="number" step="any" min="0" inputmode="decimal" data-qty value="${p.qty ?? ''}"></label>
+            <label><span>Kaufkurs${p.sym ? ` (${cur(p.cur)})` : ''}</span><input type="number" step="any" min="0" inputmode="decimal" data-buy value="${p.buy ?? ''}"></label></div>
+        </div></div>`).join('')}</div>
+      <datalist id="scan-uni">${U.map(u => `<option value="${esc(u.name)} (${esc(u.sym)})"></option>`).join('')}</datalist>
+      ${Object.keys(s.holdings || {}).length ? `<label class="row small" style="gap:8px;margin:12px 0 0;align-items:center"><input type="checkbox" data-replace ${replace ? 'checked' : ''}> Bisheriges Depot ersetzen (sonst werden die Positionen ergänzt)</label>` : ''}
+      <div class="actions"><button type="button" class="btn plain" data-close>Abbrechen</button><span class="spacer"></span><button type="button" class="btn" data-apply>Ins Depot übernehmen</button></div>`;
+  };
+  openSheet('Depot prüfen', `<div class="scan-review">${body()}</div>`, {
+    onMount(el, close) {
+      const box = el.querySelector('.scan-review');
+      const redraw = () => { box.innerHTML = body(); box.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close)); };
+      box.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close));
+      box.addEventListener('click', e => {
+        const pm = e.target.closest('[data-pm]');
+        if (pm) { mode = pm.dataset.pm; redraw(); return; }
+        if (!e.target.closest('[data-apply]')) return;
+        const chosen = [];
+        box.querySelectorAll('.scan-row').forEach(r => {
+          if (!r.querySelector('[data-use]').checked) return;
+          const p = list()[Number(r.dataset.i)];
+          let sym = p.sym;
+          const pick = r.querySelector('[data-pick]')?.value || '';
+          if (!sym) sym = pick.match(/\(([^()]+)\)\s*$/)?.[1] || null;
+          const qty = parseFloat(String(r.querySelector('[data-qty]').value).replace(',', '.'));
+          const buy = parseFloat(String(r.querySelector('[data-buy]').value).replace(',', '.'));
+          if (sym && qty > 0) chosen.push({ sym, qty, buy: Number.isFinite(buy) ? buy : (s.quotes[sym]?.price ?? 0) });
+        });
+        if (!chosen.length) { toast('Keine Position ausgewählt'); return; }
+        replace = !!box.querySelector('[data-replace]')?.checked;
+        const before = JSON.parse(JSON.stringify(s.holdings || {})), beforeW = [...s.watchlist];
+        if (replace) s.holdings = {};
+        for (const c of chosen) {
+          const lot = { id: Math.random().toString(36).slice(2, 9), qty: c.qty, price: c.buy, date: '', src: 'screenshot' };
+          setLots(c.sym, replace ? [lot] : [...lotsOf(c.sym), lot]);
+          if (!s.watchlist.includes(c.sym)) s.watchlist.push(c.sym);
+        }
+        save(); close(); refresh();
+        toast(`${chosen.length} Position${chosen.length > 1 ? 'en' : ''} übernommen`, { action: 'Rückgängig', onAction: () => { s.holdings = before; s.watchlist = beforeW; save(); refresh(); } });
+      });
+      box.addEventListener('change', e => {
+        const pk = e.target.closest('[data-pick]');
+        if (!pk) return;
+        const sym = pk.value.match(/\(([^()]+)\)\s*$/)?.[1], q = sym && s.quotes[sym], r = pk.closest('.scan-row'), p = list()[Number(r.dataset.i)];
+        if (!q) return;
+        const px = toEur(q.price, quoteCur(sym)) ?? q.price;
+        if (p.value && !r.querySelector('[data-qty]').value) r.querySelector('[data-qty]').value = Math.round(p.value / px * 10000) / 10000;
+        if (!r.querySelector('[data-buy]').value) r.querySelector('[data-buy]').value = Math.round((mode === 'buy' && p.pct != null ? q.price / (1 + p.pct / 100) : q.price) * 100) / 100;
+        r.querySelector('[data-use]').checked = true;
+      });
+    },
+  });
+}
+
 function bind(el) {
   if (el.dataset.bound) return;
   el.dataset.bound = '1';
@@ -893,6 +998,7 @@ function bind(el) {
     const cur = prefs().sort;
     actionMenu('Sortieren', SORTS.map(([k, l]) => [k, icon(k === cur ? 'check' : 'shuffle', 20), l]), k => { prefs().sort = k; save({ touch: false }); refresh(); });
   });
+  on(el, 'click', '[data-scan]', e => { e.stopPropagation(); pickScreenshot(); });
   on(el, 'click', '[data-dlayout]', () => { const p = prefs(); p.dlayout = p.dlayout === 'tiles' ? 'list' : 'tiles'; save({ touch: false }); refresh(); });
   on(el, 'click', '[data-since-x]', () => { visitSnap = null; refresh(); });
   let noteT = null;

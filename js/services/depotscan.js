@@ -1,0 +1,225 @@
+// Depot aus einem Screenshot (z. B. aus der Trade-Republic-App) erkennen.
+// Die Texterkennung (Tesseract) läuft komplett auf dem Gerät: das Bild wird nirgendwohin hochgeladen.
+import { state } from '../store.js';
+import { toEur, quoteCur, universeNow } from './stocks.js';
+
+const BASE = new URL('vendor/tesseract/', location.href).href;
+let tessP = null;
+function loadTesseract() {
+  return tessP ||= new Promise((res, rej) => {
+    if (window.Tesseract) { res(window.Tesseract); return; }
+    const s = document.createElement('script');
+    s.src = BASE + 'tesseract.min.js';
+    s.onload = () => res(window.Tesseract);
+    s.onerror = () => { tessP = null; rej(new Error('Texterkennung konnte nicht geladen werden. Bitte Internetverbindung prüfen.')); };
+    document.head.append(s);
+  });
+}
+
+// Bild vorbereiten: Graustufen, dunkle Screenshots umkehren (Schrift dunkel auf hell erkennt Tesseract besser).
+// Das Original bleibt erhalten, damit wir später die Farbe (grün/rot) der Prozentzahlen prüfen können.
+async function prepare(file) {
+  const bmp = await createImageBitmap(file);
+  const scale = bmp.width < 900 ? 2 : bmp.width > 2400 ? 2400 / bmp.width : 1;
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bmp, 0, 0, c.width, c.height);
+  const orig = g.getImageData(0, 0, c.width, c.height);
+  const img = new ImageData(new Uint8ClampedArray(orig.data), c.width, c.height), d = img.data;
+  // Hintergrundfarbe aus den Rändern schätzen; jeder Bildpunkt wird umso dunkler, je weiter er davon entfernt ist.
+  // So wird auch farbige Schrift (grüne/rote Prozente) auf hellem wie dunklem Grund zu kräftigem Schwarz auf Weiß.
+  const W = c.width, H = c.height, samp = [];
+  for (let k = 0; k < 400; k++) { const x = k % 2 ? W - 1 - (k * 7) % 12 : (k * 7) % 12, y = Math.floor(k / 400 * H); const i = (y * W + x) * 4; samp.push([d[i], d[i + 1], d[i + 2]]); }
+  const med = j => samp.map(v => v[j]).sort((a, b) => a - b)[samp.length >> 1];
+  const br = med(0), bgc = med(1), bb = med(2);
+  for (let i = 0; i < d.length; i += 4) {
+    const dist = Math.sqrt((d[i] - br) ** 2 + (d[i + 1] - bgc) ** 2 + (d[i + 2] - bb) ** 2);
+    d[i] = d[i + 1] = d[i + 2] = 255 - Math.min(255, dist * 1.8);
+  }
+  g.putImageData(img, 0, 0);
+  return { canvas: c, orig };
+}
+// Farbe eines Textstücks: überwiegend rot → negativ, grün → positiv
+function toneAt(orig, b) {
+  let red = 0, green = 0;
+  const { width, data } = orig;
+  for (let y = Math.max(0, b.y0); y < Math.min(orig.height, b.y1); y += 2) for (let x = Math.max(0, b.x0); x < Math.min(width, b.x1); x += 2) {
+    const i = (y * width + x) * 4, r = data[i], gg = data[i + 1], bl = data[i + 2];
+    if (r > gg + 50 && r > bl + 30) red++; else if (gg > r + 40 && gg > bl + 10) green++;
+  }
+  return red > 8 && red > green * 2 ? -1 : green > 8 && green > red * 2 ? 1 : 0;
+}
+
+export async function recognize(file, onProgress) {
+  const T = await loadTesseract();
+  onProgress?.({ status: 'Bild wird vorbereitet', progress: 0 });
+  const { canvas, orig } = await prepare(file);
+  const worker = await T.createWorker('deu', 1, {
+    workerPath: BASE + 'worker.min.js', corePath: BASE, langPath: BASE + 'lang', gzip: true,
+    logger: m => onProgress?.({ status: m.status === 'recognizing text' ? 'Text wird erkannt' : 'Texterkennung wird geladen', progress: m.progress || 0 }),
+  });
+  try {
+    // „verstreuter Text“: findet Name links und Wert rechts als getrennte Stücke mit Position
+    await worker.setParameters({ preserve_interword_spaces: '1', tessedit_pageseg_mode: '11' });
+    const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true });
+    const segs = (data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines)).map(l => ({ text: l.text.replace(/\s+/g, ' ').trim(), ...l.bbox }))
+      .filter(x => x.text).map(x => ({ ...x, tone: PCT.test(x.text) ? toneAt(orig, x) : 0 }));
+    // Zweiter Blick: Zeilen mit Euro-Wert rechts, aber ohne lesbaren Namen links
+    // (passiert, wenn das runde Logo mit dem Namen verschmilzt) – nur den Namensbereich neu lesen
+    const W = canvas.width, letters = t => t.replace(/[^A-Za-zÄÖÜäöüß]/g, '').length;
+    const isName = x => x.x0 < W * 0.45 && letters(x.text) >= 2 && !MONEY_RE().test(x.text) && !PCT.test(x.text);
+    const orphans = segs.filter(m => m.x0 > W * 0.45 && MONEY_RE().test(m.text) && !PCT.test(m.text)).filter(m => {
+      const h = m.y1 - m.y0, cy = (m.y0 + m.y1) / 2;
+      return !segs.some(x => isName(x) && (x.y0 + x.y1) / 2 > cy - h * 1.3 && (x.y0 + x.y1) / 2 < cy + h * 1.3);
+    }).slice(0, 12);
+    if (orphans.length) {
+      await worker.setParameters({ tessedit_pageseg_mode: '7' });
+      for (const m of orphans) {
+        const h = m.y1 - m.y0, cy = (m.y0 + m.y1) / 2;
+        for (const fx of [0.17, 0.12, 0.22]) {
+          const rect = { left: Math.round(W * fx), top: Math.max(0, Math.round(cy - h * 0.9)), width: Math.round(W * (0.62 - fx)), height: Math.round(h * 2.4) };
+          const r = await worker.recognize(canvas, { rectangle: rect });
+          const t = (r.data.text || '').replace(/\s+/g, ' ').trim().replace(/^[^A-Za-zÄÖÜäöüß0-9]+/, '');
+          if (letters(t) >= 2 && !MONEY_RE().test(t)) { segs.push({ text: t, x0: rect.left, y0: cy - h * 0.2, x1: rect.left + rect.width, y1: cy + h * 0.8, tone: 0, second: true }); break; }
+        }
+      }
+    }
+    return { text: data.text || '', segs, width: canvas.width };
+  } finally { worker.terminate(); }
+}
+
+// ---------- Text → Positionen ----------
+const EXTRA = {
+  GOOGL: ['Alphabet', 'Google'], META: ['Meta Platforms', 'Facebook'], 'MBG.DE': ['Mercedes'], 'MUV2.DE': ['Münchener Rück', 'Munich Re', 'Muenchener'],
+  'EUNL.DE': ['MSCI World', 'Core MSCI World'], 'XDWD.DE': ['Xtrackers MSCI World'], 'SXR8.DE': ['Core S&P 500', 'S&P 500 UCITS'], 'VWRL.AS': ['FTSE All-World', 'All World'],
+  'IUSQ.DE': ['MSCI ACWI'], 'IS3N.DE': ['MSCI EM', 'Emerging Markets'], 'EXXT.DE': ['Nasdaq 100 UCITS', 'NASDAQ-100'], 'EXS1.DE': ['Core DAX'],
+  TSM: ['Taiwan Semiconductor'], 'BRK-B': ['Berkshire'], 'VOW3.DE': ['Volkswagen', 'VW Vz'], 'P911.DE': ['Porsche AG'], 'PAH3.DE': ['Porsche Automobil', 'Porsche SE'],
+  'DTE.DE': ['Telekom'], 'DBK.DE': ['Deutsche Bank'], 'DB1.DE': ['Deutsche Börse', 'Deutsche Boerse'], 'HEN3.DE': ['Henkel'], 'SHL.DE': ['Healthineers'],
+  'ENR.DE': ['Siemens Energy'], 'SIE.DE': ['Siemens AG'], 'MTX.DE': ['MTU Aero', 'MTU'], 'R3NK.DE': ['RENK'], 'HAG.DE': ['Hensoldt'], 'HEI.DE': ['Heidelberg Materials', 'HeidelbergCement'],
+  'BTC-USD': ['Bitcoin'], 'ETH-USD': ['Ethereum'], 'SOL-USD': ['Solana'], 'XRP-USD': ['XRP', 'Ripple'], 'DOGE-USD': ['Dogecoin'],
+  NVO: ['Novo Nordisk'], ASML: ['ASML'], MSTR: ['MicroStrategy', 'Strategy'], 'GC=F': ['Gold'], 'SI=F': ['Silber'],
+};
+const SKIP = new Set(['SAP', 'SPY', 'QQQ', 'EURUSD=X', 'BZ=F', '^GDAXI', '^GSPC', '^NDX', '^STOXX50E']);
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9&]+/g, ' ').trim();
+const cleanName = n => n.replace(/\(.*?\)/g, '').replace(/\b(Inc|Corp|Corporation|AG|SE|N\.?V|plc|Holdings?|Group|Co|KGaA|Aktiengesellschaft|ETF|UCITS)\b\.?/gi, ' ').trim();
+
+export function aliasList() {
+  const Q = state.stocks.quotes || {}, out = [];
+  for (const u of universeNow()) {
+    if (SKIP.has(u.sym)) continue;
+    const names = [u.name, cleanName(u.name), Q[u.sym]?.longName && cleanName(Q[u.sym].longName), ...(EXTRA[u.sym] || [])];
+    if (u.kind === 'US' || u.kind === 'DE') names.push(u.sym.replace(/\..*$/, ''));
+    for (const n of new Set(names.filter(Boolean))) { const a = norm(n); if (a.length >= 3) out.push({ a, sym: u.sym }); }
+  }
+  return out.sort((x, y) => y.a.length - x.a.length);
+}
+function matchSym(line, aliases) {
+  const t = ` ${norm(line)} `;
+  for (const { a, sym } of aliases) {
+    if (a.length <= 4 ? t.includes(` ${a} `) : t.includes(` ${a}`)) return sym;
+  }
+  return null;
+}
+const num = s => parseFloat(s.replace(/\s/g, '').replace(/\./g, '').replace(',', '.').replace(/[−–]/, '-'));
+const MONEY = /([+\-−–]?\s?\d{1,3}(?:[.\s]\d{3})*,\d{2})\s*(?:€|EUR)/g;
+const MONEY_RE = () => new RegExp(MONEY.source);
+const PCT = /([+\-−–]?\s?\d{1,4}(?:\.\d{3})*,\d{1,2})\s*%/;
+const QTY = /(\d+(?:[.,]\d+)?)\s*(?:Stk\.?|Stück|Anteile|Aktien|x\b)/i;
+const NOISE = /^(depot|portfolio|gesamt|investiert|bargeld|verfugbar|verfügbar|rendite|seit kauf|heute|tag|woche|monat|jahr|max|sparplan|sparplane|watchlist|aktien|etfs?|kryptos?|derivate|positionen|sortieren|wert|gewinn|performance|ubersicht|übersicht)$/i;
+
+// Prozent reparieren: „+4803%“ → 48,03; Vorzeichen aus der Farbe, wenn das Minus nicht erkannt wurde
+function pctOf(seg) {
+  const m = seg.text.match(PCT) || seg.text.match(/([+\-−–]?\s?\d{3,5})\s*%/);
+  if (!m) return null;
+  let v = /,/.test(m[1]) ? num(m[1]) : num(m[1]) / 100;
+  if (seg.tone < 0 && v > 0) v = -v;
+  if (seg.tone > 0 && v < 0) v = -v;
+  return v;
+}
+
+// Mit Positionen der Textstücke: Name links, Wert/Prozent rechts auf gleicher Höhe
+export function parseLayout({ segs, width }, aliases = aliasList()) {
+  const isMoney = t => new RegExp(MONEY.source).test(t);
+  const isPct = t => PCT.test(t) || /\d{3,5}\s*%/.test(t);
+  const sorted = [...segs].sort((a, b) => a.y0 - b.y0);
+  const left = [], right = [];
+  for (const sg of sorted) {
+    const letters = sg.text.replace(/[^A-Za-zÄÖÜäöüß]/g, '').length;
+    if (sg.x0 < width * 0.45 && letters >= 2 && !isMoney(sg.text) && !isPct(sg.text)) left.push(sg); else right.push(sg);
+  }
+  // mehrzeilige Namen zusammenfassen (z. B. „iShares Core MSCI“ / „World USD (Acc)“)
+  const names = [];
+  for (const sg of left) {
+    const prev = names[names.length - 1], h = sg.y1 - sg.y0;
+    const between = prev && right.some(r => isMoney(r.text) && (r.y0 + r.y1) / 2 > prev.y1 + h * 0.3 && (r.y0 + r.y1) / 2 < sg.y0);
+    if (prev && !QTY.test(sg.text) && sg.y0 - prev.y1 < h * 0.6 && Math.abs(sg.x0 - prev.x0) < h * 1.5 && !between && !prev.sym) {
+      prev.text += ' ' + sg.text; prev.y1 = sg.y1; prev.sym = matchSym(prev.text, aliases); continue;
+    }
+    if (prev && QTY.test(sg.text) && sg.y0 - prev.y1 < h * 1.2) { prev.qtyText = sg.text; continue; }
+    names.push({ ...sg, sym: matchSym(sg.text, aliases) });
+  }
+  const anchors = names.filter(n => !NOISE.test(norm(n.text)));
+  const items = [];
+  anchors.forEach((a, k) => {
+    const h = a.y1 - a.y0, next = anchors[k + 1];
+    const top = a.y0 - h * 1.1, bottom = Math.min(a.y1 + h * 1.3, next ? next.y0 - h * 0.2 : Infinity);
+    const near = right.filter(r => { const cy = (r.y0 + r.y1) / 2; return cy >= top && cy <= bottom; });
+    const money = near.find(r => isMoney(r.text)), pct = near.find(r => isPct(r.text));
+    const qm = (a.qtyText || a.text).match(QTY) || near.map(r => r.text.match(QTY)).find(Boolean);
+    const it = { sym: a.sym, label: a.text, value: money ? Math.abs(num([...money.text.matchAll(MONEY)][0][1])) : null, pct: pct ? pctOf(pct) : null, qty: qm ? num(qm[1]) : null };
+    if (it.value != null || it.qty != null) items.push(it);
+  });
+  // Gesamtwert: größte Euro-Zahl oberhalb der ersten Position
+  const firstY = anchors.find(a => items.some(i => i.label === a.text))?.y0 ?? Infinity;
+  const head = right.filter(r => r.y1 < firstY && isMoney(r.text)).sort((a, b) => (b.y1 - b.y0) - (a.y1 - a.y0))[0];
+  return { total: head ? num([...head.text.matchAll(MONEY)][0][1]) : null, items };
+}
+
+// Liefert { total, items: [{ sym, label, value, pct, qty }] }
+export function parseDepot(input, aliases = aliasList()) {
+  if (input?.segs?.length) { const r = parseLayout(input, aliases); if (r.items.length) return r; }
+  const text = typeof input === 'string' ? input : input?.text || '';
+  const lines = text.split(/\n+/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const items = []; let cur = null, total = null, pending = null;
+  for (const line of lines) {
+    const sym = matchSym(line, aliases);
+    const monies = [...line.matchAll(MONEY)].map(m => num(m[1]));
+    const pm = line.match(PCT), qm = line.match(QTY);
+    const letters = line.replace(/[^A-Za-zÄÖÜäöüß]/g, '');
+    if (sym) {
+      const dup = items.find(i => i.sym === sym && i.value == null);
+      cur = dup || { sym, label: line.replace(MONEY, '').replace(PCT, '').replace(/[+\-−–]?\d[\d.,]*\s*(Stk\.?|Stück)?/g, '').trim(), value: null, pct: null, qty: null };
+      if (!dup) items.push(cur);
+      pending = null;
+    } else if (!cur && monies.length && total == null && !pm) {
+      total = monies[0]; continue;
+    } else if (letters.length >= 3 && !monies.length && !pm && !qm && !NOISE.test(norm(line))) {
+      pending = line; // vielleicht ein Name, den wir nicht kennen
+      if (cur && cur.value != null) cur = null;
+      continue;
+    }
+    if (!sym && monies.length && (!cur || cur.value != null) && pending) {
+      cur = { sym: null, label: pending, value: null, pct: null, qty: null }; items.push(cur); pending = null;
+    }
+    if (!cur) continue;
+    if (monies.length && cur.value == null) cur.value = Math.abs(monies[0]);
+    if (pm && cur.pct == null) cur.pct = num(pm[1]);
+    if (qm && cur.qty == null) cur.qty = num(qm[1]);
+  }
+  return { total, items: items.filter(i => i.value != null || i.qty != null) };
+}
+
+// Stückzahl und Kaufkurs aus Wert (€) und Prozent berechnen
+export function toPositions(parsed, { pctMeans = 'buy' } = {}) {
+  const Q = state.stocks.quotes || {};
+  return parsed.items.map(it => {
+    const q = it.sym ? Q[it.sym] : null, cur = it.sym ? quoteCur(it.sym) : 'EUR';
+    const pxEur = q ? (toEur(q.price, cur) ?? null) : null;
+    let qty = it.qty ?? (pxEur && it.value ? it.value / pxEur : null);
+    if (qty != null) { const r = Math.round(qty); qty = r > 0 && Math.abs(qty - r) <= qty * 0.004 ? r : qty >= 1 ? Math.round(qty * 10000) / 10000 : Math.round(qty * 1e6) / 1e6; }
+    let buy = q ? q.price : null;
+    if (q && it.pct != null && pctMeans === 'buy' && it.pct > -99) buy = q.price / (1 + it.pct / 100);
+    return { ...it, qty, buy: buy != null ? Math.round(buy * 100) / 100 : null, cur };
+  });
+}
