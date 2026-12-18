@@ -16,8 +16,32 @@ const DAY = 86400;
 const watch = JSON.parse(await readFile('data/watchlist.json', 'utf8'));
 const universe = JSON.parse(await readFile('data/universe.json', 'utf8'));
 const META = Object.fromEntries(universe.map(([s, n, k, sec]) => [s, { name: n, kind: k, sector: sec }]));
-const symbols = [...new Set([...watch, ...universe.map(u => u[0])])];
 const readJson = async (f, d) => { try { return JSON.parse(await readFile(f, 'utf8')); } catch { return d; } };
+
+// ---------- Börsenwerte (Nasdaq-Screener: alle an US-Börsen gehandelten Aktien, auch ADRs wie TSMC) ----------
+// Etwa alle 12 Stunden neu; damit erkennt die App automatisch alle Firmen über 1 Billion Dollar.
+const CAPS_MAX_AGE = 12 * 3600e3, TRILLION = 1e12;
+let caps = await readJson('data/marketcaps.json', { updated: 0, caps: {}, names: {} });
+if (Date.now() - caps.updated > CAPS_MAX_AGE) {
+  try {
+    const r = await fetch('https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=10000&download=true', { headers: { ...UA, Accept: 'application/json, text/plain, */*', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36' } });
+    const rows = r.ok ? (await r.json())?.data?.rows || [] : [];
+    const next = { updated: Date.now(), caps: {}, names: {} };
+    for (const row of rows) {
+      const cap = parseFloat(String(row.marketCap || '').replace(/[^0-9.]/g, ''));
+      if (!row.symbol || !(cap > 1e9)) continue; // nur Firmen über 1 Mrd. speichern
+      const sym = row.symbol.trim().replace('/', '-');
+      next.caps[sym] = Math.round(cap);
+      if (cap >= TRILLION) next.names[sym] = String(row.name || sym).replace(/\s+(Common Stock|Class [A-C].*|Inc\.?|Corporation|American Depositary Shares.*|Ordinary Shares.*)$/i, '').trim();
+    }
+    if (Object.keys(next.caps).length > 500) { caps = next; await writeFile('data/marketcaps.json', JSON.stringify(caps)); console.log('Börsenwerte', Object.keys(caps.caps).length); }
+    else console.warn('Börsenwerte: Antwort unvollständig', r.status, rows.length);
+  } catch (e) { console.warn('Börsenwerte', e.message); }
+}
+// Billionen-Firmen, die noch nicht im Verzeichnis stehen, kommen automatisch dazu
+const giants = Object.entries(caps.caps).filter(([, c]) => c >= TRILLION).map(([s]) => s);
+for (const s of giants) if (!META[s]) META[s] = { name: caps.names?.[s] || s, kind: 'US', sector: '' };
+const symbols = [...new Set([...watch, ...universe.map(u => u[0]), ...giants])];
 const prev = await readJson('data/markets.json', {});
 export const safeName = sym => sym.replace(/[^A-Za-z0-9.-]/g, '_');
 
@@ -114,6 +138,7 @@ async function quote(sym) {
     exchange: m.fullExchangeName || m.exchangeName || null,
     high52: m.fiftyTwoWeekHigh ?? hi, low52: m.fiftyTwoWeekLow ?? lo,
     name: NAMES[sym] || META[sym]?.name || m.shortName || sym,
+    marketCap: caps.caps[sym] ?? null,
     longName: m.longName || m.shortName || null,
     t: (m.regularMarketTime || Date.now() / 1000) * 1000,
     _daily: pts,
