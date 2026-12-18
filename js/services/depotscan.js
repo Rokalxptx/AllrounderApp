@@ -51,54 +51,81 @@ function toneAt(orig, b) {
   return red > 8 && red > green * 2 ? -1 : green > 8 && green > red * 2 ? 1 : 0;
 }
 
-export async function recognize(file, onProgress) {
+export async function recognize(file, onProgress) { return (await recognizeAll([file], onProgress))[0]; }
+
+// Mehrere Screenshots nacheinander lesen (lange Depots: einfach zweimal scrollen und knipsen)
+export async function recognizeAll(files, onProgress) {
   const T = await loadTesseract();
-  onProgress?.({ status: 'Bild wird vorbereitet', progress: 0 });
-  const { canvas, orig } = await prepare(file);
+  let idx = 0;
+  const part = files.length > 1 ? () => ` (Bild ${idx + 1} von ${files.length})` : () => '';
+  onProgress?.({ status: 'Texterkennung wird geladen', progress: 0 });
   const worker = await T.createWorker('deu', 1, {
     workerPath: BASE + 'worker.min.js', corePath: BASE, langPath: BASE + 'lang', gzip: true,
-    logger: m => onProgress?.({ status: m.status === 'recognizing text' ? 'Text wird erkannt' : 'Texterkennung wird geladen', progress: m.progress || 0 }),
+    logger: m => onProgress?.({ status: m.status === 'recognizing text' ? 'Text wird erkannt' + part() : 'Texterkennung wird geladen', progress: m.status === 'recognizing text' ? (idx + (m.progress || 0)) / files.length : m.progress || 0 }),
   });
+  const out = [];
   try {
-    // „verstreuter Text“: findet Name links und Wert rechts als getrennte Stücke mit Position
-    await worker.setParameters({ preserve_interword_spaces: '1', tessedit_pageseg_mode: '11' });
-    const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true });
-    const segs = (data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines)).map(l => ({ text: l.text.replace(/\s+/g, ' ').trim(), ...l.bbox }))
-      .filter(x => x.text).map(x => ({ ...x, tone: PCT.test(x.text) ? toneAt(orig, x) : 0 }));
-    // Zweiter Blick: Zeilen mit Euro-Wert rechts, aber ohne lesbaren Namen links
-    // (passiert, wenn das runde Logo mit dem Namen verschmilzt) – nur den Namensbereich neu lesen
-    const W = canvas.width, letters = t => t.replace(/[^A-Za-zÄÖÜäöüß]/g, '').length;
-    const isName = x => x.x0 < W * 0.45 && letters(x.text) >= 2 && !MONEY_RE().test(x.text) && !PCT.test(x.text);
-    const orphans = segs.filter(m => m.x0 > W * 0.45 && MONEY_RE().test(m.text) && !PCT.test(m.text)).filter(m => {
+    for (idx = 0; idx < files.length; idx++) out.push(await readOne(worker, files[idx]));
+  } finally { worker.terminate(); }
+  return out;
+}
+
+async function readOne(worker, file) {
+  const { canvas, orig } = await prepare(file);
+  // „verstreuter Text“: findet Name links und Wert rechts als getrennte Stücke mit Position
+  await worker.setParameters({ preserve_interword_spaces: '1', tessedit_pageseg_mode: '11' });
+  const { data } = await worker.recognize(canvas, {}, { text: true, blocks: true });
+  const segs = (data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines)).map(l => ({ text: l.text.replace(/\s+/g, ' ').trim(), ...l.bbox }))
+    .filter(x => x.text).map(x => ({ ...x, tone: PCT.test(x.text) || MONEY_RE().test(x.text) ? toneAt(orig, x) : 0 }));
+  // Zweiter Blick: Zeilen mit Euro-Wert rechts, aber ohne lesbaren Namen links
+  // (passiert, wenn das runde Logo mit dem Namen verschmilzt) – nur den Namensbereich neu lesen
+  const W = canvas.width, letters = t => t.replace(/[^A-Za-zÄÖÜäöüß]/g, '').length;
+  const isName = x => x.x0 < W * 0.45 && letters(x.text) >= 2 && !MONEY_RE().test(x.text) && !PCT.test(x.text);
+  const orphans = segs.filter(m => m.x0 > W * 0.45 && MONEY_RE().test(m.text) && !PCT.test(m.text) && !/^[+\-−–]/.test(m.text) && !m.tone).filter(m => {
+    const h = m.y1 - m.y0, cy = (m.y0 + m.y1) / 2;
+    return !segs.some(x => isName(x) && (x.y0 + x.y1) / 2 > cy - h * 1.3 && (x.y0 + x.y1) / 2 < cy + h * 1.3);
+  }).slice(0, 12);
+  if (orphans.length) {
+    await worker.setParameters({ tessedit_pageseg_mode: '7' });
+    for (const m of orphans) {
       const h = m.y1 - m.y0, cy = (m.y0 + m.y1) / 2;
-      return !segs.some(x => isName(x) && (x.y0 + x.y1) / 2 > cy - h * 1.3 && (x.y0 + x.y1) / 2 < cy + h * 1.3);
-    }).slice(0, 12);
-    if (orphans.length) {
-      await worker.setParameters({ tessedit_pageseg_mode: '7' });
-      for (const m of orphans) {
-        const h = m.y1 - m.y0, cy = (m.y0 + m.y1) / 2;
-        for (const fx of [0.17, 0.12, 0.22]) {
-          const rect = { left: Math.round(W * fx), top: Math.max(0, Math.round(cy - h * 0.9)), width: Math.round(W * (0.62 - fx)), height: Math.round(h * 2.4) };
-          const r = await worker.recognize(canvas, { rectangle: rect });
-          const t = (r.data.text || '').replace(/\s+/g, ' ').trim().replace(/^[^A-Za-zÄÖÜäöüß0-9]+/, '');
-          if (letters(t) >= 2 && !MONEY_RE().test(t)) { segs.push({ text: t, x0: rect.left, y0: cy - h * 0.2, x1: rect.left + rect.width, y1: cy + h * 0.8, tone: 0, second: true }); break; }
-        }
+      for (const fx of [0.17, 0.12, 0.22]) {
+        const rect = { left: Math.round(W * fx), top: Math.max(0, Math.round(cy - h * 0.9)), width: Math.round(W * (0.62 - fx)), height: Math.round(h * 2.4) };
+        const r = await worker.recognize(canvas, { rectangle: rect });
+        const t = (r.data.text || '').replace(/\s+/g, ' ').trim().replace(/^[^A-Za-zÄÖÜäöüß0-9]+/, '');
+        if (letters(t) >= 2 && !MONEY_RE().test(t)) { segs.push({ text: t, x0: rect.left, y0: cy - h * 0.2, x1: rect.left + rect.width, y1: cy + h * 0.8, tone: 0, second: true }); break; }
       }
     }
-    return { text: data.text || '', segs, width: canvas.width };
-  } finally { worker.terminate(); }
+  }
+  return { text: data.text || '', segs, width: W };
 }
 
 // ---------- Text → Positionen ----------
 const EXTRA = {
-  GOOGL: ['Alphabet', 'Google'], META: ['Meta Platforms', 'Facebook'], 'MBG.DE': ['Mercedes'], 'MUV2.DE': ['Münchener Rück', 'Munich Re', 'Muenchener'],
-  'EUNL.DE': ['MSCI World', 'Core MSCI World'], 'XDWD.DE': ['Xtrackers MSCI World'], 'SXR8.DE': ['Core S&P 500', 'S&P 500 UCITS'], 'VWRL.AS': ['FTSE All-World', 'All World'],
-  'IUSQ.DE': ['MSCI ACWI'], 'IS3N.DE': ['MSCI EM', 'Emerging Markets'], 'EXXT.DE': ['Nasdaq 100 UCITS', 'NASDAQ-100'], 'EXS1.DE': ['Core DAX'],
+  META: ['Meta Platforms', 'Facebook'], 'MBG.DE': ['Mercedes'], 'MUV2.DE': ['Münchener Rück', 'Munich Re', 'Muenchener'],
+  // ETFs: Trade Republic zeigt meist nur den Indexnamen, z. B. „Core MSCI World USD (Acc)“ oder „FTSE All-World USD (Acc)“
+  'EUNL.DE': ['MSCI World', 'Core MSCI World', 'Core MSCI World USD Acc'], 'XDWD.DE': ['Xtrackers MSCI World', 'MSCI World 1C'], 'H4ZJ.DE': ['HSBC MSCI World'],
+  'IUSQ.DE': ['MSCI ACWI', 'MSCI ACWI USD Acc'], 'SPYI.DE': ['MSCI ACWI IMI', 'ACWI IMI', 'SPDR MSCI ACWI IMI'],
+  'VWCE.DE': ['FTSE All-World', 'FTSE All World', 'All-World USD Acc', 'FTSE All-World USD Acc', 'Vanguard FTSE All-World Acc'],
+  'VGWL.DE': ['FTSE All-World USD Dist', 'All-World USD Dist', 'Vanguard FTSE All-World Dist'], 'VWRL.AS': ['Vanguard FTSE All-World UCITS'],
+  'SXR8.DE': ['Core S&P 500', 'Core S&P 500 USD Acc', 'iShares Core S&P 500'], 'VUAA.DE': ['Vanguard S&P 500', 'S&P 500 USD Acc'], 'VUSA.DE': ['S&P 500 USD Dist', 'Vanguard S&P 500 Dist'],
+  'SC0J.DE': ['Invesco MSCI World'], 'SXRV.DE': ['Nasdaq 100 USD Acc', 'iShares Nasdaq 100 USD Acc', 'NASDAQ100 USD Acc'], 'EQQQ.DE': ['EQQQ', 'Invesco Nasdaq-100', 'Nasdaq-100 USD Dist', 'EQQQ NASDAQ-100'],
+  'EXXT.DE': ['Nasdaq 100 UCITS', 'NASDAQ-100', 'NASDAQ-100 DE'], 'EXS1.DE': ['Core DAX', 'Core DAX EUR Acc'],
+  'EUNK.DE': ['Core MSCI Europe', 'MSCI Europe'], 'EXSA.DE': ['STOXX Europe 600', 'Europe 600'], 'SXRT.DE': ['EURO STOXX 50', 'Core EURO STOXX 50'],
+  'IS3N.DE': ['MSCI EM IMI', 'Core MSCI EM', 'Core MSCI EM IMI', 'Emerging Markets', 'Core MSCI Emerging Markets'], 'EUNM.DE': ['MSCI EM USD Acc', 'MSCI Emerging Markets', 'iShares MSCI EM'],
+  'VFEM.DE': ['FTSE Emerging Markets', 'Vanguard FTSE Emerging'], 'IUSN.DE': ['MSCI World Small Cap', 'World Small Cap'], 'ZPRV.DE': ['US Small Cap Value', 'Small Cap Value'],
+  'IS3Q.DE': ['MSCI World Quality', 'World Quality Factor', 'Edge MSCI World Quality'], 'ISPA.DE': ['Global Select Dividend', 'Select Dividend 100', 'STOXX Global Select Dividend'],
+  'VGWD.DE': ['All-World High Dividend', 'High Dividend Yield', 'FTSE All-World High Dividend'], 'QDV5.DE': ['MSCI India'],
+  'XDWT.DE': ['MSCI World Information Technology', 'MSCI World IT', 'World Information Technology'], 'QDVE.DE': ['S&P 500 Information Technology', 'S&P 500 IT Sector', 'S&P 500 IT'],
+  'XAIX.DE': ['Artificial Intelligence & Big Data', 'Artificial Intelligence Big Data', 'AI & Big Data'], 'VVSM.DE': ['VanEck Semiconductor', 'Semiconductor UCITS'],
+  'DFEN.DE': ['VanEck Defense', 'Defense UCITS', 'Defense ETF'], 'IQQH.DE': ['Global Clean Energy', 'Clean Energy'], 'URNU.DE': ['Uranium', 'Global X Uranium'],
+  '4GLD.DE': ['Xetra-Gold', 'Xetra Gold'], 'XEON.DE': ['EUR Overnight', 'Overnight Rate', 'EUR Overnight Rate Swap'],
+  RKLB: ['Rocket Lab'], CRWD: ['CrowdStrike', 'Crowdstrike Holdings'], SMCI: ['Super Micro', 'Supermicro'], HIMS: ['Hims & Hers', 'Hims'],
   TSM: ['Taiwan Semiconductor'], 'BRK-B': ['Berkshire'], 'VOW3.DE': ['Volkswagen', 'VW Vz'], 'P911.DE': ['Porsche AG'], 'PAH3.DE': ['Porsche Automobil', 'Porsche SE'],
   'DTE.DE': ['Telekom'], 'DBK.DE': ['Deutsche Bank'], 'DB1.DE': ['Deutsche Börse', 'Deutsche Boerse'], 'HEN3.DE': ['Henkel'], 'SHL.DE': ['Healthineers'],
   'ENR.DE': ['Siemens Energy'], 'SIE.DE': ['Siemens AG'], 'MTX.DE': ['MTU Aero', 'MTU'], 'R3NK.DE': ['RENK'], 'HAG.DE': ['Hensoldt'], 'HEI.DE': ['Heidelberg Materials', 'HeidelbergCement'],
-  'BTC-USD': ['Bitcoin'], 'ETH-USD': ['Ethereum'], 'SOL-USD': ['Solana'], 'XRP-USD': ['XRP', 'Ripple'], 'DOGE-USD': ['Dogecoin'],
-  NVO: ['Novo Nordisk'], ASML: ['ASML'], MSTR: ['MicroStrategy', 'Strategy'], 'GC=F': ['Gold'], 'SI=F': ['Silber'],
+  'BTC-USD': ['Bitcoin', 'BTC'], 'ETH-USD': ['Ethereum', 'ETH'], 'SOL-USD': ['Solana'], 'XRP-USD': ['XRP', 'Ripple'], 'DOGE-USD': ['Dogecoin'],
+  NVO: ['Novo Nordisk', 'Novo-Nordisk'], NVDA: ['Nvidia Corp'], GOOGL: ['Alphabet A', 'Alphabet C', 'Alphabet', 'Google'], ASML: ['ASML'], MSTR: ['MicroStrategy', 'Strategy'], 'GC=F': ['Gold'], 'SI=F': ['Silber'],
 };
 const SKIP = new Set(['SAP', 'SPY', 'QQQ', 'EURUSD=X', 'BZ=F', '^GDAXI', '^GSPC', '^NDX', '^STOXX50E']);
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9&]+/g, ' ').trim();
@@ -114,15 +141,44 @@ export function aliasList() {
   }
   return out.sort((x, y) => y.a.length - x.a.length);
 }
-function matchSym(line, aliases) {
+// Kleine Lesefehler der Texterkennung verzeihen („Annle“ → Apple, „Rheinmetal1“ → Rheinmetall)
+function lev(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let best = i;
+    for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); best = Math.min(best, cur[j]); }
+    if (best > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+const fixOcr = t => t.replace(/(?<=[a-z])[01](?=[a-z]|$)/g, m => (m === '0' ? 'o' : 'l')).replace(/(?<=[a-z])\|/g, 'l');
+export function matchSym(line, aliases = aliasList()) {
   const t = ` ${norm(line)} `;
   for (const { a, sym } of aliases) {
-    if (a.length <= 4 ? t.includes(` ${a} `) : t.includes(` ${a}`)) return sym;
+    if (t.includes(` ${a} `)) return sym;
   }
-  return null;
+  // unscharf: gleich viele Wörter vergleichen, je nach Länge 1–2 Buchstaben Abweichung erlaubt
+  const words = norm(fixOcr(line.toLowerCase())).split(' ').filter(Boolean);
+  if (!words.length) return null;
+  let best = null;
+  for (const { a, sym } of aliases) {
+    if (a.length < 5) continue;
+    const n = a.split(' ').length;
+    for (let k = 0; k + n <= words.length && k < 3; k++) {
+      const w = words.slice(k, k + n).join(' ');
+      // gleich lang mit gleichem Anfangs- und Endbuchstaben: 2 Fehler erlaubt (z. B. „Annle“), sonst 1 (ab 9 Zeichen 2)
+      const max = a.length >= 9 || (w.length === a.length && w[0] === a[0] && w.at(-1) === a.at(-1)) ? 2 : 1;
+      const d = lev(w, a, max);
+      if (d <= max && (!best || d < best.d)) best = { d, sym };
+    }
+    if (best?.d === 0) break;
+  }
+  return best?.sym || null;
 }
 const num = s => parseFloat(s.replace(/\s/g, '').replace(/\./g, '').replace(',', '.').replace(/[−–]/, '-'));
-const MONEY = /([+\-−–]?\s?\d{1,3}(?:[.\s]\d{3})*,\d{2})\s*(?:€|EUR)/g;
+const MONEY = /([+\-−–]?\s?\d{1,3}(?:[.\s]\d{3})*,\d{2})\s*(?:€|EUR|E(?=\s|$))/g;
 const MONEY_RE = () => new RegExp(MONEY.source);
 const PCT = /([+\-−–]?\s?\d{1,4}(?:\.\d{3})*,\d{1,2})\s*%/;
 const QTY = /(\d+(?:[.,]\d+)?)\s*(?:Stk\.?|Stück|Anteile|Aktien|x\b)/i;
@@ -148,30 +204,56 @@ export function parseLayout({ segs, width }, aliases = aliasList()) {
     const letters = sg.text.replace(/[^A-Za-zÄÖÜäöüß]/g, '').length;
     if (sg.x0 < width * 0.45 && letters >= 2 && !isMoney(sg.text) && !isPct(sg.text)) left.push(sg); else right.push(sg);
   }
-  // mehrzeilige Namen zusammenfassen (z. B. „iShares Core MSCI“ / „World USD (Acc)“)
+  // typische Schrifthöhe (runde Logos, die mit dem Namen verschmelzen, machen einzelne Stücke viel höher)
+  const hs = segs.map(x => x.y1 - x.y0).sort((x, y) => x - y), H = hs[hs.length >> 1] || 40;
+  const cyOf = x => (x.y0 + x.y1) / 2;
+  // Logo-Reste vor dem Namen entfernen („CO Allianz“, „@ Apple“)
+  const tidy = t => t.replace(/^(?:[^A-Za-zÄÖÜäöü(]+|[A-Za-z]{1,2}\s+(?=[A-Za-zÄÖÜ][\wÄÖÜäöü-]{2,}))+/, '').trim();
+  const symOf = t => matchSym(t, aliases) || matchSym(tidy(t), aliases);
+  // mehrzeilige Namen zusammenfassen (z. B. „Core MSCI World USD“ / „(Acc)“)
   const names = [];
   for (const sg of left) {
-    const prev = names[names.length - 1], h = sg.y1 - sg.y0;
-    const between = prev && right.some(r => isMoney(r.text) && (r.y0 + r.y1) / 2 > prev.y1 + h * 0.3 && (r.y0 + r.y1) / 2 < sg.y0);
-    if (prev && !QTY.test(sg.text) && sg.y0 - prev.y1 < h * 0.6 && Math.abs(sg.x0 - prev.x0) < h * 1.5 && !between && !prev.sym) {
-      prev.text += ' ' + sg.text; prev.y1 = sg.y1; prev.sym = matchSym(prev.text, aliases); continue;
+    const prev = names[names.length - 1];
+    const gap = prev ? sg.y0 - prev.y1 : Infinity;
+    // liegt ein ganzer Euro-Betrag in der Lücke, beginnt eine neue Position
+    const between = prev && right.some(r => isMoney(r.text) && r.y0 >= prev.y1 - H * 0.2 && r.y1 <= sg.y0 + H * 0.2);
+    if (prev && !QTY.test(sg.text) && gap < H * 0.6 && Math.abs(sg.x0 - prev.x0) < H * 1.5 && !between && !NOISE.test(norm(prev.text))) {
+      const text = prev.text + ' ' + sg.text, sym = symOf(text);
+      prev.text = text; prev.y1 = sg.y1; prev.sym = sym || prev.sym; continue;
     }
-    if (prev && QTY.test(sg.text) && sg.y0 - prev.y1 < h * 1.2) { prev.qtyText = sg.text; continue; }
-    names.push({ ...sg, sym: matchSym(sg.text, aliases) });
+    if (prev && QTY.test(sg.text) && gap < H * 1.2) { prev.qtyText = sg.text; continue; }
+    names.push({ ...sg, sym: symOf(sg.text) });
   }
-  const anchors = names.filter(n => !NOISE.test(norm(n.text)));
+  const anchors = names.filter(n => !NOISE.test(norm(tidy(n.text))));
+  // Jede Zahl rechts gehört zum nächstgelegenen Namen (höchstens gut zwei Zeilen entfernt)
+  const near = anchors.map(() => []);
+  for (const r of right) {
+    if (!isMoney(r.text) && !isPct(r.text) && !QTY.test(r.text)) continue;
+    let best = -1, bd = Infinity;
+    anchors.forEach((a, k) => { const d = Math.abs(cyOf(r) - cyOf(a)); if (d < bd) { bd = d; best = k; } });
+    const a = anchors[best];
+    if (a && bd <= Math.max(H * 2.2, (a.y1 - a.y0) * 0.6 + H)) near[best].push(r);
+  }
   const items = [];
   anchors.forEach((a, k) => {
-    const h = a.y1 - a.y0, next = anchors[k + 1];
-    const top = a.y0 - h * 1.1, bottom = Math.min(a.y1 + h * 1.3, next ? next.y0 - h * 0.2 : Infinity);
-    const near = right.filter(r => { const cy = (r.y0 + r.y1) / 2; return cy >= top && cy <= bottom; });
-    const money = near.find(r => isMoney(r.text)), pct = near.find(r => isPct(r.text));
-    const qm = (a.qtyText || a.text).match(QTY) || near.map(r => r.text.match(QTY)).find(Boolean);
-    const it = { sym: a.sym, label: a.text, value: money ? Math.abs(num([...money.text.matchAll(MONEY)][0][1])) : null, pct: pct ? pctOf(pct) : null, qty: qm ? num(qm[1]) : null };
+    const nr = near[k].sort((x, y) => x.y0 - y.y0);
+    // Wert = Euro-Betrag ohne Vorzeichen/Farbe; ein Betrag mit +/− oder grün/rot ist der Gewinn (Ansicht „Rendite in €“)
+    const monies = nr.filter(r => isMoney(r.text) && !isPct(r.text));
+    const signed = r => /^[+\-−–]/.test(r.text.trim()) || r.tone !== 0;
+    const money = monies.find(r => !signed(r)) || monies[0], gainSeg = monies.find(r => r !== money && signed(r));
+    const pct = nr.find(r => isPct(r.text));
+    const qm = (a.qtyText || a.text).match(QTY) || nr.map(r => r.text.match(QTY)).find(Boolean);
+    const it = { sym: a.sym, label: tidy(a.text) || a.text, value: money ? Math.abs(num([...money.text.matchAll(MONEY)][0][1])) : null, pct: pct ? pctOf(pct) : null, qty: qm ? num(qm[1]) : null, y0: a.y0 };
+    if (it.pct == null && gainSeg && it.value) {
+      let g = num([...gainSeg.text.matchAll(MONEY)][0][1]);
+      if (gainSeg.tone === -1 && g > 0) g = -g;
+      if (it.value - g > 0) { it.gain = g; it.pct = Math.round(g / (it.value - g) * 10000) / 100; it.pctFromGain = true; }
+    }
     if (it.value != null || it.qty != null) items.push(it);
   });
   // Gesamtwert: größte Euro-Zahl oberhalb der ersten Position
-  const firstY = anchors.find(a => items.some(i => i.label === a.text))?.y0 ?? Infinity;
+  const firstY = items.length ? Math.min(...items.map(i => i.y0)) : Infinity;
+  items.forEach(i => delete i.y0);
   const head = right.filter(r => r.y1 < firstY && isMoney(r.text)).sort((a, b) => (b.y1 - b.y0) - (a.y1 - a.y0))[0];
   return { total: head ? num([...head.text.matchAll(MONEY)][0][1]) : null, items };
 }
@@ -210,6 +292,20 @@ export function parseDepot(input, aliases = aliasList()) {
   return { total, items: items.filter(i => i.value != null || i.qty != null) };
 }
 
+// Ergebnisse mehrerer Screenshots zusammenführen (doppelte Positionen aus der Überlappung fallen weg)
+export function mergeParsed(list) {
+  const out = { total: null, items: [] }, seen = new Set();
+  for (const p of list) {
+    if (out.total == null && p?.total != null) out.total = p.total;
+    for (const it of p?.items || []) {
+      const k = it.sym || norm(it.label || '');
+      if (seen.has(k)) continue;
+      seen.add(k); out.items.push(it);
+    }
+  }
+  return out;
+}
+
 // Stückzahl und Kaufkurs aus Wert (€) und Prozent berechnen
 export function toPositions(parsed, { pctMeans = 'buy' } = {}) {
   const Q = state.stocks.quotes || {};
@@ -219,7 +315,14 @@ export function toPositions(parsed, { pctMeans = 'buy' } = {}) {
     let qty = it.qty ?? (pxEur && it.value ? it.value / pxEur : null);
     if (qty != null) { const r = Math.round(qty); qty = r > 0 && Math.abs(qty - r) <= qty * 0.004 ? r : qty >= 1 ? Math.round(qty * 10000) / 10000 : Math.round(qty * 1e6) / 1e6; }
     let buy = q ? q.price : null;
-    if (q && it.pct != null && pctMeans === 'buy' && it.pct > -99) buy = q.price / (1 + it.pct / 100);
+    const sinceBuy = it.pct != null && (pctMeans === 'buy' || it.pctFromGain) && it.pct > -99;
+    if (q && sinceBuy) buy = q.price / (1 + it.pct / 100);
+    // Stückzahl steht im Bild: Kaufkurs direkt aus investiertem Betrag ÷ Stück (unabhängig vom aktuellen Kurs)
+    const perUnit = q ? toEur(1, cur) : null;
+    if (it.qty && it.value && perUnit && (it.gain != null || sinceBuy)) {
+      const invested = it.gain != null ? it.value - it.gain : it.value / (1 + it.pct / 100);
+      buy = invested / it.qty / perUnit;
+    }
     return { ...it, qty, buy: buy != null ? Math.round(buy * 100) / 100 : null, cur };
   });
 }

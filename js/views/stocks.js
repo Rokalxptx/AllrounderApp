@@ -622,7 +622,7 @@ function statsHtml(sym) {
       ${k('Volumen heute', q.volume ? fmtBig(q.volume) : null)}
       ${k('Börse', exch(q.exchange) ? esc(exch(q.exchange)) : null)}
       ${k('Währung', isPoints(sym) ? 'Punkte' : esc(q.currency || quoteCur(sym)))}
-      ${k('Art', esc([KIND[kindOf(sym)] || '', u?.sector && !['ETF', 'Krypto', 'Index', 'Rohstoffe', 'Devisen'].includes(u.sector) ? u.sector : ''].filter(Boolean).join(' · ')))}
+      ${k('Art', esc([KIND[kindOf(sym)] || '', u?.sector && !['ETF', 'ETF Themen', 'Krypto', 'Index', 'Rohstoffe', 'Devisen'].includes(u.sector) ? u.sector : ''].filter(Boolean).join(' · ')))}
       ${rs ? `${k('Schwankung (1 Jahr)', `${fmtNum(rs.vol, 0)}\u00a0% <span class="muted small" style="font-weight:500">${volWord(rs.vol)}</span>`)}
       ${k('Größter Rückgang (1 Jahr)', `<span class="down">${signPct(rs.dd)}</span>`)}
       ${k(`Ø ${rs.maN} Tage`, `${fmtPx(rs.ma200)} <span class="small ${tone(rs.vsMa)}">${signPct(rs.vsMa)}</span>`)}` : ''}
@@ -695,7 +695,7 @@ function detail(sym) {
   return `<a class="back" href="#/stocks" data-back>${icon('left', 20)} ${backLbl}</a>
     <div class="sd-head">
       ${logo(sym, 'lg')}
-      <div class="sd-title"><h1>${esc(shortName(sym, q))}</h1><span class="muted small">${esc([sym, exch(q?.exchange), KIND[kindOf(sym)], u?.sector && !['ETF', 'Krypto', 'Index', 'Rohstoffe', 'Devisen'].includes(u.sector) ? u.sector : ''].filter(Boolean).join(' · '))}</span></div>
+      <div class="sd-title"><h1>${esc(shortName(sym, q))}</h1><span class="muted small">${esc([sym, exch(q?.exchange), KIND[kindOf(sym)], u?.sector && !['ETF', 'ETF Themen', 'Krypto', 'Index', 'Rohstoffe', 'Devisen'].includes(u.sector) ? u.sector : ''].filter(Boolean).join(' · '))}</span></div>
       ${nav.prev || nav.next ? `<div class="sd-nav"><button class="icon-btn" data-step="${esc(nav.prev || '')}" ${nav.prev ? '' : 'disabled'} aria-label="Vorheriger Wert">${icon('left', 18)}</button><button class="icon-btn" data-step="${esc(nav.next || '')}" ${nav.next ? '' : 'disabled'} aria-label="Nächster Wert">${icon('right', 18)}</button></div>` : ''}
       <button class="icon-btn lg star-btn ${inList ? 'on' : ''}" data-star aria-pressed="${inList}" aria-label="${inList ? 'Aus der Watchlist entfernen' : 'Zur Watchlist hinzufügen'}">${icon('star', 22)}</button>
     </div>
@@ -887,36 +887,42 @@ function rowMenu(sym) {
 // ---------- Depot aus Screenshot ----------
 // Am PC: Screenshot einfach mit Strg/Cmd+V auf der Aktienseite einfügen
 document.addEventListener('paste', e => {
-  if (!location.hash.startsWith('#/stocks') || document.querySelector('.sheet-backdrop') || e.target.closest?.('input, textarea')) return;
-  const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/'));
-  if (f) { e.preventDefault(); scanDepot(f); }
+  if (!location.hash.startsWith('#/stocks') || e.target.closest?.('input, textarea')) return;
+  const fs = [...(e.clipboardData?.files || [])].filter(x => x.type.startsWith('image/'));
+  if (!fs.length) return;
+  // Im offenen Prüf-Fenster ergänzt Einfügen die Liste, sonst startet eine neue Erkennung
+  if (addToReview?.(fs)) { e.preventDefault(); return; }
+  if (document.querySelector('.sheet-backdrop')) return;
+  e.preventDefault(); scanDepot(fs);
 });
-function pickScreenshot() {
+let addToReview = null;
+function pickScreenshot(cb = scanDepot) {
   const inp = document.createElement('input');
-  inp.type = 'file'; inp.accept = 'image/*';
-  inp.onchange = () => { const f = inp.files?.[0]; if (f) scanDepot(f); };
+  inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+  inp.onchange = () => { const fs = [...(inp.files || [])]; if (fs.length) cb(fs); };
   inp.click();
 }
-export async function scanDepot(file) {
+// Screenshots lesen; zeigt Fortschritt in einem eigenen Fenster und liefert die erkannten Positionen
+async function readShots(files) {
   const { el, close } = openSheet('Depot erkennen', `<div class="scan">
       <p class="small muted" style="margin:0 0 10px">Die Texterkennung läuft nur auf deinem Gerät. Der Screenshot wird nirgendwohin hochgeladen.</p>
       <div class="scan-prog"><i style="width:3%"></i></div><p class="small" id="scan-st">Texterkennung wird geladen …</p></div>`);
   const st = el.querySelector('#scan-st'), bar = el.querySelector('.scan-prog i');
-  let text = '';
   try {
     const mod = await import('../services/depotscan.js');
     await getUniverse();
-    const res = await mod.recognize(file, m => { if (!el.isConnected) return; st.textContent = `${m.status} … ${Math.round(m.progress * 100)} %`; bar.style.width = `${Math.max(3, (m.status === 'Text wird erkannt' ? 0.3 + m.progress * 0.7 : m.progress * 0.3) * 100)}%`; });
-    if (!el.isConnected) return;
-    text = res.text;
-    const parsed = mod.parseDepot(res);
+    const res = await mod.recognizeAll(files, m => { if (!el.isConnected) return; st.textContent = `${m.status} … ${Math.round(m.progress * 100)} %`; bar.style.width = `${Math.max(3, (m.status.startsWith('Text wird erkannt') ? 0.3 + m.progress * 0.7 : m.progress * 0.3) * 100)}%`; });
+    if (!el.isConnected) return null;
     close();
-    reviewScan(mod, parsed, text);
+    return { mod, parsed: mod.mergeParsed(res.map(r => mod.parseDepot(r))), text: res.map(r => r.text).join('\n----\n') };
   } catch (e) {
-    if (!el.isConnected) return;
-    st.textContent = e.message || 'Das hat nicht geklappt.';
-    bar.parentElement.remove();
+    if (el.isConnected) { st.textContent = e.message || 'Das hat nicht geklappt.'; bar.parentElement.remove(); }
+    return null;
   }
+}
+export async function scanDepot(files) {
+  const r = await readShots(Array.isArray(files) ? files : [files]);
+  if (r) reviewScan(r.mod, r.parsed, r.text);
 }
 function reviewScan(mod, parsed, text) {
   const s = S(), U = universeNow();
@@ -927,13 +933,15 @@ function reviewScan(mod, parsed, text) {
     const pos = list(), found = pos.filter(p => p.sym), sum = pos.reduce((a, p) => a + (p.value || 0), 0);
     if (!pos.length) return `<p>Auf dem Bild habe ich keine Positionen gefunden.</p><p class="small muted">Am besten klappt es mit einem Screenshot der Depot-Übersicht, auf dem Name und Wert in Euro jeder Position zu sehen sind. Du kannst auch mehrere Screenshots nacheinander übernehmen.</p>
       <details class="small muted"><summary>Erkannter Text</summary><pre class="scan-raw">${esc(text.slice(0, 2000))}</pre></details>
-      <div class="actions"><span class="spacer"></span><button class="btn" data-close>OK</button></div>`;
+      <div class="actions"><button type="button" class="btn ghost" data-more>Anderen Screenshot wählen</button><span class="spacer"></span><button class="btn" data-close>OK</button></div>`;
+    const gainOnly = pos.length && pos.every(p => p.pctFromGain || p.pct == null);
     return `<p class="small muted" style="margin:0 0 8px">${found.length} von ${pos.length} Positionen erkannt${parsed.total ? ` · Depot laut Bild ${fmtNum(parsed.total)} €, erkannt ${fmtNum(sum)} €` : ''}. Prüf kurz Anzahl und Kaufkurs.</p>
-      <div class="seg sm" style="margin-bottom:8px"><button type="button" data-pm="buy" class="${mode === 'buy' ? 'on' : ''}">% = seit Kauf</button><button type="button" data-pm="day" class="${mode === 'day' ? 'on' : ''}">% = heute</button></div>
+      ${parsed.total && sum < parsed.total * 0.97 ? `<p class="small scan-hint">Es fehlen noch ${fmtNum(parsed.total - sum)} €. Hat dein Depot mehr Positionen? Scroll in Trade Republic weiter und füg einen zweiten Screenshot hinzu.</p>` : ''}
+      <div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap">${gainOnly ? '' : `<div class="seg sm"><button type="button" data-pm="buy" class="${mode === 'buy' ? 'on' : ''}">% = seit Kauf</button><button type="button" data-pm="day" class="${mode === 'day' ? 'on' : ''}">% = heute</button></div>`}<span class="spacer"></span><button type="button" class="btn ghost sm" data-more>${icon('plus', 15)} Weiterer Screenshot</button></div>
       <div class="scan-list">${pos.map((p, i) => `<div class="scan-row ${p.sym ? '' : 'unknown'}" data-i="${i}">
         <label class="scan-check"><input type="checkbox" ${p.sym && p.qty ? 'checked' : ''} data-use></label>
         <div class="scan-main">
-          ${p.sym ? `<b>${esc(shortName(p.sym, s.quotes[p.sym]))}</b><span class="muted small">${esc(p.sym)} · ${p.value != null ? `${fmtNum(p.value)} €` : ''}${p.pct != null ? ` · ${signPct(p.pct)}` : ''}</span>`
+          ${p.sym ? `<b>${esc(shortName(p.sym, s.quotes[p.sym]))}</b><span class="muted small">${esc(p.sym)} · ${p.value != null ? `${fmtNum(p.value)} €` : ''}${p.gain != null ? ` · ${p.gain >= 0 ? '+' : '−'}${fmtNum(Math.abs(p.gain))} € (${signPct(p.pct)})` : p.pct != null ? ` · ${signPct(p.pct)}` : ''}</span>`
             : `<span class="small">Nicht erkannt: <b>${esc(p.label)}</b>${p.value != null ? ` · ${fmtNum(p.value)} €` : ''}</span><input list="scan-uni" data-pick placeholder="Aktie wählen …" autocomplete="off">`}
           <div class="scan-in"><label><span>Anzahl</span><input type="number" step="any" min="0" inputmode="decimal" data-qty value="${p.qty ?? ''}"></label>
             <label><span>Kaufkurs${p.sym ? ` (${cur(p.cur)})` : ''}</span><input type="number" step="any" min="0" inputmode="decimal" data-buy value="${p.buy ?? ''}"></label></div>
@@ -947,7 +955,23 @@ function reviewScan(mod, parsed, text) {
       const box = el.querySelector('.scan-review');
       const redraw = () => { box.innerHTML = body(); box.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close)); };
       box.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close));
+      let busy = false;
+      const addMore = async fs => {
+        if (busy) return; busy = true;
+        box.innerHTML = `<div class="scan"><div class="scan-prog"><i style="width:3%"></i></div><p class="small" id="scan-st">Weiterer Screenshot wird gelesen …</p></div>`;
+        const st = box.querySelector('#scan-st'), bar = box.querySelector('.scan-prog i');
+        try {
+          const res = await mod.recognizeAll(fs, m => { if (!box.isConnected) return; st.textContent = `${m.status} … ${Math.round(m.progress * 100)} %`; bar.style.width = `${Math.max(3, m.progress * 100)}%`; });
+          const n0 = parsed.items.length;
+          parsed = mod.mergeParsed([parsed, ...res.map(r => mod.parseDepot(r))]);
+          text += '\n----\n' + res.map(r => r.text).join('\n----\n');
+          busy = false; redraw();
+          toast(parsed.items.length > n0 ? `${parsed.items.length - n0} weitere Position${parsed.items.length - n0 > 1 ? 'en' : ''} gefunden` : 'Keine neuen Positionen gefunden');
+        } catch (err) { busy = false; redraw(); toast(err.message || 'Das hat nicht geklappt.'); }
+      };
+      addToReview = fs => { if (!box.isConnected) { addToReview = null; return false; } addMore(fs); return true; };
       box.addEventListener('click', e => {
+        if (e.target.closest('[data-more]')) { pickScreenshot(addMore); return; }
         const pm = e.target.closest('[data-pm]');
         if (pm) { mode = pm.dataset.pm; redraw(); return; }
         if (!e.target.closest('[data-apply]')) return;

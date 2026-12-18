@@ -1050,3 +1050,5 @@ input.flash { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transp
 .scan-in input { width: 100%; min-width: 0; }
 .scan-raw { white-space: pre-wrap; font-size: 11px; max-height: 200px; overflow: auto; background: var(--bg-2); padding: 8px; border-radius: 8px; }
 :root[data-glass="on"] .scan-row { background: color-mix(in srgb, var(--bg-2) 60%, transparent); }
+.scan-hint { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--amber, #f5a524) 14%, transparent); }
+.scan-review input[type=checkbox] { accent-color: var(--accent); }

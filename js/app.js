@@ -350,9 +350,10 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.18c';
+const APP_VERSION = '2026.12.18d';
 const WHATS_NEW = [
-  ['upload', 'blue', 'Depot per Screenshot', 'Mach in Trade Republic einen Screenshot deiner Depot-Übersicht und tipp in Aktien → Depot auf „Screenshot“. Die App liest Werte, Beträge und Prozente direkt auf dem Handy aus (nichts wird hochgeladen) und zeigt dir alles zum Prüfen, bevor es übernommen wird. Am PC geht auch Einfügen mit Strg/Cmd+V.'],
+  ['upload', 'blue', 'Depot per Screenshot', 'Mach in Trade Republic Screenshots deiner Depot-Übersicht und tipp in Aktien → Depot auf „Screenshot“. Mehrere Bilder auf einmal gehen auch (lange Depots einfach scrollen und weiter knipsen). Die App liest Namen, Beträge, Stückzahl und Rendite in % oder € direkt auf dem Handy aus (nichts wird hochgeladen) und zeigt alles zum Prüfen.'],
+  ['grid', 'green', '29 neue ETFs', 'Vanguard FTSE All-World, S&P 500, Nasdaq 100, Europa, Schwellenländer, Small Caps, Dividenden, Indien, KI, Halbleiter, Rüstung, Uran, Xetra-Gold, Geldmarkt und mehr. Dazu Rocket Lab, CrowdStrike, Super Micro und Hims & Hers. Zu finden unter Entdecken → ETF und ETF Themen.'],
   ['wallet', 'green', 'Käufe und Verkäufe', 'Auf jeder Aktienseite trägst du einzelne Käufe und Verkäufe mit Datum ein. Durchschnittskurs, Gewinn und schon realisierter Gewinn werden automatisch berechnet.'],
   ['clock', 'blue', 'Seit deinem letzten Besuch', 'Die Aktien-Übersicht zeigt, was sich bei deinen Werten seit dem letzten Öffnen getan hat. Dazu: zuletzt angesehene Aktien, eigene Notizen und der Platz in der Branche.'],
   ['chart', 'blue', 'Aktie gegen den Markt', 'Im Chart jeder Aktie „Vergleich mit DAX/S&P 500“ antippen: Du siehst sofort, ob sie besser oder schlechter als der Markt lief. Dazu Durchschnittslinien (50 und 200 Tage).'],
