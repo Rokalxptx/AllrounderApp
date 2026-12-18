@@ -1,12 +1,12 @@
 // Aktien: Überblick · Watchlist · Entdecken · News, dazu eine eigene Seite je Wert (#/stocks?s=SYMBOL)
 import { state, save } from '../store.js';
-import { esc, fmtNum, timeAgo, on } from '../util.js';
+import { esc, fmtNum, timeAgo, on, dkey } from '../util.js';
 import { toast, tip, longPress, actionMenu } from '../ui.js';
 import { refresh, cameFrom, replaceRoute } from '../app.js';
 import { icon, badge } from '../icons.js';
 import {
   refreshStocks, getUniverse, universeNow, curSym, quoteCur, depot, toEur, POPULAR,
-  loadHistory, historyNow, loadStockNews, stockNewsNow, newsForSym,
+  loadHistory, historyNow, loadStockNews, stockNewsNow, newsForSym, lotsOf, setLots,
 } from '../services/stocks.js';
 import { briefingHtml } from './briefingCard.js';
 import { marketOpen } from '../services/briefing.js';
@@ -117,7 +117,7 @@ function row(sym, r, { add = false, edit = false, i = 0, n = 0, reason = '' } = 
     ${add ? (inList ? `<span class="added" title="In deiner Watchlist">${icon('check', 20)}</span>` : `<button class="icon-btn add-btn" data-add="${esc(sym)}" aria-label="${esc(shortName(sym, q))} zur Watchlist">${icon('plus', 18)}</button>`) : ''}`;
   return `<div class="srow" data-open="${esc(sym)}" role="link" tabindex="0">
     ${logo(sym)}
-    <div class="sname"><b>${esc(shortName(sym, q))}</b><span class="muted small">${esc(sub)}${alert ? ` · ${icon('bell', 12)}` : ''}</span></div>
+    <div class="sname"><b>${esc(shortName(sym, q))}</b><span class="muted small">${esc(sub)}${alert ? ` · ${icon('bell', 12)}` : ''}${s.notes?.[sym] ? ` · ${icon('note', 12)}` : ''}</span></div>
     ${tail}
   </div>`;
 }
@@ -278,6 +278,52 @@ function head() {
       <button class="icon-btn lg" data-refresh ${loading ? 'disabled' : ''} aria-label="Aktualisieren">${loading ? '<span class="spin"></span>' : icon('refresh', 20)}</button></div>`;
 }
 
+// ---------- Seit dem letzten Besuch ----------
+let visitSnap;
+function trackVisit() {
+  const s = S();
+  if (visitSnap === undefined) visitSnap = s.seen || null;
+  const px = {};
+  for (const sym of s.watchlist) if (s.quotes[sym]?.price) px[sym] = s.quotes[sym].price;
+  if (!Object.keys(px).length) return;
+  const same = s.seen && Object.keys(px).every(k => s.seen.px?.[k] === px[k]);
+  if (!same) { s.seen = { t: Date.now(), px }; save({ touch: false }); }
+}
+function sinceCard() {
+  const s = S(), v = visitSnap;
+  if (!v?.px || Date.now() - v.t < 3 * 3600e3) return '';
+  const rows = Object.entries(v.px).filter(([sym]) => s.watchlist.includes(sym) && s.quotes[sym]?.price)
+    .map(([sym, old]) => ({ sym, p: (s.quotes[sym].price - old) / old * 100 })).filter(r => Math.abs(r.p) >= 0.05)
+    .sort((a, b) => Math.abs(b.p) - Math.abs(a.p));
+  if (!rows.length) return '';
+  const when = new Date(v.t).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const up = rows.filter(r => r.p > 0).length;
+  return `<section class="card since" style="margin-bottom:14px"><div class="card-head"><h2>${badge('clock', 'blue')}Seit deinem letzten Besuch</h2><button class="icon-btn" data-since-x aria-label="Ausblenden">${icon('x', 16)}</button></div>
+    <p class="small muted" style="margin:-4px 0 8px">Seit ${esc(when)} Uhr: ${up} von ${rows.length} Werten gestiegen.</p>
+    <div class="since-grid">${rows.slice(0, 6).map(r => `<div class="since-i" data-open="${esc(r.sym)}" role="link" tabindex="0"><span>${esc(shortName(r.sym, s.quotes[r.sym]))}</span><b class="${tone(r.p)}">${signPct(r.p)}</b></div>`).join('')}</div></section>`;
+}
+// zuletzt angesehene Werte
+function rememberView(sym) {
+  const s = S(); const r = [sym, ...(s.recent || []).filter(x => x !== sym)].slice(0, 10);
+  if ((s.recent || []).join() !== r.join()) { s.recent = r; save({ touch: false }); }
+}
+function recentHtml(exclude = '') {
+  const s = S(), list = (s.recent || []).filter(x => x !== exclude).slice(0, 8);
+  if (!list.length) return '';
+  return `<div class="recent-row"><span class="meta">Zuletzt angesehen</span><div class="chips">${list.map(x => { const q = s.quotes[x]; return `<button class="chip" data-open="${esc(x)}">${esc(shortName(x, q))}${q ? ` <b class="${tone(q.pct)}">${signPct(q.pct)}</b>` : ''}</button>`; }).join('')}</div></div>`;
+}
+// Platz innerhalb der Branche
+function sectorRank(sym) {
+  const sec = sectorOf(sym), Q = S().quotes;
+  if (!sec || ['Index', 'Devisen'].includes(sec)) return '';
+  const peers = universeNow().filter(u => u.sector === sec && !NO_SUGGEST.has(u.sym) && Q[u.sym]?.yearPct != null).map(u => u.sym);
+  if (peers.length < 3 || !peers.includes(sym)) return '';
+  const rank = f => [...peers].sort((a, b) => Q[b][f] - Q[a][f]).indexOf(sym) + 1;
+  const ry = rank('yearPct'), rm = rank('monthPct');
+  const medal = r => r === 1 ? ' class="up"' : r === peers.length ? ' class="down"' : '';
+  return `<p class="small sector-rank">${icon('flag', 14)} In ${esc(sec)} (${peers.length} Werte): <b${medal(ry)}>Platz ${ry}</b> im Jahr, <b${medal(rm)}>Platz ${rm}</b> im Monat.</p>`;
+}
+
 function overview() {
   const s = S(), Q = s.quotes;
   const w = s.watchlist.filter(x => Q[x]);
@@ -286,6 +332,8 @@ function overview() {
   const mm = marketMovers(3);
   return `${tip('stocks3', 'Neu: Tippe auf eine Aktie für die eigene Seite mit großem Chart (1 Tag bis 5 Jahre), Kennzahlen und News. Unter „Entdecken“ findest du über 100 Werte nach Branche.')}
     <div style="margin-bottom:14px">${indexStrip()}</div>
+    ${recentHtml()}
+    ${sinceCard()}
     <div style="margin-bottom:14px">${briefingHtml()}</div>
     ${w.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('star', 'amber')}Deine Watchlist heute</h2><button class="btn ghost sm" data-tab="watch">Alle ${s.watchlist.length}</button></div>
       ${breadthHtml(s.watchlist, 'd')}
@@ -348,9 +396,9 @@ function discoverTab() {
   const mm = marketMovers(5);
   const Q = S().quotes;
   const week = universeNow().filter(u => !['FX', 'IDX'].includes(u.kind) && !NO_SUGGEST.has(u.sym) && Q[u.sym]?.weekPct != null).map(u => u.sym).sort((a, b) => Q[b].weekPct - Q[a].weekPct).slice(0, 5);
-  return `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('compass', 'blue')}Nach Branche</h2><span class="muted small">${universeNow().length} Werte</span></div>
+  return `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('compass', 'blue')}Nach Branche</h2><button class="icon-btn" data-dlayout aria-label="${pf.dlayout === 'tiles' ? 'Als Liste' : 'Als Kacheln'}">${icon(pf.dlayout === 'tiles' ? 'note' : 'grid', 18)}</button></div>
       <div class="chips">${cats.map(c => `<button class="chip ${pf.cat === c ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-      <div class="slist">${list.map(x => row(x, 'd', { add: true })).join('') || '<div class="empty">Wird geladen …</div>'}</div>
+      ${pf.dlayout === 'tiles' ? heatmap(list, 'd') : `<div class="slist">${list.map(x => row(x, 'd', { add: true })).join('') || '<div class="empty">Wird geladen …</div>'}</div>`}
     </section>
     <div class="grid cols-2">
       <section class="card"><div class="card-head"><h2>${badge('arrowup', 'green')}Gewinner heute</h2></div><div class="slist">${mm.up.map(x => row(x, 'd', { add: true })).join('') || '<div class="empty">Heute noch keine.</div>'}</div></section>
@@ -581,25 +629,43 @@ function statsHtml(sym) {
     ${rs ? '<p class="small muted" style="margin:10px 0 0">Schwankung: wie stark der Kurs im letzten Jahr typischerweise hoch und runter ging (pro Jahr hochgerechnet). Größter Rückgang: tiefster Fall von einem Hoch aus.</p>' : ''}`;
 }
 
+let lotKind = 'buy';
 function holdForm(sym) {
   const s = S(), q = s.quotes[sym], cur = unit(sym);
-  const hold = s.holdings?.[sym] || {}, al = s.alerts?.[sym] || {}, d = drafts[sym] || {};
+  const hold = s.holdings?.[sym] || {}, d = drafts[sym] || {};
   const val = (k, dflt) => esc(String(d[k] ?? dflt ?? ''));
+  const lots = lotsOf(sym);
+  if (!hold.qty && lotKind === 'sell') lotKind = 'buy';
   const g = hold.qty && q ? (q.price - hold.price) * hold.qty : null;
   const gp = hold.qty && q && hold.price ? (q.price - hold.price) / hold.price * 100 : null;
   const eur = hold.qty && q ? toEur(q.price * hold.qty, quoteCur(sym)) : null;
-  return `<form data-hold-form>
-      ${g != null ? `<div class="hold-sum"><div><span class="meta">Wert</span><b>${fmtNum(q.price * hold.qty)}\u00a0${cur}</b>${eur != null && cur !== '€' ? `<span class="small muted">≈ ${fmtNum(eur)}\u00a0€</span>` : ''}</div>
+  const fq = n => fmtNum(Math.abs(n), Math.abs(n) % 1 ? 2 : 0);
+  return `${g != null ? `<div class="hold-sum"><div><span class="meta">Wert</span><b>${fmtNum(q.price * hold.qty)}\u00a0${cur}</b>${eur != null && cur !== '€' ? `<span class="small muted">≈ ${fmtNum(eur)}\u00a0€</span>` : `<span class="small muted">${fq(hold.qty)} Stk</span>`}</div>
         <div><span class="meta">Seit Kauf</span><b class="${tone(g)}">${signNum(g)}\u00a0${cur}</b><span class="small ${tone(gp)}">${signPct(gp)}</span></div>
-        <div><span class="meta">Heute</span><b class="${tone(q.change)}">${signNum(q.change * hold.qty)}\u00a0${cur}</b></div></div>` : ''}
-      <div class="frow"><label class="field"><span>Anzahl</span><input name="qty" type="number" step="any" min="0" inputmode="decimal" value="${val('qty', hold.qty)}" placeholder="0"></label>
-        <label class="field"><span>Kaufkurs (${cur})</span><input name="price" type="number" step="any" min="0" inputmode="decimal" value="${val('price', hold.price ?? (q ? Math.round(q.price * 100) / 100 : ''))}"></label></div>
-      <h3 class="small" style="margin:14px 0 6px">${icon('bell', 14)} Kursalarm</h3>
+        <div><span class="meta">Heute</span><b class="${tone(q.change)}">${signNum(q.change * hold.qty)}\u00a0${cur}</b><span class="small muted">Ø ${fmtPx(hold.price)}</span></div></div>` : ''}
+      ${hold.realized ? `<p class="small" style="margin:-4px 0 10px">Schon realisiert (verkauft): <b class="${tone(hold.realized)}">${signNum(hold.realized)}\u00a0${cur}</b></p>` : ''}
+      ${lots.length ? `<div class="lots">${[...lots].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(l => `<div class="lot">
+          <span class="lot-k ${l.qty < 0 ? 'sell' : 'buy'}">${l.qty < 0 ? 'Verkauf' : 'Kauf'}</span>
+          <span class="lot-d">${l.date ? fmtDay(new Date(l.date + 'T12:00').getTime()) : 'ohne Datum'}</span>
+          <span class="lot-v">${fq(l.qty)} × ${fmtPx(l.price)}\u00a0${cur}</span>
+          <button type="button" class="icon-btn" data-dellot="${esc(l.id)}" aria-label="Eintrag löschen">${icon('trash', 15)}</button></div>`).join('')}</div>` : '<p class="small muted" style="margin:0 0 10px">Trag deine Käufe ein, dann rechnet die App Durchschnittskurs, Gewinn und Depotwert automatisch aus.</p>'}
+      <form data-lot-form>
+        <div class="seg sm" style="margin-bottom:8px"><button type="button" data-lotkind="buy" class="${lotKind === 'buy' ? 'on' : ''}">Kauf</button><button type="button" data-lotkind="sell" class="${lotKind === 'sell' ? 'on' : ''}" ${hold.qty ? '' : 'disabled'}>Verkauf</button></div>
+        <div class="frow three"><label class="field"><span>Anzahl</span><input name="qty" type="number" step="any" min="0" inputmode="decimal" value="${val('qty', '')}" placeholder="${lotKind === 'sell' && hold.qty ? fq(hold.qty) : '0'}"></label>
+          <label class="field"><span>Kurs (${cur})</span><input name="price" type="number" step="any" min="0" inputmode="decimal" value="${val('price', q ? Math.round(q.price * 100) / 100 : '')}"></label>
+          <label class="field"><span>Datum</span><input name="date" type="date" value="${val('date', dkey())}" max="${dkey()}"></label></div>
+        <div class="actions"><span class="spacer"></span><button class="btn">${lotKind === 'sell' ? 'Verkauf eintragen' : 'Kauf eintragen'}</button></div>
+      </form>`;
+}
+function alarmForm(sym) {
+  const s = S(), q = s.quotes[sym], cur = unit(sym), al = s.alerts?.[sym] || {}, d = drafts[sym] || {};
+  const val = (k, dflt) => esc(String(d[k] ?? dflt ?? ''));
+  return `<form data-hold-form>
       <div class="frow"><label class="field"><span>Über (${cur})</span><input name="above" type="number" step="any" min="0" inputmode="decimal" value="${val('above', al.above)}" placeholder="${q ? (Math.round(q.price * 105) / 100) : ''}"></label>
         <label class="field"><span>Unter (${cur})</span><input name="below" type="number" step="any" min="0" inputmode="decimal" value="${val('below', al.below)}" placeholder="${q ? (Math.round(q.price * 95) / 100) : ''}"></label></div>
       ${q ? `<div class="chips qa-chips">${[-10, -5, 5, 10].map(p => `<button type="button" class="chip" data-qa="${p}">${p > 0 ? '+' : '−'}${Math.abs(p)}\u00a0%</button>`).join('')}</div>` : ''}
       <p class="small muted" style="margin:4px 0 0">Du bekommst eine Mitteilung, sobald der Kurs die Marke erreicht (beim nächsten Update, solange die App offen ist).</p>
-      <div class="actions"><span class="spacer"></span><button class="btn">Speichern</button></div>
+      <div class="actions">${al.above || al.below ? '<button type="button" class="btn plain" data-clearalarm>Alarm löschen</button>' : ''}<span class="spacer"></span><button class="btn">Alarm speichern</button></div>
     </form>`;
 }
 
@@ -644,10 +710,13 @@ function detail(sym) {
         <button class="chip ${pf.ma && !pf.cmp ? 'on' : ''}" data-ctoggle="ma" aria-pressed="${!!pf.ma}" ${ma ? '' : 'hidden'}>${icon('trend', 13)} Durchschnittslinien</button>
       </div>
     </section>
-    <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('trend', 'green')}Entwicklung</h2></div><div id="sd-perf">${perfGrid(sym)}</div></section>
+    <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('trend', 'green')}Entwicklung</h2></div><div id="sd-perf">${perfGrid(sym)}</div>${sectorRank(sym)}</section>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('chart', 'blue')}Kennzahlen</h2></div><div id="sd-stats">${statsHtml(sym)}</div></section>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('sparkle', 'amber')}Was wäre wenn …</h2></div><div id="sd-whatif">${whatIf(sym)}</div></section>` : ''}
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('wallet', 'green')}Mein Bestand</h2>${inList ? '' : `<button class="btn ghost sm" data-add="${esc(sym)}">${icon('plus', 15)} Watchlist</button>`}</div>${holdForm(sym)}</section>
+    <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('bell', 'amber')}Kursalarm</h2></div>${alarmForm(sym)}</section>
+    <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('note', 'pink')}Meine Notiz</h2><span class="muted small" id="sd-note-st"></span></div>
+      <textarea id="sd-note" rows="3" placeholder="Warum beobachtest du die Aktie? Dein Plan, z. B. „Nachkaufen unter 300 €“ …">${esc(drafts[sym]?.note ?? s.notes?.[sym] ?? '')}</textarea></section>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('note', 'blue')}News zu ${esc(shortName(sym, q))}</h2></div>
       <div id="sd-news">${newsList(news, 6) || `<div class="empty">${stockNewsNow() && Object.keys(stockNewsNow()).length ? 'Gerade keine aktuellen Meldungen.' : 'News werden geladen …'}</div>`}</div></section>
     ${sim.length ? `<section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('compass', 'amber')}Ähnliche Werte</h2><span class="muted small">${esc(sectorOf(sym))}</span></div>
@@ -738,6 +807,7 @@ export function render(el) {
   viewEl = el;
   const sym = routeSym();
   if (sym) {
+    rememberView(sym);
     el.innerHTML = detail(sym);
     bind(el);
     bindChart(el, sym);
@@ -747,6 +817,7 @@ export function render(el) {
   }
   const pf = prefs();
   const tabs = `<div class="seg full stabs" style="margin-bottom:14px">${TABS.map(([k, l]) => `<button data-tab="${k}" class="${pf.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  trackVisit();
   const body = pf.tab === 'watch' ? watchTab() : pf.tab === 'discover' ? discoverTab() : pf.tab === 'news' ? newsTab() : overview();
   el.innerHTML = head() + tabs + body;
   bind(el);
@@ -756,6 +827,7 @@ export function render(el) {
 }
 
 // ---------- Aktionen ----------
+const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? n : null; };
 async function doRefresh() {
   loading = true; refresh();
   try { await Promise.all([refreshStocks(), loadStockNews()]); toast('Kurse und News aktualisiert'); }
@@ -820,6 +892,16 @@ function bind(el) {
   on(el, 'click', '[data-sortmenu]', () => {
     const cur = prefs().sort;
     actionMenu('Sortieren', SORTS.map(([k, l]) => [k, icon(k === cur ? 'check' : 'shuffle', 20), l]), k => { prefs().sort = k; save({ touch: false }); refresh(); });
+  });
+  on(el, 'click', '[data-dlayout]', () => { const p = prefs(); p.dlayout = p.dlayout === 'tiles' ? 'list' : 'tiles'; save({ touch: false }); refresh(); });
+  on(el, 'click', '[data-since-x]', () => { visitSnap = null; refresh(); });
+  let noteT = null;
+  on(el, 'input', '#sd-note', (e, t) => {
+    const sym = routeSym(); if (!sym) return;
+    clearTimeout(noteT);
+    (drafts[sym] ||= {}).note = t.value;
+    const st = el.querySelector('#sd-note-st'); if (st) st.textContent = '…';
+    noteT = setTimeout(() => { const s = S(); s.notes ||= {}; const v = t.value.trim(); if (v) s.notes[sym] = v; else delete s.notes[sym]; delete drafts[sym]?.note; save({ touch: false }); if (st) st.textContent = 'Gespeichert'; }, 500);
   });
   on(el, 'click', '[data-layout]', () => { const p = prefs(); p.layout = p.layout === 'tiles' ? 'list' : 'tiles'; save({ touch: false }); refresh(); });
   on(el, 'click', '[data-depot]', (e, t) => { prefs().depot = t.dataset.depot; save({ touch: false }); refresh(); });
@@ -897,18 +979,39 @@ function bind(el) {
     (drafts[sym] ||= {})[name] = String(v);
     inp.classList.add('flash'); setTimeout(() => inp.classList.remove('flash'), 600);
   });
-  on(el, 'input', '[data-hold-form] input', (e, t) => { const sym = routeSym(); if (sym) (drafts[sym] ||= {})[t.name] = t.value; });
+  on(el, 'input', '[data-hold-form] input, [data-lot-form] input', (e, t) => { const sym = routeSym(); if (sym) (drafts[sym] ||= {})[t.name] = t.value; });
   on(el, 'submit', '[data-hold-form]', e => {
     e.preventDefault();
     const sym = routeSym(); if (!sym) return;
     const s = S(), f = new FormData(e.target);
-    const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? n : null; };
-    const qty = num(f.get('qty')), price = num(f.get('price')), above = num(f.get('above')), below = num(f.get('below'));
-    s.holdings ||= {}; s.alerts ||= {};
-    if (qty > 0) s.holdings[sym] = { qty, price: price || 0 }; else delete s.holdings[sym];
+    const above = num(f.get('above')), below = num(f.get('below'));
+    s.alerts ||= {};
     if (above || below) s.alerts[sym] = { above, below }; else delete s.alerts[sym];
-    if ((qty > 0 || above || below) && !s.watchlist.includes(sym)) s.watchlist.push(sym);
-    delete drafts[sym];
-    save(); refresh(); toast('Gespeichert');
+    if ((above || below) && !s.watchlist.includes(sym)) s.watchlist.push(sym);
+    for (const k of ['above', 'below']) delete drafts[sym]?.[k];
+    save(); refresh(); toast(above || below ? 'Kursalarm gespeichert' : 'Kursalarm entfernt');
+  });
+  on(el, 'click', '[data-clearalarm]', () => { const sym = routeSym(); if (!sym) return; delete S().alerts?.[sym]; for (const k of ['above', 'below']) delete drafts[sym]?.[k]; save(); refresh(); toast('Kursalarm entfernt'); });
+  on(el, 'click', '[data-lotkind]', (e, t) => { lotKind = t.dataset.lotkind; refresh(); });
+  on(el, 'submit', '[data-lot-form]', e => {
+    e.preventDefault();
+    const sym = routeSym(); if (!sym) return;
+    const s = S(), f = new FormData(e.target);
+    let qty = num(f.get('qty')); const price = num(f.get('price')), date = String(f.get('date') || '');
+    if (!qty || price == null) { toast('Bitte Anzahl und Kurs eintragen'); return; }
+    const have = s.holdings?.[sym]?.qty || 0;
+    if (lotKind === 'sell') { if (qty > have + 1e-9) { toast(`Du hast nur ${fmtNum(have, have % 1 ? 2 : 0)} Stück`); return; } qty = -qty; }
+    setLots(sym, [...lotsOf(sym), { id: Math.random().toString(36).slice(2, 9), qty, price, date }]);
+    if (!s.watchlist.includes(sym)) s.watchlist.push(sym);
+    for (const k of ['qty', 'price', 'date']) delete drafts[sym]?.[k];
+    lotKind = 'buy';
+    save(); refresh(); toast(qty > 0 ? 'Kauf eingetragen' : 'Verkauf eingetragen'); navigator.vibrate?.(8);
+  });
+  on(el, 'click', '[data-dellot]', (e, t) => {
+    const sym = routeSym(); if (!sym) return;
+    const before = lotsOf(sym);
+    setLots(sym, before.filter(l => l.id !== t.dataset.dellot));
+    save(); refresh();
+    toast('Eintrag gelöscht', { action: 'Rückgängig', onAction: () => { setLots(sym, before); save(); refresh(); } });
   });
 }

@@ -167,6 +167,30 @@ export function checkAlerts(notify) {
   if (changed) save({ touch: false });
 }
 
+// Käufe und Verkäufe einer Aktie zusammenrechnen (Durchschnittskosten-Methode)
+// lots: [{ id, qty, price, date }] mit qty < 0 für Verkäufe
+export function aggLots(lots = []) {
+  const sorted = [...lots].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  let qty = 0, cost = 0, realized = 0;
+  for (const l of sorted) {
+    if (l.qty > 0) { qty += l.qty; cost += l.qty * l.price; }
+    else if (l.qty < 0 && qty > 0) {
+      const sell = Math.min(-l.qty, qty), avg = cost / qty;
+      realized += (l.price - avg) * sell; cost -= avg * sell; qty -= sell;
+    }
+  }
+  if (qty < 1e-9) { qty = 0; cost = 0; }
+  return { qty, price: qty ? cost / qty : 0, cost, realized };
+}
+export function setLots(sym, lots) {
+  const s = state.stocks; s.holdings ||= {};
+  if (!lots.length) { delete s.holdings[sym]; return; }
+  const a = aggLots(lots);
+  s.holdings[sym] = { qty: a.qty, price: a.price, lots, realized: a.realized };
+}
+// alte Einträge (nur Anzahl + Kaufkurs) als einen Kauf ohne Datum behandeln
+export const lotsOf = sym => { const h = state.stocks.holdings?.[sym]; return h?.lots ? h.lots : h?.qty > 0 ? [{ id: 'alt', qty: h.qty, price: h.price, date: '' }] : []; };
+
 // Depot über alle Positionen, in Euro umgerechnet (falls Kurs bekannt)
 export function depot() {
   const s = state.stocks, Q = s.quotes || {}, h = s.holdings || {};

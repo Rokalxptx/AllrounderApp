@@ -350,8 +350,10 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.18a';
+const APP_VERSION = '2026.12.18b';
 const WHATS_NEW = [
+  ['wallet', 'green', 'Käufe und Verkäufe', 'Auf jeder Aktienseite trägst du einzelne Käufe und Verkäufe mit Datum ein. Durchschnittskurs, Gewinn und schon realisierter Gewinn werden automatisch berechnet.'],
+  ['clock', 'blue', 'Seit deinem letzten Besuch', 'Die Aktien-Übersicht zeigt, was sich bei deinen Werten seit dem letzten Öffnen getan hat. Dazu: zuletzt angesehene Aktien, eigene Notizen und der Platz in der Branche.'],
   ['chart', 'blue', 'Aktie gegen den Markt', 'Im Chart jeder Aktie „Vergleich mit DAX/S&P 500“ antippen: Du siehst sofort, ob sie besser oder schlechter als der Markt lief. Dazu Durchschnittslinien (50 und 200 Tage).'],
   ['sparkle', 'amber', 'Was wäre wenn …', 'Auf jeder Aktienseite: Was wären 1.000 € (oder dein Betrag) heute wert, wenn du vor 1 Monat, 6 Monaten, 1 oder 5 Jahren gekauft hättest?'],
   ['grid', 'green', 'Watchlist als Kacheln', 'Ein Tipp oben in der Watchlist zeigt alle Werte als farbige Kacheln: je kräftiger, desto größer die Bewegung. Auf einer Aktie nach links/rechts wischen springt zur nächsten.'],
