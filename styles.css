@@ -1070,3 +1070,5 @@ input.flash { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transp
 .sec-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sec-head .sec-meta, .sec-head .pill { white-space: nowrap; flex: none; }
 .giants { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; }
+.masked { letter-spacing: 2px; opacity: .7; }
+.priv-note { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; flex-wrap: wrap; }

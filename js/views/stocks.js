@@ -5,7 +5,7 @@ import { toast, tip, longPress, actionMenu, openSheet } from '../ui.js';
 import { refresh, cameFrom, replaceRoute } from '../app.js';
 import { icon, badge } from '../icons.js';
 import {
-  refreshStocks, getUniverse, universeNow, giants, syncGiants, fmtCap, TRILLION, curSym, quoteCur, depot, toEur, POPULAR,
+  refreshStocks, getUniverse, universeNow, giants, syncGiants, fmtCap, TRILLION, privacyOn, amt, curSym, quoteCur, depot, toEur, POPULAR,
   loadHistory, historyNow, loadStockNews, stockNewsNow, newsForSym, lotsOf, setLots,
 } from '../services/stocks.js';
 import { briefingHtml } from './briefingCard.js';
@@ -110,7 +110,7 @@ function row(sym, r, { add = false, edit = false, i = 0, n = 0, reason = '' } = 
   const s = S(), q = s.quotes[sym], hold = s.holdings?.[sym], p = pctOf(q, r);
   const alert = s.alerts?.[sym] && (s.alerts[sym].above || s.alerts[sym].below);
   const inList = s.watchlist.includes(sym);
-  const sub = reason || [sym, q?.marketCap >= TRILLION ? fmtCap(q.marketCap) : '', hold?.qty ? `${fmtNum(hold.qty, hold.qty % 1 ? 2 : 0)} Stk` : ''].filter(Boolean).join(' · ');
+  const sub = reason || [sym, q?.marketCap >= TRILLION ? fmtCap(q.marketCap) : '', hold?.qty && !privacyOn() ? `${fmtNum(hold.qty, hold.qty % 1 ? 2 : 0)} Stk` : ''].filter(Boolean).join(' · ');
   const tail = edit
     ? `<div class="srow-edit"><button class="icon-btn" data-mv="-1" data-sym="${esc(sym)}" ${i === 0 ? 'disabled' : ''} aria-label="Nach oben">${icon('arrowup', 17)}</button><button class="icon-btn" data-mv="1" data-sym="${esc(sym)}" ${i === n - 1 ? 'disabled' : ''} aria-label="Nach unten">${icon('arrowdown', 17)}</button><button class="icon-btn danger" data-rmw="${esc(sym)}" aria-label="${esc(shortName(sym, q))} entfernen">${icon('trash', 17)}</button></div>`
     : `${q ? sparkHtml(q, r) : ''}
@@ -220,7 +220,9 @@ function depotSeries(days) {
 }
 function depotCard({ full = false } = {}) {
   const d = depot(), pf = prefs();
-  const scanBtn = `<button class="btn ghost sm" data-scan>${icon('upload', 15)} Screenshot</button>`;
+  const priv = privacyOn();
+  const eyeBtn = `<button class="icon-btn ${priv ? 'on' : ''}" data-priv aria-pressed="${priv}" aria-label="${priv ? 'Beträge einblenden' : 'Beträge ausblenden'}" title="${priv ? 'Beträge einblenden' : 'Beträge ausblenden'}">${icon(priv ? 'eyeoff' : 'eye', 18)}</button>`;
+  const scanBtn = `<div class="row" style="gap:6px">${eyeBtn}<button class="btn ghost sm" data-scan>${icon('upload', 15)} Screenshot</button></div>`;
   if (!d.pos.length) return `<section class="card depot-empty"><div class="card-head"><h2>${badge('chart', 'green')}Mein Depot</h2>${scanBtn}</div>
     <p class="muted small" style="margin:0">Mach in deiner Broker-App (z. B. Trade Republic) einen Screenshot von deinem Depot und tippe auf „Screenshot“: Die App erkennt deine Positionen automatisch. Oder öffne eine Aktie und trag deine Käufe unter „Mein Bestand“ ein.</p></section>`;
   const dr = DEPOT_RANGES.find(r => r[0] === pf.depot) || DEPOT_RANGES[0];
@@ -229,9 +231,9 @@ function depotCard({ full = false } = {}) {
   const Q = S().quotes;
   return `<section class="card"><div class="card-head"><h2>${badge('chart', 'green')}Mein Depot</h2>${scanBtn}</div>
     <div class="kpis">
-      <div><div class="meta">Wert</div><div class="kpi">${fmtNum(d.total, d.total >= 10000 ? 0 : 2)}\u00a0${d.cur}</div></div>
-      <div><div class="meta">Seit Kauf</div><div class="kpi ${tone(d.pl)}">${signNum(d.pl)} <span class="small">(${signPct(d.plPct)})</span></div></div>
-      <div><div class="meta">Heute</div><div class="kpi ${tone(d.day)}">${signNum(d.day)} <span class="small">(${signPct(d.dayPct)})</span></div></div>
+      <div><div class="meta">Wert</div><div class="kpi">${amt(`${fmtNum(d.total, d.total >= 10000 ? 0 : 2)}\u00a0${d.cur}`)}</div></div>
+      <div><div class="meta">Seit Kauf</div><div class="kpi ${tone(d.pl)}">${priv ? signPct(d.plPct) : `${signNum(d.pl)} <span class="small">(${signPct(d.plPct)})</span>`}</div></div>
+      <div><div class="meta">Heute</div><div class="kpi ${tone(d.day)}">${priv ? signPct(d.dayPct) : `${signNum(d.day)} <span class="small">(${signPct(d.dayPct)})</span>`}</div></div>
     </div>
     <div class="depot-chart">
       <div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span class="small muted">Verlauf ${chg != null ? `<b class="${tone(chg)}">${signPct(chg)}</b>` : ''}</span>
@@ -241,8 +243,8 @@ function depotCard({ full = false } = {}) {
     <div class="alloc">${d.pos.map(p => `<i style="width:${d.total ? p.value / d.total * 100 : 0}%;background:hsl(${hue(p.sym)} 55% 52%)" title="${esc(p.sym)}"></i>`).join('')}</div>
     ${full ? `<div class="pos-list">${d.pos.map(p => { const pl = p.cost ? (p.value - p.cost) / p.cost * 100 : null; return `<div class="pos" data-open="${esc(p.sym)}" role="link" tabindex="0">
         <i class="dot" style="background:hsl(${hue(p.sym)} 55% 52%)"></i>
-        <div class="sname"><b>${esc(shortName(p.sym, Q[p.sym]))}</b><span class="muted small">${fmtNum(p.qty, p.qty % 1 ? 2 : 0)} Stk · ${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0%</span></div>
-        <div class="sval"><b>${fmtNum(p.value)}\u00a0${d.cur}</b><span class="small ${tone(pl)}">${signPct(pl)}</span></div></div>`; }).join('')}</div>`
+        <div class="sname"><b>${esc(shortName(p.sym, Q[p.sym]))}</b><span class="muted small">${priv ? '' : `${fmtNum(p.qty, p.qty % 1 ? 2 : 0)} Stk · `}${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0% Anteil</span></div>
+        <div class="sval">${priv ? `<b class="${tone(pl)}">${signPct(pl)}</b><span class="small muted">seit Kauf</span>` : `<b>${fmtNum(p.value)}\u00a0${d.cur}</b><span class="small ${tone(pl)}">${signPct(pl)}</span>`}</div></div>`; }).join('')}</div>`
     : `<div class="row small muted" style="gap:12px;margin-top:6px;flex-wrap:wrap">${d.pos.map(p => `<span data-open="${esc(p.sym)}" role="link" style="cursor:pointer"><i class="dot" style="background:hsl(${hue(p.sym)} 55% 52%)"></i>${esc(shortName(p.sym, Q[p.sym]))} ${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0%</span>`).join('')}</div>`}
   </section>`;
 }
@@ -693,6 +695,11 @@ function holdForm(sym) {
   const gp = hold.qty && q && hold.price ? (q.price - hold.price) / hold.price * 100 : null;
   const eur = hold.qty && q ? toEur(q.price * hold.qty, quoteCur(sym)) : null;
   const fq = n => fmtNum(Math.abs(n), Math.abs(n) % 1 ? 2 : 0);
+  // Beträge ausgeblendet: nur Prozente, keine Stückzahlen, Käufe oder Eingabefelder
+  if (privacyOn()) return `${hold.qty && q ? `<div class="hold-sum"><div><span class="meta">Wert</span><b>${amt('')}</b></div>
+        <div><span class="meta">Seit Kauf</span><b class="${tone(gp)}">${signPct(gp)}</b></div>
+        <div><span class="meta">Heute</span><b class="${tone(q.pct)}">${signPct(q.pct)}</b></div></div>` : ''}
+      <p class="small muted priv-note">${icon('eyeoff', 14)} Beträge sind ausgeblendet. <button type="button" class="btn plain sm" data-priv>Einblenden</button></p>`;
   return `${g != null ? `<div class="hold-sum"><div><span class="meta">Wert</span><b>${fmtNum(q.price * hold.qty)}\u00a0${cur}</b>${eur != null && cur !== '€' ? `<span class="small muted">≈ ${fmtNum(eur)}\u00a0€</span>` : `<span class="small muted">${fq(hold.qty)} Stk</span>`}</div>
         <div><span class="meta">Seit Kauf</span><b class="${tone(g)}">${signNum(g)}\u00a0${cur}</b><span class="small ${tone(gp)}">${signPct(gp)}</span></div>
         <div><span class="meta">Heute</span><b class="${tone(q.change)}">${signNum(q.change * hold.qty)}\u00a0${cur}</b><span class="small muted">Ø ${fmtPx(hold.price)}</span></div></div>` : ''}
@@ -766,7 +773,7 @@ function detail(sym) {
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('trend', 'green')}Entwicklung</h2></div><div id="sd-perf">${perfGrid(sym)}</div>${sectorRank(sym)}</section>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('chart', 'blue')}Kennzahlen</h2></div><div id="sd-stats">${statsHtml(sym)}</div></section>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('sparkle', 'amber')}Was wäre wenn …</h2></div><div id="sd-whatif">${whatIf(sym)}</div></section>` : ''}
-    <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('wallet', 'green')}Mein Bestand</h2>${inList ? '' : `<button class="btn ghost sm" data-add="${esc(sym)}">${icon('plus', 15)} Watchlist</button>`}</div>${holdForm(sym)}</section>
+    <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('wallet', 'green')}Mein Bestand</h2><div class="row" style="gap:6px">${s.holdings?.[sym]?.qty ? `<button class="icon-btn ${privacyOn() ? 'on' : ''}" data-priv aria-pressed="${privacyOn()}" aria-label="${privacyOn() ? 'Beträge einblenden' : 'Beträge ausblenden'}">${icon(privacyOn() ? 'eyeoff' : 'eye', 18)}</button>` : ''}${inList ? '' : `<button class="btn ghost sm" data-add="${esc(sym)}">${icon('plus', 15)} Watchlist</button>`}</div></div>${holdForm(sym)}</section>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('bell', 'amber')}Kursalarm</h2></div>${alarmForm(sym)}</section>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('note', 'pink')}Meine Notiz</h2><span class="muted small" id="sd-note-st"></span></div>
       <textarea id="sd-note" rows="3" placeholder="Warum beobachtest du die Aktie? Dein Plan, z. B. „Nachkaufen unter 300 €“ …">${esc(drafts[sym]?.note ?? s.notes?.[sym] ?? '')}</textarea></section>
@@ -1094,6 +1101,11 @@ function bind(el) {
   on(el, 'click', '[data-edit]', () => { editMode = !editMode; refresh(); });
   on(el, 'click', '[data-src]', (e, t) => { const p = prefs(); p.src = t.dataset.src; p.sec = ''; save({ touch: false }); refresh(); });
   on(el, 'click', '[data-sec]', (e, t) => { const p = prefs(); p.sec = p.sec === t.dataset.sec ? '' : t.dataset.sec; save({ touch: false }); refresh(); });
+  on(el, 'click', '[data-priv]', e => {
+    e.stopPropagation();
+    const st = S(); st.privacy = !st.privacy; save({ touch: false }); refresh();
+    toast(st.privacy ? 'Beträge ausgeblendet: nur noch Prozente sichtbar' : 'Beträge wieder sichtbar');
+  });
   on(el, 'click', '[data-giants]', () => {
     const s = S(); s.autoGiants = s.autoGiants === false;
     if (s.autoGiants) { s.giantsOff = []; const add = syncGiants(); toast(add.length ? `${add.length} Billionen-Firma${add.length > 1 ? 'en' : ''} hinzugefügt` : 'Alle Billionen-Firmen sind schon dabei'); }

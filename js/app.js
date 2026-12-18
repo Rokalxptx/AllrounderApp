@@ -350,8 +350,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.18e';
+const APP_VERSION = '2026.12.18f';
 const WHATS_NEW = [
+  ['eye', 'blue', 'Depot verbergen', 'Ein Tipp auf das Auge in „Mein Depot“ blendet alle Beträge und Stückzahlen aus. Es bleiben nur Prozente sichtbar, praktisch, wenn du jemandem dein Depot zeigen willst. Nochmal tippen blendet alles wieder ein.'],
   ['star', 'amber', 'Billionen-Club', 'Alle Firmen mit über 1 Billion Dollar Börsenwert (z. B. Apple, NVIDIA, Microsoft, Alphabet, SpaceX, Anthropic) landen automatisch in deiner Watchlist. Wird eine Firma neu so groß, kommt sie von selbst dazu. Entfernst du eine, bleibt sie weg. Abschaltbar in der Watchlist.'],
   ['grid', 'blue', 'Watchlist nach Sektoren', 'Deine Watchlist ist jetzt nach Sektoren sortiert. Farbige Sektor-Kacheln zeigen auf einen Blick, wie Tech, Halbleiter, Banken & Co. laufen. Ein Tipp auf eine Kachel filtert die Liste.'],
   ['trend', 'green', 'Alle Firmen', 'Neu oben in der Watchlist: „Alle Firmen“ zeigt automatisch über 250 große Unternehmen aus Deutschland, Europa, den USA und Asien, ebenfalls nach Sektoren und filterbar.'],

@@ -40,6 +40,10 @@ export async function loadFeed() {
 }
 
 // ---------- Billionen-Club: alle Firmen ab 1 Billion Dollar Börsenwert automatisch in der Watchlist ----------
+// Beträge im Depot ausblenden (zum Zeigen): nur noch Prozente sichtbar
+export const privacyOn = () => !!state.stocks.privacy;
+export const amt = html => (privacyOn() ? '<span class="masked" aria-label="ausgeblendet">•••••</span>' : html);
+
 export const TRILLION = 1e12;
 export const giants = () => Object.entries(state.stocks.quotes || {}).filter(([, q]) => q?.marketCap >= TRILLION).sort((a, b) => b[1].marketCap - a[1].marketCap).map(([sym]) => sym);
 export function syncGiants() {
