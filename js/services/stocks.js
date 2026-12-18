@@ -30,12 +30,29 @@ export async function loadFeed() {
     const cur = s.quotes[sym];
     if (!cur || !s.apiKey || (q.t || 0) > (cur.t || 0)) s.quotes[sym] = q;
   }
+  syncGiants();
   if (!s.apiKey || !s.news?.length) s.news = feed.news || [];
   if (!s.apiKey) s.lastUpdate = feed.updated;
   s.feedUpdated = feed.updated;
   save({ touch: false });
   alertHook?.();
   return feed;
+}
+
+// ---------- Billionen-Club: alle Firmen ab 1 Billion Dollar Börsenwert automatisch in der Watchlist ----------
+export const TRILLION = 1e12;
+export const giants = () => Object.entries(state.stocks.quotes || {}).filter(([, q]) => q?.marketCap >= TRILLION).sort((a, b) => b[1].marketCap - a[1].marketCap).map(([sym]) => sym);
+export function syncGiants() {
+  const s = state.stocks;
+  if (s.autoGiants === false) return [];
+  const off = new Set(s.giantsOff || []), added = [];
+  for (const sym of giants()) if (!s.watchlist.includes(sym) && !off.has(sym)) { s.watchlist.push(sym); added.push(sym); }
+  return added;
+}
+export function fmtCap(v) {
+  if (!(v > 0)) return '';
+  const f = (x, d) => x.toLocaleString('de-DE', { maximumFractionDigits: d, minimumFractionDigits: d });
+  return v >= 1e12 ? `${f(v / 1e12, 2)} Bio. $` : v >= 1e9 ? `${f(v / 1e9, v >= 1e11 ? 0 : 1)} Mrd. $` : `${f(v / 1e6, 0)} Mio. $`;
 }
 
 let running = null;

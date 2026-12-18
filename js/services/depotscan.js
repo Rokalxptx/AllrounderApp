@@ -136,7 +136,7 @@ export function aliasList() {
   for (const u of universeNow()) {
     if (SKIP.has(u.sym)) continue;
     const names = [u.name, cleanName(u.name), Q[u.sym]?.longName && cleanName(Q[u.sym].longName), ...(EXTRA[u.sym] || [])];
-    if (u.kind === 'US' || u.kind === 'DE') names.push(u.sym.replace(/\..*$/, ''));
+    if (u.kind === 'US' || /\.DE$/.test(u.sym)) names.push(u.sym.replace(/\..*$/, ''));
     for (const n of new Set(names.filter(Boolean))) { const a = norm(n); if (a.length >= 3) out.push({ a, sym: u.sym }); }
   }
   return out.sort((x, y) => y.a.length - x.a.length);

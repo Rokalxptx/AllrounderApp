@@ -5,7 +5,7 @@ import { toast, tip, longPress, actionMenu, openSheet } from '../ui.js';
 import { refresh, cameFrom, replaceRoute } from '../app.js';
 import { icon, badge } from '../icons.js';
 import {
-  refreshStocks, getUniverse, universeNow, curSym, quoteCur, depot, toEur, POPULAR,
+  refreshStocks, getUniverse, universeNow, giants, syncGiants, fmtCap, TRILLION, curSym, quoteCur, depot, toEur, POPULAR,
   loadHistory, historyNow, loadStockNews, stockNewsNow, newsForSym, lotsOf, setLots,
 } from '../services/stocks.js';
 import { briefingHtml } from './briefingCard.js';
@@ -22,7 +22,7 @@ const drafts = {}; // angefangene Eingaben im Bestand-Formular (überleben ein N
 const TABS = [['overview', 'Überblick'], ['watch', 'Watchlist'], ['discover', 'Entdecken'], ['news', 'News']];
 const RANGES = [['d', '1T'], ['w', '1W'], ['m', '1M'], ['y', '1J']];
 const RANGE_TXT = { d: 'heute', w: 'in 1 Woche', m: 'in 1 Monat', y: 'in 1 Jahr' };
-const SORTS = [['own', 'Eigene Reihenfolge'], ['up', 'Gewinner zuerst'], ['down', 'Verlierer zuerst'], ['name', 'Name A–Z'], ['value', 'Mein Bestand zuerst']];
+const SORTS = [['own', 'Eigene Reihenfolge'], ['up', 'Gewinner zuerst'], ['down', 'Verlierer zuerst'], ['cap', 'Größte Firmen zuerst'], ['name', 'Name A–Z'], ['value', 'Mein Bestand zuerst']];
 const CHART_RANGES = ['1T', '1W', '1M', '6M', '1J', '5J'];
 const CHART_TXT = { '1T': 'heute', '1W': 'in 1 Woche', '1M': 'in 1 Monat', '6M': 'in 6 Monaten', '1J': 'in 1 Jahr', '5J': 'in 5 Jahren' };
 const KIND = { US: 'Aktie', DE: 'Aktie', ETF: 'ETF', IDX: 'Index', CRYPTO: 'Krypto', FX: 'Devisen', CMD: 'Rohstoff' };
@@ -32,12 +32,13 @@ const INDEX_TILES = [['^GDAXI', 'DAX'], [['^GSPC', 'SPY'], 'S&P 500'], [['^NDX',
 const S = () => state.stocks;
 const prefs = () => {
   const p = (S().view ||= {});
-  p.tab ||= 'overview'; p.range ||= 'd'; p.layout ||= 'list'; p.depot ||= '1M'; p.sort ||= 'own'; p.chart ||= '1T'; p.cat ||= 'Beliebt';
+  p.tab ||= 'overview'; p.range ||= 'd'; p.layout ||= 'list'; p.depot ||= '1M'; p.sort ||= 'own'; p.chart ||= '1T'; p.cat ||= 'Beliebt'; p.src ||= 'mine'; p.sec ||= ''; if (p.group == null) p.group = true;
   if (!TABS.some(([k]) => k === p.tab)) p.tab = 'overview';
   if (!RANGES.some(([k]) => k === p.range)) p.range = 'd';
   return p;
 };
-const uni = sym => universeNow().find(x => x.sym === sym);
+let uniMap = null, uniSrc = null;
+const uni = sym => { const U = universeNow(); if (U !== uniSrc) { uniSrc = U; uniMap = new Map(U.map(x => [x.sym, x])); } return uniMap.get(sym); };
 const routeSym = () => { const m = location.hash.match(/[?&]s=([^&]+)/); return m ? decodeURIComponent(m[1]) : null; };
 export const detailHref = sym => `#/stocks?s=${encodeURIComponent(sym)}`;
 
@@ -109,7 +110,7 @@ function row(sym, r, { add = false, edit = false, i = 0, n = 0, reason = '' } = 
   const s = S(), q = s.quotes[sym], hold = s.holdings?.[sym], p = pctOf(q, r);
   const alert = s.alerts?.[sym] && (s.alerts[sym].above || s.alerts[sym].below);
   const inList = s.watchlist.includes(sym);
-  const sub = reason || [sym, hold?.qty ? `${fmtNum(hold.qty, hold.qty % 1 ? 2 : 0)} Stk` : ''].filter(Boolean).join(' · ');
+  const sub = reason || [sym, q?.marketCap >= TRILLION ? fmtCap(q.marketCap) : '', hold?.qty ? `${fmtNum(hold.qty, hold.qty % 1 ? 2 : 0)} Stk` : ''].filter(Boolean).join(' · ');
   const tail = edit
     ? `<div class="srow-edit"><button class="icon-btn" data-mv="-1" data-sym="${esc(sym)}" ${i === 0 ? 'disabled' : ''} aria-label="Nach oben">${icon('arrowup', 17)}</button><button class="icon-btn" data-mv="1" data-sym="${esc(sym)}" ${i === n - 1 ? 'disabled' : ''} aria-label="Nach unten">${icon('arrowdown', 17)}</button><button class="icon-btn danger" data-rmw="${esc(sym)}" aria-label="${esc(shortName(sym, q))} entfernen">${icon('trash', 17)}</button></div>`
     : `${q ? sparkHtml(q, r) : ''}
@@ -122,14 +123,15 @@ function row(sym, r, { add = false, edit = false, i = 0, n = 0, reason = '' } = 
   </div>`;
 }
 
-function sortedWatch(r, sort) {
-  const s = S(), list = [...s.watchlist];
+function sortedWatch(r, sort, base = S().watchlist) {
+  const s = S(), list = [...base];
   const v = sym => pctOf(s.quotes[sym], r);
   const val = sym => { const h = s.holdings?.[sym], q = s.quotes[sym]; return h?.qty ? (toEur((q?.price ?? h.price) * h.qty, quoteCur(sym)) ?? (q?.price ?? h.price) * h.qty) : -1; };
   if (sort === 'up') list.sort((a, b) => (v(b) ?? -1e9) - (v(a) ?? -1e9));
   if (sort === 'down') list.sort((a, b) => (v(a) ?? 1e9) - (v(b) ?? 1e9));
   if (sort === 'name') list.sort((a, b) => shortName(a, s.quotes[a]).localeCompare(shortName(b, s.quotes[b]), 'de'));
   if (sort === 'value') list.sort((a, b) => val(b) - val(a));
+  if (sort === 'cap') list.sort((a, b) => (s.quotes[b]?.marketCap || 0) - (s.quotes[a]?.marketCap || 0));
   return list;
 }
 
@@ -245,6 +247,37 @@ function depotCard({ full = false } = {}) {
   </section>`;
 }
 // Kacheln: Farbe zeigt auf einen Blick, wie stark sich jeder Wert bewegt hat
+// ---------- Sektoren ----------
+const KIND_SEC = { ETF: 'ETF', CRYPTO: 'Krypto', IDX: 'Index', CMD: 'Rohstoffe', FX: 'Devisen' };
+const secOf = sym => uni(sym)?.sector || S().quotes[sym]?.sector || KIND_SEC[kindOf(sym)] || 'Sonstige';
+// automatische Liste: alle Firmen aus dem Verzeichnis (ohne ETFs, Indizes usw.)
+const marketList = () => universeNow().filter(u => (u.kind === 'US' || u.kind === 'DE') && !NO_SUGGEST.has(u.sym)).map(u => u.sym);
+function sectorStats(list, r) {
+  const Q = S().quotes, by = new Map();
+  for (const sym of list) {
+    const sec = secOf(sym); if (!by.has(sec)) by.set(sec, []);
+    by.get(sec).push(sym);
+  }
+  return [...by].map(([sec, syms]) => {
+    const v = syms.map(x => pctOf(Q[x], r)).filter(x => x != null && Number.isFinite(x));
+    return { sec, syms, n: syms.length, avg: v.length ? v.reduce((a, b) => a + b, 0) / v.length : null, up: v.filter(x => x > 0).length };
+  });
+}
+// Sektor-Kacheln: Farbe = durchschnittliche Entwicklung; Tipp filtert
+function sectorTiles(stats, r, cur) {
+  const scale = { d: 2, w: 4, m: 7, y: 20 }[r] || 2;
+  const all = stats.reduce((a, x) => a + x.n, 0);
+  return `<div class="heat sec-heat">
+    <button type="button" class="htile sec-tile ${cur ? '' : 'on'}" data-sec="">
+      <b>Alle</b><span class="hp">${all}</span><span class="hv">Werte</span></button>
+    ${stats.map(x => { const a = x.avg == null ? 0 : Math.min(1, Math.abs(x.avg) / scale); return `<button type="button" class="htile sec-tile ${tone(x.avg)} ${a > 0.45 ? 'strong' : ''} ${cur === x.sec ? 'on' : ''}" style="--a:${Math.round(14 + a * 76)}%" data-sec="${esc(x.sec)}" aria-pressed="${cur === x.sec}">
+      <b>${esc(x.sec)}</b><span class="hp">${signPct(x.avg)}</span><span class="hv">${x.up}/${x.n} im Plus</span></button>`; }).join('')}
+  </div>`;
+}
+function secHead(st, r) {
+  return `<div class="sec-head"><b>${esc(st.sec)}</b><span class="muted small sec-meta">${st.n} · ${st.up} im Plus</span><span class="spacer"></span><span class="pill ${tone(st.avg)}">Ø ${signPct(st.avg)}</span></div>`;
+}
+
 function heatmap(list, r) {
   const scale = { d: 3, w: 6, m: 10, y: 30 }[r] || 3, Q = S().quotes;
   return `<div class="heat">${list.map(sym => {
@@ -363,26 +396,44 @@ function searchResults() {
 }
 
 function watchTab() {
-  const s = S(), pf = prefs(), list = sortedWatch(pf.range, pf.sort);
+  const s = S(), pf = prefs(), market = pf.src === 'market' && !editMode;
+  const base = market ? marketList() : s.watchlist;
+  const stats = sectorStats(base, pf.range).sort((x, y) => (y.avg ?? -1e9) - (x.avg ?? -1e9));
+  if (pf.sec && !stats.some(x => x.sec === pf.sec)) pf.sec = '';
+  const list = sortedWatch(pf.range, market && pf.sort === 'own' ? 'up' : pf.sort, base).filter(x => !pf.sec || secOf(x) === pf.sec);
   const sortLabel = SORTS.find(([k]) => k === pf.sort)?.[1] || '';
-  const empty = `<div class="empty-watch"><p style="margin:0 0 10px"><b>Deine Watchlist ist leer.</b><br><span class="muted small">Tippe auf einen beliebten Wert, um ihn hinzuzufügen, oder suche oben.</span></p>
+  const empty = `<div class="empty-watch"><p style="margin:0 0 10px"><b>Deine Watchlist ist leer.</b><br><span class="muted small">Tippe auf einen beliebten Wert, um ihn hinzuzufügen, oder suche oben. Unter „Alle Firmen“ siehst du den ganzen Markt.</span></p>
     <div class="chips wrap">${POPULAR.slice(0, 12).map(x => `<button class="chip" data-add="${esc(x)}">${icon('plus', 13)} ${esc(shortName(x, s.quotes[x]))}</button>`).join('')}</div></div>`;
+  const has = base.length > 0;
+  const tiles = pf.layout === 'tiles';
+  const body = syms => tiles ? heatmap(syms, pf.range) : `<div class="slist">${syms.map(x => row(x, pf.range, { add: market })).join('')}</div>`;
+  // nach Sektor gruppiert (nur ohne Filter und ohne Bearbeiten-Modus)
+  let content;
+  if (!has) content = `<div class="slist">${empty}</div>`;
+  else if (editMode) content = `<div class="slist">${s.watchlist.map((x, i, a) => row(x, pf.range, { edit: true, i, n: a.length })).join('')}</div>`;
+  else if (pf.group && !pf.sec && stats.length > 1) content = stats.map(st => `<div class="sec-group">${secHead(st, pf.range)}${body(list.filter(x => secOf(x) === st.sec))}</div>`).join('');
+  else content = body(list);
   return `<div class="searchbox" style="margin-bottom:12px">${icon('search', 18)}<input id="sym-q" type="search" value="${esc(query)}" placeholder="Aktie, ETF, Krypto oder Branche …" autocomplete="off" enterkeyhint="search">${query ? `<button class="icon-btn" data-clearq aria-label="Suche leeren">${icon('x', 16)}</button>` : ''}</div>
     <div id="sres">${searchResults()}</div>
     <div id="watch-main" ${query ? 'hidden' : ''}>
+    ${editMode ? '' : `<div class="seg wl-src" style="margin-bottom:10px"><button data-src="mine" class="${market ? '' : 'on'}">Meine Watchlist</button><button data-src="market" class="${market ? 'on' : ''}">Alle Firmen (${marketList().length})</button></div>`}
+    ${has && !editMode && stats.length > 1 ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('grid', 'blue')}Sektoren ${RANGE_TXT[pf.range]}</h2><span class="small muted">Tippen filtert</span></div>${sectorTiles(stats, pf.range, pf.sec)}</section>` : ''}
     <section class="card" style="margin-bottom:14px">
-      ${s.watchlist.length ? `<div class="wl-tools">
+      ${has ? `<div class="wl-tools">
         <div class="seg sm">${RANGES.map(([k, l]) => `<button data-range="${k}" class="${pf.range === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <span class="spacer"></span>
-        ${editMode ? '' : `<button class="icon-btn" data-layout aria-label="${pf.layout === 'tiles' ? 'Als Liste' : 'Als Kacheln'}">${icon(pf.layout === 'tiles' ? 'note' : 'grid', 18)}</button>`}
+        ${editMode ? '' : `<button class="icon-btn ${pf.group ? 'on' : ''}" data-group aria-pressed="${pf.group}" aria-label="${pf.group ? 'Nicht nach Sektor gruppieren' : 'Nach Sektor gruppieren'}">${icon('box', 18)}</button>`}
+        ${editMode ? '' : `<button class="icon-btn" data-layout aria-label="${tiles ? 'Als Liste' : 'Als Kacheln'}">${icon(tiles ? 'note' : 'grid', 18)}</button>`}
         ${editMode ? '' : `<button class="btn plain sm" data-sortmenu aria-label="Sortieren: ${esc(sortLabel)}">${icon('shuffle', 15)} <span class="hide-xs">${esc(sortLabel.split(' ')[0])}</span></button>`}
-        <button class="btn ${editMode ? '' : 'plain'} sm" data-edit aria-label="Bearbeiten">${editMode ? 'Fertig' : `${icon('edit', 15)}<span class="hide-xs"> Bearbeiten</span>`}</button>
+        ${market ? '' : `<button class="btn ${editMode ? '' : 'plain'} sm" data-edit aria-label="Bearbeiten">${editMode ? 'Fertig' : `${icon('edit', 15)}<span class="hide-xs"> Bearbeiten</span>`}</button>`}
       </div>
-      ${editMode ? '<p class="small muted" style="margin:0 0 6px">Reihenfolge mit den Pfeilen ändern, mit dem Papierkorb entfernen.</p>' : breadthHtml(s.watchlist, pf.range)}` : ''}
-      ${s.watchlist.length && !editMode && pf.layout === 'tiles' ? heatmap(list, pf.range) : `<div class="slist">${s.watchlist.length ? (editMode ? s.watchlist : list).map((x, i, a) => row(x, pf.range, { edit: editMode, i, n: a.length })).join('') : empty}</div>`}
-      ${s.watchlist.length && !editMode ? '<p class="small muted" style="margin:10px 0 0">Tippe auf eine Aktie für Chart und News. Lange drücken öffnet das Schnellmenü, ein Tipp auf die Prozentzahl wechselt den Zeitraum.</p>' : ''}
+      ${!market && !editMode && giants().length ? `<div class="giants"><button type="button" class="chip ${s.autoGiants === false ? '' : 'on'}" data-giants aria-pressed="${s.autoGiants !== false}">${icon(s.autoGiants === false ? 'plus' : 'check', 13)} Billionen-Club automatisch</button><span class="small muted">${giants().length} Firmen über 1 Bio. $ Börsenwert</span></div>` : ''}
+      ${pf.sec && !editMode ? `<div class="sec-filter"><span class="chip on">${esc(pf.sec)}</span><button class="btn plain sm" data-sec="">${icon('x', 14)} Filter aufheben</button></div>` : ''}
+      ${editMode ? '<p class="small muted" style="margin:0 0 6px">Reihenfolge mit den Pfeilen ändern, mit dem Papierkorb entfernen.</p>' : breadthHtml(list, pf.range)}` : ''}
+      ${content}
+      ${has && !editMode ? `<p class="small muted" style="margin:10px 0 0">${market ? 'Alle großen Firmen aus Deutschland, Europa, den USA und Asien, automatisch aktuell. Mit + kommt ein Wert in deine Watchlist.' : 'Tippe auf eine Aktie für Chart und News. Lange drücken öffnet das Schnellmenü, ein Tipp auf die Prozentzahl wechselt den Zeitraum.'}</p>` : ''}
     </section>
-    ${editMode ? '' : `<div style="margin-bottom:14px">${suggestHtml()}</div>${depotCard({ full: true })}`}
+    ${editMode || market ? '' : `<div style="margin-bottom:14px">${suggestHtml()}</div>${depotCard({ full: true })}`}
     </div>`;
 }
 
@@ -617,6 +668,7 @@ function statsHtml(sym) {
       <div class="range52"><i style="left:${rng}%"></i></div>
       <div class="row small muted" style="justify-content:space-between;margin-bottom:10px"><span>Tief ${fmtPx(q.low52)}</span><span>Hoch ${fmtPx(q.high52)}</span></div>` : ''}
     <div class="stats">
+      ${k('Börsenwert', q.marketCap ? esc(fmtCap(q.marketCap)) : null)}
       ${k('Vortag', q.prevClose != null ? money(q.prevClose, sym) : null)}
       ${k('Abstand zum Hoch', fromHi != null ? `<span class="${tone(fromHi)}">${signPct(fromHi)}</span>` : null)}
       ${k('Volumen heute', q.volume ? fmtBig(q.volume) : null)}
@@ -841,6 +893,7 @@ function addSym(sym) {
   const s = S();
   if (s.watchlist.includes(sym)) { toast('Schon in deiner Watchlist'); return; }
   s.watchlist.push(sym);
+  if (s.giantsOff?.includes(sym)) s.giantsOff = s.giantsOff.filter(x => x !== sym);
   save();
   query = '';
   const name = shortName(sym, s.quotes[sym]);
@@ -854,9 +907,12 @@ function removeSym(sym) {
   const s = S(), i = s.watchlist.indexOf(sym);
   if (i < 0) return;
   s.watchlist.splice(i, 1);
+  // Billionen-Firma bewusst entfernt: nicht automatisch wieder hinzufügen
+  const giant = s.quotes[sym]?.marketCap >= TRILLION;
+  if (giant) s.giantsOff = [...new Set([...(s.giantsOff || []), sym])];
   save();
   toast(`${shortName(sym, s.quotes[sym])} aus der Watchlist entfernt`, {
-    action: 'Rückgängig', onAction: () => { if (!s.watchlist.includes(sym)) s.watchlist.splice(Math.min(i, s.watchlist.length), 0, sym); save(); refresh(); },
+    action: 'Rückgängig', onAction: () => { if (!s.watchlist.includes(sym)) s.watchlist.splice(Math.min(i, s.watchlist.length), 0, sym); if (giant) s.giantsOff = (s.giantsOff || []).filter(x => x !== sym); save(); refresh(); },
   });
   refresh();
 }
@@ -1036,6 +1092,15 @@ function bind(el) {
   on(el, 'click', '[data-layout]', () => { const p = prefs(); p.layout = p.layout === 'tiles' ? 'list' : 'tiles'; save({ touch: false }); refresh(); });
   on(el, 'click', '[data-depot]', (e, t) => { prefs().depot = t.dataset.depot; save({ touch: false }); refresh(); });
   on(el, 'click', '[data-edit]', () => { editMode = !editMode; refresh(); });
+  on(el, 'click', '[data-src]', (e, t) => { const p = prefs(); p.src = t.dataset.src; p.sec = ''; save({ touch: false }); refresh(); });
+  on(el, 'click', '[data-sec]', (e, t) => { const p = prefs(); p.sec = p.sec === t.dataset.sec ? '' : t.dataset.sec; save({ touch: false }); refresh(); });
+  on(el, 'click', '[data-giants]', () => {
+    const s = S(); s.autoGiants = s.autoGiants === false;
+    if (s.autoGiants) { s.giantsOff = []; const add = syncGiants(); toast(add.length ? `${add.length} Billionen-Firma${add.length > 1 ? 'en' : ''} hinzugefügt` : 'Alle Billionen-Firmen sind schon dabei'); }
+    else toast('Billionen-Firmen werden nicht mehr automatisch hinzugefügt');
+    save(); refresh();
+  });
+  on(el, 'click', '[data-group]', () => { const p = prefs(); p.group = !p.group; save({ touch: false }); refresh(); });
   on(el, 'click', '[data-mv]', (e, t) => { e.stopPropagation(); moveSym(t.dataset.sym, Number(t.dataset.mv)); });
   on(el, 'click', '[data-rmw]', (e, t) => { e.stopPropagation(); removeSym(t.dataset.rmw); });
   on(el, 'click', '[data-cycle]', e => {

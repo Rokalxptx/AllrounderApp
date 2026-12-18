@@ -350,8 +350,11 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.18d';
+const APP_VERSION = '2026.12.18e';
 const WHATS_NEW = [
+  ['star', 'amber', 'Billionen-Club', 'Alle Firmen mit über 1 Billion Dollar Börsenwert (z. B. Apple, NVIDIA, Microsoft, Alphabet, SpaceX, Anthropic) landen automatisch in deiner Watchlist. Wird eine Firma neu so groß, kommt sie von selbst dazu. Entfernst du eine, bleibt sie weg. Abschaltbar in der Watchlist.'],
+  ['grid', 'blue', 'Watchlist nach Sektoren', 'Deine Watchlist ist jetzt nach Sektoren sortiert. Farbige Sektor-Kacheln zeigen auf einen Blick, wie Tech, Halbleiter, Banken & Co. laufen. Ein Tipp auf eine Kachel filtert die Liste.'],
+  ['trend', 'green', 'Alle Firmen', 'Neu oben in der Watchlist: „Alle Firmen“ zeigt automatisch über 250 große Unternehmen aus Deutschland, Europa, den USA und Asien, ebenfalls nach Sektoren und filterbar.'],
   ['upload', 'blue', 'Depot per Screenshot', 'Mach in Trade Republic Screenshots deiner Depot-Übersicht und tipp in Aktien → Depot auf „Screenshot“. Mehrere Bilder auf einmal gehen auch (lange Depots einfach scrollen und weiter knipsen). Die App liest Namen, Beträge, Stückzahl und Rendite in % oder € direkt auf dem Handy aus (nichts wird hochgeladen) und zeigt alles zum Prüfen.'],
   ['grid', 'green', '29 neue ETFs', 'Vanguard FTSE All-World, S&P 500, Nasdaq 100, Europa, Schwellenländer, Small Caps, Dividenden, Indien, KI, Halbleiter, Rüstung, Uran, Xetra-Gold, Geldmarkt und mehr. Dazu Rocket Lab, CrowdStrike, Super Micro und Hims & Hers. Zu finden unter Entdecken → ETF und ETF Themen.'],
   ['wallet', 'green', 'Käufe und Verkäufe', 'Auf jeder Aktienseite trägst du einzelne Käufe und Verkäufe mit Datum ein. Durchschnittskurs, Gewinn und schon realisierter Gewinn werden automatisch berechnet.'],
