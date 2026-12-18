@@ -6,7 +6,7 @@ import { refresh, cameFrom, replaceRoute } from '../app.js';
 import { icon, badge } from '../icons.js';
 import {
   refreshStocks, getUniverse, universeNow, giants, syncGiants, fmtCap, TRILLION, privacyOn, amt, curSym, quoteCur, depot, toEur, POPULAR,
-  loadHistory, historyNow, loadStockNews, stockNewsNow, newsForSym, lotsOf, setLots,
+  loadHistory, historyNow, loadStockNews, stockNewsNow, newsForSym, lotsOf, setLots, isDust,
   loadEarnings, earningsNow, myEarnings, earnTimeTxt,
 } from '../services/stocks.js';
 import { briefingHtml } from './briefingCard.js';
@@ -728,6 +728,7 @@ function holdForm(sym) {
           <button type="button" class="icon-btn" data-dellot="${esc(l.id)}" aria-label="Eintrag löschen">${icon('trash', 15)}</button></div>`).join('')}</div>` : '<p class="small muted" style="margin:0 0 10px">Trag deine Käufe ein, dann rechnet die App Durchschnittskurs, Gewinn und Depotwert automatisch aus.</p>'}
       <form data-lot-form>
         <div class="seg sm" style="margin-bottom:8px"><button type="button" data-lotkind="buy" class="${lotKind === 'buy' ? 'on' : ''}">Kauf</button><button type="button" data-lotkind="sell" class="${lotKind === 'sell' ? 'on' : ''}" ${hold.qty ? '' : 'disabled'}>Verkauf</button></div>
+        ${lotKind === 'sell' && hold.qty ? `<div class="chips sell-chips">${[25, 50, 75, 100].map(p => `<button type="button" class="chip" data-sellpct="${p}">${p === 100 ? 'Alles' : p + '\u00a0%'}</button>`).join('')}</div>` : ''}
         <div class="frow three"><label class="field"><span>Anzahl</span><input name="qty" type="number" step="any" min="0" inputmode="decimal" value="${val('qty', '')}" placeholder="${lotKind === 'sell' && hold.qty ? fq(hold.qty) : '0'}"></label>
           <label class="field"><span>Kurs (${cur})</span><input name="price" type="number" step="any" min="0" inputmode="decimal" value="${val('price', q ? Math.round(q.price * 100) / 100 : '')}"></label>
           <label class="field"><span>Datum</span><input name="date" type="date" value="${val('date', dkey())}" max="${dkey()}"></label></div>
@@ -1218,6 +1219,15 @@ function bind(el) {
     save(); refresh(); toast(above || below ? 'Kursalarm gespeichert' : 'Kursalarm entfernt');
   });
   on(el, 'click', '[data-clearalarm]', () => { const sym = routeSym(); if (!sym) return; delete S().alerts?.[sym]; for (const k of ['above', 'below']) delete drafts[sym]?.[k]; save(); refresh(); toast('Kursalarm entfernt'); });
+  on(el, 'click', '[data-sellpct]', (e, t) => {
+    const sym = routeSym(), have = S().holdings?.[sym]?.qty || 0; if (!have) return;
+    const p = Number(t.dataset.sellpct);
+    const v = p === 100 ? have : Math.round(have * p / 100 * 1e4) / 1e4;
+    const inp = el.querySelector('[data-lot-form] input[name=qty]'); inp.value = v;
+    (drafts[sym] ||= {}).qty = String(v);
+    el.querySelectorAll('[data-sellpct]').forEach(b => b.classList.toggle('on', b === t));
+    inp.classList.add('flash'); setTimeout(() => inp.classList.remove('flash'), 600);
+  });
   on(el, 'click', '[data-lotkind]', (e, t) => { lotKind = t.dataset.lotkind; refresh(); });
   on(el, 'submit', '[data-lot-form]', e => {
     e.preventDefault();
@@ -1226,12 +1236,18 @@ function bind(el) {
     let qty = num(f.get('qty')); const price = num(f.get('price')), date = String(f.get('date') || '');
     if (!qty || price == null) { toast('Bitte Anzahl und Kurs eintragen'); return; }
     const have = s.holdings?.[sym]?.qty || 0;
-    if (lotKind === 'sell') { if (qty > have + 1e-9) { toast(`Du hast nur ${fmtNum(have, have % 1 ? 2 : 0)} Stück`); return; } qty = -qty; }
+    if (lotKind === 'sell') {
+      // leicht über dem Bestand (Rundung) oder winziger Rest danach → komplett verkaufen
+      if (qty > have * 1.005 + 1e-9) { toast(`Du hast nur ${fmtNum(have, have % 1 ? 4 : 0)} Stück`); return; }
+      if (qty >= have || isDust(have - qty, have, price)) qty = have;
+      qty = -qty;
+    }
     setLots(sym, [...lotsOf(sym), { id: Math.random().toString(36).slice(2, 9), qty, price, date }]);
     if (!s.watchlist.includes(sym)) s.watchlist.push(sym);
     for (const k of ['qty', 'price', 'date']) delete drafts[sym]?.[k];
     lotKind = 'buy';
-    save(); refresh(); toast(qty > 0 ? 'Kauf eingetragen' : 'Verkauf eingetragen'); navigator.vibrate?.(8);
+    const gone = qty < 0 && !(s.holdings?.[sym]?.qty > 0);
+    save(); refresh(); toast(qty > 0 ? 'Kauf eingetragen' : gone ? 'Alles verkauft – Position ist aus dem Depot raus' : 'Verkauf eingetragen'); navigator.vibrate?.(8);
   });
   on(el, 'click', '[data-dellot]', (e, t) => {
     const sym = routeSym(); if (!sym) return;

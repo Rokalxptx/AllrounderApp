@@ -981,6 +981,8 @@ a.btn { text-decoration: none; }
 .chart-legend .lg-ma1 { border-color: #e5a400; } .chart-legend .lg-ma2 { border-color: #7c5cff; }
 .qa-chips { margin: 6px 0 0; }
 .qa-chips .chip { flex: none; }
+.sell-chips { margin: 0 0 8px; }
+.sell-chips .chip { flex: none; border: 0; cursor: pointer; }
 input.flash { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); transition: box-shadow .2s; }
 .wi { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; align-items: end; }
 .wi-amt { margin: 0; }

@@ -207,6 +207,8 @@ export function checkAlerts(notify) {
   if (changed) save({ touch: false });
 }
 
+// Rest unter 0,5 % der Position oder unter 2 (€/$) Wert gilt als „nichts mehr da“
+export const isDust = (rest, before, price) => rest > 1e-9 && (rest < before * 0.005 || rest * (price || 0) < 2);
 // Käufe und Verkäufe einer Aktie zusammenrechnen (Durchschnittskosten-Methode)
 // lots: [{ id, qty, price, date }] mit qty < 0 für Verkäufe
 export function aggLots(lots = []) {
@@ -217,6 +219,8 @@ export function aggLots(lots = []) {
     else if (l.qty < 0 && qty > 0) {
       const sell = Math.min(-l.qty, qty), avg = cost / qty;
       realized += (l.price - avg) * sell; cost -= avg * sell; qty -= sell;
+      // Kleinst-Rest nach einem Verkauf (Rundung, z. B. 5,3625 gekauft, 5,36 verkauft) = alles verkauft
+      if (isDust(qty, qty + sell, l.price)) { realized += (l.price - avg) * qty; qty = 0; cost = 0; }
     }
   }
   if (qty < 1e-9) { qty = 0; cost = 0; }
@@ -231,8 +235,22 @@ export function setLots(sym, lots) {
 // alte Einträge (nur Anzahl + Kaufkurs) als einen Kauf ohne Datum behandeln
 export const lotsOf = sym => { const h = state.stocks.holdings?.[sym]; return h?.lots ? h.lots : h?.qty > 0 ? [{ id: 'alt', qty: h.qty, price: h.price, date: '' }] : []; };
 
+// einmal pro Start: alte Positionen mit Kleinst-Rest nach Verkauf (z. B. „Amazon 1 €“) auf 0 setzen
+let dustDone = false;
+export function cleanDust() {
+  if (dustDone) return; dustDone = true;
+  const h = state.stocks.holdings || {}; let n = 0;
+  for (const [sym, x] of Object.entries(h)) {
+    if (!x?.lots?.length || !(x.qty > 0)) continue;
+    const a = aggLots(x.lots);
+    if (a.qty === 0) { h[sym] = { qty: 0, price: 0, lots: x.lots, realized: a.realized }; n++; }
+  }
+  if (n) save({ touch: false });
+}
+
 // Depot über alle Positionen, in Euro umgerechnet (falls Kurs bekannt)
 export function depot() {
+  cleanDust();
   const s = state.stocks, Q = s.quotes || {}, h = s.holdings || {};
   const rate = !!Q['EURUSD=X']?.price;
   const conv = (v, cur) => toEur(v, cur) ?? v;
