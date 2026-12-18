@@ -95,12 +95,50 @@ export function nextUpdateIn() {
 export const isFinnhubSymbol = sym => !/[-^]/.test(sym);
 
 // ---------- Hilfen: Währung, Universum, Alarme ----------
-let universe = null;
-export async function getUniverse() {
-  if (universe) return universe;
-  try { universe = (await (await fetch('data/universe.json')).json()).map(([sym, name, kind]) => ({ sym, name, kind })); }
-  catch { universe = []; }
-  return universe;
+let universe = null, uniPromise = null;
+export const universeNow = () => universe || [];
+export function getUniverse() {
+  if (universe) return Promise.resolve(universe);
+  return uniPromise ||= fetch('data/universe.json').then(r => r.json())
+    .then(a => (universe = a.map(([sym, name, kind, sector]) => ({ sym, name, kind, sector: sector || '' }))))
+    .catch(() => { uniPromise = null; return []; });
+}
+// Beliebte Werte für Vorschläge und die leere Watchlist
+export const POPULAR = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA', 'SAP.DE', 'RHM.DE', 'EUNL.DE', 'SXR8.DE', 'BTC-USD', 'PLTR', 'ALV.DE', 'SIE.DE', 'VWRL.AS'];
+
+// Dateiname wie im Skript scripts/update-markets.mjs
+export const safeName = sym => sym.replace(/[^A-Za-z0-9.-]/g, '_');
+
+// Langer Verlauf (1 Jahr täglich, 5 Jahre wöchentlich), wird erst beim Öffnen einer Aktie geladen
+const hist = new Map();
+export const historyNow = sym => hist.get(sym)?.data || null;
+export function loadHistory(sym) {
+  const c = hist.get(sym);
+  if (c && (c.data || c.p) && Date.now() - c.at < 30 * 60e3) return c.p || Promise.resolve(c.data);
+  const entry = { at: Date.now(), data: c?.data || null };
+  entry.p = fetch(`data/history/${safeName(sym)}.json?t=${Math.floor(Date.now() / 1800e3)}`)
+    .then(r => (r.ok ? r.json() : null)).catch(() => null)
+    .then(d => { entry.data = d || entry.data; entry.p = null; return entry.data; });
+  hist.set(sym, entry);
+  return entry.p;
+}
+
+// Schlagzeilen je Wert (data/stocknews.json, wird alle paar Stunden erneuert)
+let stockNews = null, snAt = 0, snP = null, snTry = 0;
+export const stockNewsNow = () => stockNews?.items || {};
+export function loadStockNews() {
+  if (stockNews && Date.now() - snAt < 20 * 60e3) return Promise.resolve(stockNews);
+  if (!snP && Date.now() - snTry < 60e3) return Promise.resolve(stockNews); // nicht bei jedem Neuzeichnen erneut versuchen
+  snTry = Date.now();
+  return snP ||= fetch(`data/stocknews.json?t=${Math.floor(Date.now() / 600e3)}`)
+    .then(r => (r.ok ? r.json() : null)).catch(() => null)
+    .then(d => { if (d) { stockNews = d; snAt = Date.now(); } snP = null; return stockNews; });
+}
+// alle News zu einem Wert, neueste zuerst, ohne Doppelte
+export function newsForSym(sym) {
+  const seen = new Set();
+  return [...(stockNewsNow()[sym] || []), ...(state.stocks.news || []).filter(n => n.sym === sym)]
+    .filter(n => n?.url && !seen.has(n.url) && seen.add(n.url)).sort((a, b) => b.datetime - a.datetime);
 }
 
 export const curSym = c => ({ USD: '$', EUR: '€', GBp: 'p', GBP: '£', CHF: 'CHF' }[c] || c || '$');

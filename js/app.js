@@ -107,7 +107,7 @@ function renderNav() {
 function renderView() {
   current.mod.render(view);
   const name = routeName();
-  if (!isTab(name) && name !== 'more' && matchMedia('(max-width: 899px)').matches) {
+  if (!isTab(name) && name !== 'more' && !location.hash.includes('?') && matchMedia('(max-width: 899px)').matches) {
     view.insertAdjacentHTML('afterbegin', `<a class="back" href="#/more">${icon('left', 20)} Mehr</a>`);
   }
 }
@@ -126,10 +126,14 @@ export function refresh() {
   window.scrollTo(0, scroll);
 }
 
+// Verlauf innerhalb der App (volle Adresse, damit z. B. Liste → Aktie → Liste die Position behält)
 const trail = [];
 const scrollMemo = {};
+const routeKey = () => location.hash || '#/';
+// woher kam man auf die aktuelle Seite? (funktioniert auch beim ersten Zeichnen, bevor der Verlauf ergänzt ist)
+export const cameFrom = () => (trail[trail.length - 1] === routeKey() ? trail[trail.length - 2] : trail[trail.length - 1]) || null;
 window.addEventListener('scroll', () => {
-  scrollMemo[routeName()] = window.scrollY;
+  scrollMemo[routeKey()] = window.scrollY;
   $('#minihead')?.classList.toggle('show', window.scrollY > 72 && !!$('#minihead').textContent);
 }, { passive: true });
 function miniTitle() {
@@ -150,9 +154,10 @@ function navigate() {
   view = fresh;
   renderView();
   // Zurück zur vorherigen Seite (A → B → A): Scrollposition wiederherstellen, sonst oben starten
-  const back = trail.length >= 2 && trail[trail.length - 2] === name;
-  window.scrollTo(0, back ? (scrollMemo[name] || 0) : 0);
-  if (back) trail.pop(); else trail.push(name);
+  const key = routeKey();
+  const back = trail.length >= 2 && trail[trail.length - 2] === key;
+  window.scrollTo(0, back ? (scrollMemo[key] || 0) : 0);
+  if (back) trail.pop(); else trail.push(key);
   if (trail.length > 20) trail.shift();
   if (document.documentElement.dataset.motion !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     view.classList.add('enter'); setTimeout(() => view.classList.remove('enter'), 450);
@@ -259,7 +264,7 @@ $('#fab').innerHTML = icon('plus', 26);
 // Aktiven Tab nochmal antippen: sanft nach oben
 $('#tabbar').addEventListener('click', e => {
   const a = e.target.closest('a'); if (!a) return;
-  if (a.getAttribute('href') === '#/' + routeName() && window.scrollY > 0) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  if (a.getAttribute('href') === (location.hash || '#/') && window.scrollY > 0) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 });
 $('#fab').addEventListener('click', quickAdd);
 // Kurzes Vibrieren beim Abhaken (nur wo das Gerät es unterstützt)
@@ -343,8 +348,11 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.17p';
+const APP_VERSION = '2026.12.17q';
 const WHATS_NEW = [
+  ['trend', 'green', 'Aktien komplett neu', 'Jede Aktie hat jetzt eine eigene Seite: großer Chart von 1 Tag bis 5 Jahre (mit dem Finger über den Chart fahren zeigt jeden Kurs), Entwicklung, Kennzahlen, dein Bestand und News genau zu diesem Wert.'],
+  ['star', 'amber', 'Watchlist einfacher', 'Vorschläge passend zu deinen Werten mit einem Tipp hinzufügen, Mini-Charts für Tag, Woche, Monat und Jahr, Bearbeiten-Modus zum Sortieren und Entfernen.'],
+  ['compass', 'blue', 'Entdecken', 'Über 100 Aktien, ETFs und Krypto nach Branche, dazu die Gewinner und Verlierer des Tages.'],
   ['sparkle', 'pink', 'Deine eigene Farbe', 'Unter Einstellungen → Design → „Eigene Farbe“ jede beliebige Farbe wählen. Die ganze App passt sich an.'],
   ['calendar', 'blue', 'Schnellmenü für Termine', 'Einen Termin lange drücken (am PC: Rechtsklick): verschieben, duplizieren, teilen oder löschen.'],
   ['sparkle', 'violet', 'Glas-Stile', 'Unter Einstellungen → Design: Klar, Milchglas, Kristall oder Neon mit einem Tipp.'],
