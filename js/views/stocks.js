@@ -8,7 +8,7 @@ import {
   refreshStocks, getUniverse, universeNow, giants, syncGiants, fmtCap, TRILLION, privacyOn, amt, curSym, quoteCur, depot, toEur, POPULAR,
   loadHistory, historyNow, loadStockNews, stockNewsNow, newsForSym, lotsOf, setLots, isDust,
   loadEarnings, earningsNow, myEarnings, earnTimeTxt,
-  realizedYear, dividendInfo, divTTM, divsOf, runPlans, plansOf, nextPlanDate,
+  realizedYear, dividendInfo, divTTM, divsOf, runPlans, plansOf, nextPlanDate, eurAt,
 } from '../services/stocks.js';
 import { briefingHtml } from './briefingCard.js';
 import { marketOpen } from '../services/briefing.js';
@@ -60,7 +60,8 @@ const exch = e => (['CCC', 'CCY'].includes(e) ? null : e); // Krypto/Devisen: ke
 const digits = v => Math.abs(v) >= 10000 ? 0 : Math.abs(v) < 2 ? 4 : 2;
 const fmtPx = v => fmtNum(v, digits(v));
 const unit = sym => isPoints(sym) ? 'Pkt.' : curSym(quoteCur(sym));
-const fmtQty = n => Math.abs(n).toLocaleString('de-DE', { maximumFractionDigits: 4 });
+const QF = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 4 });
+const fmtQty = n => QF.format(Math.abs(n));
 const money = (v, sym) => `${fmtPx(v)}\u00a0${unit(sym)}`;
 // derselbe Kurs in der anderen Währung (Dollar ↔ Euro) über den EUR/USD-Kurs
 const altPx = (v, sym) => {
@@ -103,8 +104,9 @@ function sparkFor(q, r) {
 const sparkHtml = (q, r, o = {}) => spark(sparkFor(q, r), { ...o, up: (pctOf(q, r) ?? 0) >= 0, base: r === 'd' && q?.day?.c?.length > 1 ? q.prevClose : undefined });
 
 // ---------- Börsenzeiten ----------
+let BERLIN_FMT = null;
 function berlinNow(d = new Date()) {
-  const p = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d);
+  const p = (BERLIN_FMT ||= new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false })).formatToParts(d);
   const g = t => p.find(x => x.type === t)?.value || '';
   return { wd: g('weekday').replace('.', ''), mins: Number(g('hour')) * 60 + Number(g('minute')) };
 }
@@ -312,6 +314,7 @@ function depotCard({ full = false } = {}) {
         <div class="sname"><b>${esc(shortName(p.sym, Q[p.sym]))}</b><span class="muted small">${priv ? '' : `${fmtQty(p.qty)} Stk · `}${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0% Anteil</span></div>
         <div class="sval">${priv ? `<b class="${tone(pl)}">${signPct(pl)}</b><span class="small muted">seit Kauf</span>` : `<b>${fmtNum(p.value)}\u00a0${d.cur}</b><span class="small ${tone(pl)}">${signPct(pl)}</span>`}</div></div>`; }).join('')}</div>`
     : `<div class="row small muted" style="gap:12px;margin-top:6px;flex-wrap:wrap">${d.pos.map(p => `<span data-open="${esc(p.sym)}" role="link" style="cursor:pointer"><i class="dot" style="background:hsl(${hue(p.sym)} 55% 52%)"></i>${esc(shortName(p.sym, Q[p.sym]))} ${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0%</span>`).join('')}</div>`}
+    ${full && !priv ? `<div class="fixall-row"><span class="small muted">Weicht „Seit Kauf“ von deinem Broker ab?</span><button type="button" class="btn plain sm" data-fixall>Kaufkurse abgleichen</button></div>` : ''}
     ${full ? closedHtml() : ''}
   </section>`;
 }
@@ -320,7 +323,7 @@ function closedHtml() {
   const s = S(), Q = s.quotes, priv = privacyOn();
   const list = Object.entries(s.holdings || {}).filter(([, h]) => !(h.qty > 0) && h.realized && h.lots?.length)
     .map(([sym, h]) => {
-      const cur = quoteCur(sym), eur = toEur(h.realized, cur);
+      const cur = quoteCur(sym), eur = h.realizedE ?? toEur(h.realized, cur);
       const sells = h.lots.filter(l => l.qty < 0).map(l => l.date || '').sort();
       return { sym, cur, r: h.realized, eur, last: sells[sells.length - 1] || '' };
     }).sort((a, b) => b.last.localeCompare(a.last));
@@ -792,7 +795,36 @@ function statsHtml(sym) {
     ${rs ? '<p class="small muted" style="margin:10px 0 0">Schwankung: wie stark der Kurs im letzten Jahr typischerweise hoch und runter ging (pro Jahr hochgerechnet). Größter Rückgang: tiefster Fall von einem Hoch aus.</p>' : ''}`;
 }
 
-let lotKind = 'buy', planEdit = null;
+let lotKind = 'buy', planEdit = null, fixBuy = null;
+// Ø Kaufkurs in Euro auf den Wert vom Broker setzen: alle Käufe werden im gleichen Verhältnis angepasst
+function setAvgEur(sym, target) {
+  const h = S().holdings?.[sym]; if (!h?.qty) return false;
+  const cur = h.costE != null ? h.costE / h.qty : toEur(h.price, quoteCur(sym));
+  if (!cur || !(target > 0)) return false;
+  const f = target / cur;
+  const lots = lotsOf(sym).map(l => l.qty > 0 ? { ...l, price: Math.round(l.price * f * 1e6) / 1e6, eur: Math.round((l.eur > 0 ? l.eur : eurAt(l.price, sym, l.date) || l.price) * f * 1e6) / 1e6 } : l);
+  setLots(sym, lots);
+  return true;
+}
+function fixAllBuys() {
+  const d = depot(), Q = S().quotes;
+  if (!d.pos.length) return;
+  openSheet('Kaufkurse abgleichen', `<form id="fixall"><p class="small muted" style="margin-top:0">Trag den „Ø Kaufkurs“ aus Trade Republic ein (Position öffnen). Dann stimmen „Seit Kauf“ und Gewinn genau überein. Leer lassen = so lassen.</p>
+    <ul class="list">${d.pos.map(p => `<li><div class="grow"><div class="title">${esc(shortName(p.sym, Q[p.sym]))}</div><div class="meta">${fmtQty(p.qty)} Stk · jetzt Ø ${fmtPx(p.buyE)} €</div></div>
+      <input class="fix-in" name="${esc(p.sym)}" type="number" step="any" min="0" inputmode="decimal" placeholder="${fmtPx(p.buyE)}" aria-label="Ø Kaufkurs ${esc(shortName(p.sym, Q[p.sym]))} in Euro"></li>`).join('')}</ul>
+    <div class="actions"><span class="spacer"></span><button class="btn">Übernehmen</button></div></form>`, {
+    onMount(sh, close) {
+      sh.querySelector('#fixall').addEventListener('submit', e => {
+        e.preventDefault();
+        const before = structuredClone(S().holdings); let n = 0;
+        for (const inp of e.target.querySelectorAll('.fix-in')) { const v = num(inp.value); if (v && setAvgEur(inp.name, v)) n++; }
+        close(); if (!n) return;
+        save(); refresh();
+        toast(`${n} Kaufkurs${n > 1 ? 'e' : ''} übernommen`, { action: 'Rückgängig', onAction: () => { S().holdings = before; save(); refresh(); } });
+      });
+    },
+  });
+}
 const DAY_OPTS = [1, 2, 5, 8, 15, 16, 20, 28];
 function planBox(sym) {
   if (isPoints(sym) || sym.endsWith('=X')) return '';
@@ -814,19 +846,31 @@ function holdForm(sym) {
   const val = (k, dflt) => esc(String(d[k] ?? dflt ?? ''));
   const lots = lotsOf(sym);
   if (!hold.qty && lotKind === 'sell') lotKind = 'buy';
-  const g = hold.qty && q ? (q.price - hold.price) * hold.qty : null;
-  const gp = hold.qty && q && hold.price ? (q.price - hold.price) / hold.price * 100 : null;
-  const eur = hold.qty && q ? toEur(q.price * hold.qty, quoteCur(sym)) : null;
+  // alles in Euro wie beim Broker: Wert jetzt gegen Einstand (Euro-Kurs zum Kaufzeitpunkt)
+  const qc = quoteCur(sym), inEur = qc === 'EUR' || qc === 'USD';
+  const eur = hold.qty && q ? toEur(q.price * hold.qty, qc) : null;
+  const costE = hold.qty ? (hold.costE ?? toEur(hold.price * hold.qty, qc)) : null;
+  const g = hold.qty && q ? (inEur && eur != null && costE != null ? eur - costE : (q.price - hold.price) * hold.qty) : null;
+  const gCur = inEur && eur != null && costE != null ? '€' : cur;
+  const base = gCur === '€' ? costE : hold.price * hold.qty;
+  const gp = g != null && base ? g / base * 100 : null;
+  const dayE = hold.qty && q ? (toEur(q.change * hold.qty, qc) ?? q.change * hold.qty) : null;
+  const avgE = costE != null && hold.qty ? costE / hold.qty : null;
   const fq = fmtQty;
   // Beträge ausgeblendet: nur Prozente, keine Stückzahlen, Käufe oder Eingabefelder
   if (privacyOn()) return `${hold.qty && q ? `<div class="hold-sum"><div><span class="meta">Wert</span><b>${amt('')}</b></div>
         <div><span class="meta">Seit Kauf</span><b class="${tone(gp)}">${signPct(gp)}</b></div>
         <div><span class="meta">Heute</span><b class="${tone(q.pct)}">${signPct(q.pct)}</b></div></div>` : ''}
       <p class="small muted priv-note">${icon('eyeoff', 14)} Beträge sind ausgeblendet. <button type="button" class="btn plain sm" data-priv>Einblenden</button></p>`;
-  return `${g != null ? `<div class="hold-sum"><div><span class="meta">Wert</span><b>${fmtNum(q.price * hold.qty)}\u00a0${cur}</b>${eur != null && cur !== '€' ? `<span class="small muted">≈ ${fmtNum(eur)}\u00a0€</span>` : `<span class="small muted">${fq(hold.qty)} Stk</span>`}</div>
-        <div><span class="meta">Seit Kauf</span><b class="${tone(g)}">${signNum(g)}\u00a0${cur}</b><span class="small ${tone(gp)}">${signPct(gp)}</span></div>
-        <div><span class="meta">Heute</span><b class="${tone(q.change)}">${signNum(q.change * hold.qty)}\u00a0${cur}</b><span class="small muted">Ø ${fmtPx(hold.price)}</span></div></div>` : ''}
-      ${hold.realized ? `<p class="small" style="margin:-4px 0 10px">Schon realisiert (verkauft): <b class="${tone(hold.realized)}">${signNum(hold.realized)}\u00a0${cur}</b></p>` : ''}
+  return `${g != null ? `<div class="hold-sum"><div><span class="meta">Wert</span><b>${gCur === '€' ? `${fmtNum(eur)}\u00a0€` : `${fmtNum(q.price * hold.qty)}\u00a0${cur}`}</b>${gCur === '€' && cur !== '€' ? `<span class="small muted">≈ ${fmtNum(q.price * hold.qty)}\u00a0${cur}</span>` : `<span class="small muted">${fq(hold.qty)} Stk</span>`}</div>
+        <div><span class="meta">Seit Kauf</span><b class="${tone(g)}">${signNum(g)}\u00a0${gCur}</b><span class="small ${tone(gp)}">${signPct(gp)}</span></div>
+        <div><span class="meta">Heute</span><b class="${tone(q.change)}">${signNum(dayE)}\u00a0${gCur === '€' ? '€' : cur}</b><span class="small muted">${signPct(q.pct)}</span></div></div>
+      <div class="avg-row small"><span class="muted">Ø Kaufkurs <b>${avgE != null ? `${fmtPx(avgE)}\u00a0€` : `${fmtPx(hold.price)}\u00a0${cur}`}</b>${avgE != null && cur !== '€' ? ` (${fmtPx(hold.price)}\u00a0${cur})` : ''} · ${fq(hold.qty)} Stk</span>${avgE != null ? '<button type="button" class="btn plain sm" data-fixbuy>Anpassen</button>' : ''}</div>
+      ${fixBuy === sym ? `<form class="fixbuy" data-fixbuy-form><label class="field"><span>Ø Kaufkurs laut deinem Broker (€)</span><input name="avg" type="number" step="any" min="0" inputmode="decimal" value="${avgE != null ? Math.round(avgE * 100) / 100 : ''}" required></label>
+        <p class="small muted" style="margin:0 0 8px">In Trade Republic findest du ihn, wenn du die Position öffnest („Ø Kaufkurs“). Danach stimmen „Seit Kauf“ und Gewinn genau mit deinem Broker überein.</p>
+        <div class="actions"><button type="button" class="btn plain" data-fixbuy-cancel>Abbrechen</button><span class="spacer"></span><button class="btn">Übernehmen</button></div></form>` : ''}` : ''}
+      
+      ${hold.realized ? `<p class="small" style="margin:-4px 0 10px">Schon realisiert (verkauft): <b class="${tone(hold.realizedE ?? hold.realized)}">${hold.realizedE != null ? `${signNum(hold.realizedE)}\u00a0€` : `${signNum(hold.realized)}\u00a0${cur}`}</b></p>` : ''}
       ${lots.length ? `<div class="lots">${[...lots].sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(l => `<div class="lot">
           <span class="lot-k ${l.qty < 0 ? 'sell' : 'buy'}">${l.qty < 0 ? 'Verkauf' : l.plan ? 'Sparplan' : 'Kauf'}</span>
           <span class="lot-d">${l.date ? fmtDay(new Date(l.date + 'T12:00').getTime()) : 'ohne Datum'}</span>
@@ -972,6 +1016,7 @@ function loadDetailData(sym) {
   const el = viewEl;
   const stillHere = () => routeSym() === sym && viewEl === el && el.isConnected;
   const bench = benchOf(sym);
+  if (quoteCur(sym) === 'USD' && !historyNow('EURUSD=X')) loadHistory('EURUSD=X');
   if (!historyNow(sym) || !historyNow(bench)) Promise.all([loadHistory(sym), loadHistory(bench)]).then(() => {
     if (!stillHere()) return;
     redrawChart(el, sym);
@@ -1116,7 +1161,8 @@ export async function scanDepot(files) {
 }
 function reviewScan(mod, parsed, text) {
   const s = S(), U = universeNow();
-  let mode = 'buy', replace = Object.keys(s.holdings || {}).length > 0;
+  let mode = mod.guessPctMode ? mod.guessPctMode(parsed) : 'buy', replace = Object.keys(s.holdings || {}).length > 0;
+  const autoDay = mode === 'day';
   const list = () => mod.toPositions(parsed, { pctMeans: mode });
   const cur = c => curSym(c);
   const body = () => {
@@ -1126,6 +1172,7 @@ function reviewScan(mod, parsed, text) {
       <div class="actions"><button type="button" class="btn ghost" data-more>Anderen Screenshot wählen</button><span class="spacer"></span><button class="btn" data-close>OK</button></div>`;
     const gainOnly = pos.length && pos.every(p => p.pctFromGain || p.pct == null);
     return `<p class="small muted" style="margin:0 0 8px">${found.length} von ${pos.length} Positionen erkannt${parsed.total ? ` · Depot laut Bild ${fmtNum(parsed.total)} €, erkannt ${fmtNum(sum)} €` : ''}. Prüf kurz Anzahl und Kaufkurs.</p>
+      ${autoDay && mode === 'day' ? `<p class="small scan-hint">Die Prozente im Bild sind die <b>heutige</b> Veränderung, nicht „seit Kauf“. Daraus lässt sich dein Kaufkurs nicht berechnen. Übernimm das Depot und trag danach unter „Kaufkurse abgleichen“ den Ø Kaufkurs aus Trade Republic ein, oder stell in Trade Republic auf „Seit Kauf“ und mach einen neuen Screenshot.</p>` : ''}
       ${parsed.total && sum < parsed.total * 0.97 ? `<p class="small scan-hint">Es fehlen noch ${fmtNum(parsed.total - sum)} €. Hat dein Depot mehr Positionen? Scroll in Trade Republic weiter und füg einen zweiten Screenshot hinzu.</p>` : ''}
       <div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap">${gainOnly ? '' : `<div class="seg sm"><button type="button" data-pm="buy" class="${mode === 'buy' ? 'on' : ''}">% = seit Kauf</button><button type="button" data-pm="day" class="${mode === 'day' ? 'on' : ''}">% = heute</button></div>`}<span class="spacer"></span><button type="button" class="btn ghost sm" data-more>${icon('plus', 15)} Weiterer Screenshot</button></div>
       <div class="scan-list">${pos.map((p, i) => `<div class="scan-row ${p.sym ? '' : 'unknown'}" data-i="${i}">
@@ -1182,7 +1229,8 @@ function reviewScan(mod, parsed, text) {
         const before = JSON.parse(JSON.stringify(s.holdings || {})), beforeW = [...s.watchlist];
         if (replace) s.holdings = {};
         for (const c of chosen) {
-          const lot = { id: Math.random().toString(36).slice(2, 9), qty: c.qty, price: c.buy, date: '', src: 'screenshot' };
+          const e = eurAt(c.buy, c.sym, null);
+          const lot = { id: Math.random().toString(36).slice(2, 9), qty: c.qty, price: c.buy, date: dkey(), src: 'screenshot', ...(e ? { eur: e } : {}) };
           setLots(c.sym, replace ? [lot] : [...lotsOf(c.sym), lot]);
           if (!s.watchlist.includes(c.sym)) s.watchlist.push(c.sym);
         }
@@ -1351,7 +1399,7 @@ function bind(el) {
       qty = -qty;
     }
     const prev = s.holdings?.[sym] ? structuredClone(s.holdings[sym]) : null;
-    setLots(sym, [...lotsOf(sym), { id: Math.random().toString(36).slice(2, 9), qty, price, date }]);
+    setLots(sym, [...lotsOf(sym), { id: Math.random().toString(36).slice(2, 9), qty, price, date, ...(eurAt(price, sym, date) ? { eur: eurAt(price, sym, date) } : {}) }]);
     if (!s.watchlist.includes(sym)) s.watchlist.push(sym);
     for (const k of ['qty', 'price', 'date']) delete drafts[sym]?.[k];
     lotKind = 'buy';
@@ -1360,6 +1408,18 @@ function bind(el) {
     toast(qty > 0 ? 'Kauf eingetragen' : gone ? 'Alles verkauft – Position ist aus dem Depot raus' : 'Verkauf eingetragen', { action: 'Rückgängig', onAction: () => {
       const H = S().holdings; if (prev) H[sym] = prev; else delete H[sym]; save(); refresh(); } });
   });
+  on(el, 'click', '[data-fixbuy]', () => { fixBuy = routeSym(); refresh(); el.querySelector('[data-fixbuy-form] input')?.focus(); });
+  on(el, 'click', '[data-fixbuy-cancel]', () => { fixBuy = null; refresh(); });
+  on(el, 'submit', '[data-fixbuy-form]', e => {
+    e.preventDefault();
+    const sym = routeSym(), v = num(new FormData(e.target).get('avg'));
+    if (!v) { toast('Bitte Kaufkurs eintragen'); return; }
+    const before = structuredClone(S().holdings[sym]);
+    if (!setAvgEur(sym, v)) { toast('Das hat nicht geklappt'); return; }
+    fixBuy = null; save(); refresh();
+    toast('Ø Kaufkurs übernommen', { action: 'Rückgängig', onAction: () => { S().holdings[sym] = before; save(); refresh(); } });
+  });
+  on(el, 'click', '[data-fixall]', () => fixAllBuys());
   on(el, 'click', '[data-taxlimit]', (e, t) => { S().taxLimit = Number(t.dataset.taxlimit); save(); refresh(); });
   on(el, 'click', '[data-planedit]', () => { planEdit = routeSym(); refresh(); });
   on(el, 'click', '[data-plancancel]', () => { planEdit = null; refresh(); });

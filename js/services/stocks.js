@@ -33,6 +33,7 @@ export async function loadFeed() {
     if (!cur || !s.apiKey || (q.t || 0) > (cur.t || 0)) s.quotes[sym] = q;
   }
   syncGiants();
+  freezeEur();
   runPlans().then(n => { if (n) planHook?.(n); });
   if (!s.apiKey || !s.news?.length) s.news = feed.news || [];
   if (!s.apiKey) s.lastUpdate = feed.updated;
@@ -216,26 +217,57 @@ export const isDust = (rest, before, price) => rest > 1e-9 && (rest < before * 0
 // lots: [{ id, qty, price, date }] mit qty < 0 für Verkäufe
 export function aggLots(lots = []) {
   const sorted = [...lots].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-  let qty = 0, cost = 0, realized = 0; const byYear = {};
+  // parallel in Euro (eur = Kurs je Stück in Euro zum Kaufzeitpunkt), damit Währungsschwankungen den Einstand nicht verfälschen
+  let qty = 0, cost = 0, realized = 0, costE = 0, realizedE = 0, eurOk = true; const byYear = {}, byYearE = {};
   for (const l of sorted) {
-    if (l.qty > 0) { qty += l.qty; cost += l.qty * l.price; }
+    if (l.qty > 0) { qty += l.qty; cost += l.qty * l.price; if (l.eur > 0) costE += l.qty * l.eur; else eurOk = false; }
     else if (l.qty < 0 && qty > 0) {
-      const sell = Math.min(-l.qty, qty), avg = cost / qty, r0 = realized;
-      realized += (l.price - avg) * sell; cost -= avg * sell; qty -= sell;
+      const sell = Math.min(-l.qty, qty), avg = cost / qty, avgE = costE / qty, r0 = realized, rE0 = realizedE;
+      const sellE = l.eur > 0 ? l.eur : null;
+      realized += (l.price - avg) * sell; cost -= avg * sell;
+      if (sellE != null) realizedE += (sellE - avgE) * sell; else eurOk = false;
+      costE -= avgE * sell; qty -= sell;
       // Kleinst-Rest nach einem Verkauf (Rundung, z. B. 5,3625 gekauft, 5,36 verkauft) = alles verkauft
-      if (isDust(qty, qty + sell, l.price)) { realized += (l.price - avg) * qty; qty = 0; cost = 0; }
+      if (isDust(qty, qty + sell, l.price)) { realized += (l.price - avg) * qty; if (sellE != null) realizedE += (sellE - avgE) * qty; qty = 0; cost = 0; costE = 0; }
       const y = (l.date || '').slice(0, 4) || String(new Date().getFullYear());
       byYear[y] = (byYear[y] || 0) + realized - r0;
+      byYearE[y] = (byYearE[y] || 0) + realizedE - rE0;
     }
   }
-  if (qty < 1e-9) { qty = 0; cost = 0; }
-  return { qty, price: qty ? cost / qty : 0, cost, realized, byYear };
+  if (qty < 1e-9) { qty = 0; cost = 0; costE = 0; }
+  return { qty, price: qty ? cost / qty : 0, cost, realized, byYear, costE: eurOk ? costE : null, realizedE: eurOk ? realizedE : null, byYearE: eurOk ? byYearE : null };
+}
+// Euro-Kurs je Stück für einen Kauf/Verkauf: an dem Tag (Devisenkurs aus dem Verlauf), sonst aktuell
+export function eurAt(price, sym, date) {
+  const cur = quoteCur(sym);
+  if (cur === 'EUR') return price;
+  if (cur !== 'USD') return null;
+  let r = state.stocks.quotes?.['EURUSD=X']?.price;
+  const h = historyNow('EURUSD=X')?.y1;
+  if (date && h?.t?.length) {
+    const d = Math.floor(new Date(date + 'T12:00Z').getTime() / 864e5);
+    if (d >= h.t[0] && d < h.t[h.t.length - 1]) { let v = null; for (let i = 0; i < h.t.length && h.t[i] <= d; i++) v = h.c[i]; if (v) r = v; }
+  }
+  return r ? Math.round(price / r * 1e6) / 1e6 : null;
+}
+// einmalig: ältere Einträge ohne Euro-Kurs bekommen den Euro-Kurs von jetzt (danach bleibt der Einstand fest wie beim Broker)
+export function freezeEur() {
+  const s = state.stocks; if (!s.quotes?.['EURUSD=X']?.price) return;
+  let n = 0;
+  for (const [sym, h] of Object.entries(s.holdings || {})) {
+    if (!h) continue;
+    if (!h.lots && h.qty > 0) h.lots = [{ id: 'alt', qty: h.qty, price: h.price, date: '' }];
+    let k = 0;
+    for (const l of h.lots || []) if (!(l.eur > 0)) { const e = eurAt(l.price, sym, l.date); if (e) { l.eur = e; k++; } }
+    if (k) { setLots(sym, h.lots); n += k; }
+  }
+  if (n) save({ touch: false });
 }
 export function setLots(sym, lots) {
   const s = state.stocks; s.holdings ||= {};
   if (!lots.length) { delete s.holdings[sym]; return; }
   const a = aggLots(lots);
-  s.holdings[sym] = { qty: a.qty, price: a.price, lots, realized: a.realized };
+  s.holdings[sym] = { qty: a.qty, price: a.price, lots, realized: a.realized, ...(a.costE != null ? { costE: a.costE, realizedE: a.realizedE } : {}) };
 }
 // alte Einträge (nur Anzahl + Kaufkurs) als einen Kauf ohne Datum behandeln
 export const lotsOf = sym => { const h = state.stocks.holdings?.[sym]; return h?.lots ? h.lots : h?.qty > 0 ? [{ id: 'alt', qty: h.qty, price: h.price, date: '' }] : []; };
@@ -262,7 +294,8 @@ export function depot() {
   const pos = Object.entries(h).filter(([, x]) => x.qty > 0).map(([sym, x]) => {
     const q = Q[sym], cur = quoteCur(sym);
     const px = q ? q.price : x.price;
-    return { sym, qty: x.qty, buy: x.price, cur, value: conv(px * x.qty, cur), cost: conv(x.price * x.qty, cur), day: q ? conv(q.change * x.qty, cur) : 0 };
+    const cost = x.costE != null && x.qty > 0 ? x.costE : conv(x.price * x.qty, cur);
+    return { sym, qty: x.qty, buy: x.price, buyE: cost / x.qty, cur, value: conv(px * x.qty, cur), cost, day: q ? conv(q.change * x.qty, cur) : 0 };
   }).sort((a, b) => b.value - a.value);
   const total = pos.reduce((a, p) => a + p.value, 0), cost = pos.reduce((a, p) => a + p.cost, 0), day = pos.reduce((a, p) => a + p.day, 0);
   const allEur = pos.every(p => p.cur === 'EUR');
@@ -278,9 +311,9 @@ export function realizedYear(year = new Date().getFullYear()) {
   let sum = 0, missing = false; const items = [];
   for (const [sym, h] of Object.entries(state.stocks.holdings || {})) {
     if (!h?.lots?.some(l => l.qty < 0)) continue;
-    const v = aggLots(h.lots).byYear[String(year)];
+    const ag = aggLots(h.lots), v = ag.byYear[String(year)];
     if (!v) continue;
-    const e = toEur(v, quoteCur(sym));
+    const e = ag.byYearE ? ag.byYearE[String(year)] ?? 0 : toEur(v, quoteCur(sym));
     if (e == null) { missing = true; continue; }
     sum += e; items.push({ sym, eur: e });
   }
@@ -359,12 +392,12 @@ export async function runPlans() {
       const from = p.last ? dayStr(dayNum(new Date(p.last + 'T12:00')) + 1) : p.start;
       const due = planDates(p, from > p.start ? from : p.start, t);
       if (!due.length) continue;
-      if (due[0] < t) await loadHistory(p.sym);
+      if (due[0] < t) await Promise.all([loadHistory(p.sym), quoteCur(p.sym) === 'USD' ? loadHistory('EURUSD=X') : null]);
       const lots = [...lotsOf(p.sym)];
       for (const d of due) {
-        const px = priceOn(p.sym, d), pxEur = px != null ? toEur(px, quoteCur(p.sym)) : null;
+        const px = priceOn(p.sym, d), pxEur = px != null ? eurAt(px, p.sym, d) : null;
         if (!pxEur) break; // ohne Kurs (noch) nicht buchen
-        lots.push({ id: `sp-${p.id}-${d}`, qty: Math.round(p.amount / pxEur * 1e6) / 1e6, price: px, date: d, plan: p.id });
+        lots.push({ id: `sp-${p.id}-${d}`, qty: Math.round(p.amount / pxEur * 1e6) / 1e6, price: px, eur: pxEur, date: d, plan: p.id });
         p.last = d; n++;
       }
       setLots(p.sym, lots);

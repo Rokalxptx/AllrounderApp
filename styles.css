@@ -1128,3 +1128,11 @@ input.flash { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transp
 .tab-sort .drag-h { display: grid; place-items: center; width: 28px; height: 32px; color: var(--muted); cursor: grab; touch-action: none; flex: none; }
 .tab-sort li.dragging { background: var(--accent-soft); border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
 .scan-guess { display: block; color: var(--warn); margin: 1px 0 2px; }
+/* Ø Kaufkurs abgleichen */
+.avg-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -2px 0 10px; flex-wrap: wrap; }
+.fixbuy { margin: 0 0 12px; padding: 10px 12px; border-radius: 14px; background: var(--accent-soft); }
+.fixall-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.fix-in { width: 110px; flex: none; text-align: right; }
+/* flüssiges Scrollen: Hintergrund-Animationen pausieren, solange gescrollt wird */
+html.scrolling body::before, html.scrolling #season-layer .p { animation-play-state: paused !important; }
+html.scrolling .card, html.scrolling .tile { transition: none !important; }

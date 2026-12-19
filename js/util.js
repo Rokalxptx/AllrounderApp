@@ -13,8 +13,9 @@ export const DOW = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 export const DOW_LONG = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 export const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
-export const fmtDate = (k, opts = { weekday: 'short', day: 'numeric', month: 'short' }) =>
-  parseKey(k).toLocaleDateString('de-DE', opts);
+const DF = new Map();
+const df = opts => { const key = JSON.stringify(opts); return DF.get(key) || (DF.set(key, new Intl.DateTimeFormat('de-DE', opts)), DF.get(key)); };
+export const fmtDate = (k, opts = { weekday: 'short', day: 'numeric', month: 'short' }) => df(opts).format(parseKey(k));
 
 export function relDay(k) {
   const diff = Math.round((parseKey(k) - parseKey(today())) / 864e5);
@@ -32,7 +33,7 @@ export function timeAgo(ts) {
   if (s < 60) return 'gerade eben';
   if (s < 3600) return `vor ${Math.round(s / 60)} Min.`;
   if (s < 86400) return `vor ${Math.round(s / 3600)} Std.`;
-  return new Date(ts).toLocaleString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return df({ day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
 }
 
 // Prüft, ob ein (ggf. wiederkehrender) Eintrag an einem Tag stattfindet
@@ -85,7 +86,10 @@ export function debounce(fn, ms = 250) {
   let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
 }
 
-export const fmtNum = (n, d = 2) => n == null || isNaN(n) ? '–' : Number(n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+// Zahlenformate einmal anlegen und wiederverwenden (toLocaleString legt sonst bei jedem Aufruf ein neues an – das bremst große Listen)
+const NF = new Map();
+const nf = d => NF.get(d) || (NF.set(d, new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d })), NF.get(d));
+export const fmtNum = (n, d = 2) => n == null || isNaN(n) ? '–' : nf(d).format(Number(n));
 
 // Nächstes Datum (ab fromKey, inklusive), an dem ein Eintrag stattfindet
 export function nextOccurrence(item, fromKey = today(), maxDays = 400) {

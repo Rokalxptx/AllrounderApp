@@ -274,6 +274,8 @@ $('#tabbar').addEventListener('click', e => {
   if (a.getAttribute('href') === (location.hash || '#/') && window.scrollY > 0) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 });
 $('#fab').addEventListener('click', quickAdd);
+// Beim Scrollen bewegte Hintergründe (Glas-Schimmer, Schnee) kurz anhalten: das Glas muss dann nicht ständig neu weichgezeichnet werden
+{ let st = 0; addEventListener('scroll', () => { const r = document.documentElement; if (!r.classList.contains('scrolling')) r.classList.add('scrolling'); clearTimeout(st); st = setTimeout(() => r.classList.remove('scrolling'), 220); }, { passive: true }); }
 // Langes Drücken auf die Leiste: Bereich verschieben, entfernen oder Leiste anpassen
 longPress($('#tabbar'), 'a', a => {
   const k = (a.getAttribute('href') || '').replace(/^#\/?/, '');
@@ -375,8 +377,12 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.19b';
+const APP_VERSION = '2026.12.19c';
 const WHATS_NEW = [
+  ['trend', 'green', '„Seit Kauf“ in Euro wie bei Trade Republic', 'Gewinn und Verlust seit Kauf rechnet die App jetzt mit dem Euro-Einstand zum Kaufzeitpunkt. Dollar-Schwankungen verfälschen die Zahl nicht mehr. In der Aktie siehst du deinen Ø Kaufkurs in Euro.'],
+  ['check', 'blue', 'Kaufkurse abgleichen', 'Weicht eine Zahl von deinem Broker ab, tippe im Depot auf „Kaufkurse abgleichen“ und trag den Ø Kaufkurs aus Trade Republic ein. Danach stimmt „Seit Kauf“ genau. Rückgängig geht auch.'],
+  ['upload', 'green', 'Screenshot erkennt Tages-Prozente', 'Zeigt dein Screenshot nur die Veränderung von heute, merkt die App das und rechnet daraus keinen falschen Kaufkurs.'],
+  ['sparkle', 'blue', 'Flüssiger', 'Zahlen werden schneller formatiert und Hintergrund-Animationen pausieren beim Scrollen. Das Depot baut sich schneller auf.'],
   ['grid', 'blue', 'Leiste unten nach deinem Geschmack', 'Halte einen Bereich in der unteren Leiste gedrückt, um ihn zu verschieben oder zu entfernen. Unter „Mehr“ holst du jeden Bereich per langem Drücken nach unten, auch Suche oder Einstellungen. Bis zu 6 Bereiche, selbst „Start“ ist optional.'],
   ['upload', 'green', 'Bessere Screenshot-Erkennung', 'Die Depot-Erkennung verzeiht jetzt mehr Lesefehler bei Beträgen, erkennt Werte aus deinem Depot auch mit Tippfehlern und merkt sich, welche Aktie du einem unbekannten Namen zugeordnet hast. Passt der Betrag einer unbekannten Zeile zu einer deiner Positionen, schlägt die App sie vor.'],
   ['repeat', 'green', 'Sparpläne', 'Öffne eine Aktie oder einen ETF und tippe unter „Mein Bestand“ auf „Sparplan anlegen“. Die App trägt dann jeden Monat automatisch einen Kauf zum Kurs des Tages ein, z. B. 100 € MSCI World am 2. Pausieren und ändern geht jederzeit.'],

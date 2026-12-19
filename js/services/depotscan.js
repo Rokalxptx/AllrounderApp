@@ -317,6 +317,16 @@ export function mergeParsed(list) {
   return out;
 }
 
+// Sind die Prozente im Bild die heutige Veränderung statt „seit Kauf“? Dann passen sie fast genau zu den Tageskursen.
+export function guessPctMode(parsed) {
+  const Q = state.stocks.quotes || {};
+  const xs = parsed.items.filter(i => i.sym && i.pct != null && !i.pctFromGain && Q[i.sym]?.pct != null);
+  if (xs.length < 2) return 'buy';
+  const close = xs.filter(i => Math.abs(i.pct - Q[i.sym].pct) < 0.6).length;
+  const big = xs.filter(i => Math.abs(i.pct) > 12).length;
+  return close >= Math.max(2, xs.length * 0.6) && big <= xs.length * 0.2 ? 'day' : 'buy';
+}
+
 // Stückzahl und Kaufkurs aus Wert (€) und Prozent berechnen
 export function toPositions(parsed, { pctMeans = 'buy' } = {}) {
   const Q = state.stocks.quotes || {}, H = state.stocks.holdings || {};

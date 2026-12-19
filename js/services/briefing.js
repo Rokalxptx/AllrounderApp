@@ -8,8 +8,9 @@ const pctTxt = n => `${sign(n)}\u00a0%`;
 const label = (sym, q) => (q?.name && q.name !== sym ? q.name.replace(/,?\s+(Inc\.?|Corporation|Corp\.?|Common Stock|Sponsored ADR|SE|AG|Ltd\.?|plc|Holdings|Platforms|Class [A-C])\b\.?/gi, '').trim() || sym : sym);
 
 // US-Börse (NYSE): Mo–Fr 15:30–22:00 Uhr deutscher Zeit
+let BERLIN_FMT = null;
 export function marketOpen(d = new Date()) {
-  const p = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d);
+  const p = (BERLIN_FMT ||= new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false })).formatToParts(d);
   const wd = p.find(x => x.type === 'weekday').value, h = Number(p.find(x => x.type === 'hour').value), m = Number(p.find(x => x.type === 'minute').value);
   const mins = h * 60 + m;
   return !['Sa', 'So'].includes(wd.replace('.', '')) && mins >= 930 && mins < 1320;
