@@ -5,8 +5,9 @@ import { monthSummary, eur } from '../services/money.js';
 import { upcoming } from '../services/birthdays.js';
 import { low } from '../services/pantry.js';
 import { upcomingExams } from '../services/study.js';
-import { tabList } from '../app.js';
+import { tabList, setTabs, MAX_TABS, routeInfo, refresh } from '../app.js';
 import { editTabs } from './settings.js';
+import { longPress, actionMenu, toast } from '../ui.js';
 
 // Alle Bereiche, in Gruppen. Was schon unten in der Leiste steht, wird hier ausgeblendet.
 export function render(el) {
@@ -37,11 +38,12 @@ export function render(el) {
     focus: ['clock', 'amber', 'Fokus-Timer', (state.focus?.sessions?.[today()] || 0) ? `${state.focus.sessions[today()]} Runden heute` : 'Konzentriert arbeiten'],
     review: ['chart', 'green', 'Rückblick', 'Deine Woche in Zahlen'],
     news: ['news', 'blue', 'Nachrichten', 'Deutschland, Welt, Sport'],
+    '': ['home', 'blue', 'Start', 'Deine Übersicht'],
     search: ['search', 'blue', 'Suche', 'Alles durchsuchen'],
     settings: ['settings', 'gray', 'Einstellungen', 'Design, Leiste, Backup'],
   };
   const GROUPS = [
-    ['Alltag', ['calendar', 'todos', 'shopping', 'pantry', 'notes', 'birthdays', 'mail']],
+    ['Alltag', ['', 'calendar', 'todos', 'shopping', 'pantry', 'notes', 'birthdays', 'mail']],
     ['Essen & Gesundheit', ['meals', 'fitness', 'habits']],
     ['Lernen & Ziele', ['study', 'goals', 'focus', 'review']],
     ['Geld', ['money', 'stocks']],
@@ -51,5 +53,18 @@ export function render(el) {
   const tile = k => { const [ico, tone, t, s] = T[k]; return `<a class="tile" href="#/${k}">${badge(ico, tone).replace('class="ib', 'class="ib lg')}<b>${t}</b><span class="muted">${s}</span></a>`; };
   el.innerHTML = `<div class="page-head"><div><h1>Mehr</h1><p class="sub">Alle Bereiche deiner App</p></div><button class="btn ghost sm" data-edit-tabs>${icon('grid', 15)} Leiste anpassen</button></div>
     ${GROUPS.map(([g, keys]) => { const ks = keys.filter(k => !inBar.has(k)); return ks.length ? `<div class="group-label more-group">${g}</div><div class="tiles">${ks.map(tile).join('')}</div>` : ''; }).join('')}`;
-  if (!el.dataset.bound) { el.dataset.bound = '1'; el.addEventListener('click', e => { if (e.target.closest('[data-edit-tabs]')) editTabs(); }); }
+  if (!el.dataset.bound) {
+    el.dataset.bound = '1'; el.addEventListener('click', e => { if (e.target.closest('[data-edit-tabs]')) editTabs(); });
+    // Langes Drücken auf eine Kachel: direkt in die Leiste unten
+    longPress(el, '.tile', a => {
+      const k = (a.getAttribute('href') || '').replace(/^#\/?/, ''), t = tabList(), lbl = a.querySelector('b')?.textContent || k;
+      actionMenu(lbl, [['add', icon('plus', 18), t.length >= MAX_TABS ? `Zur Leiste (ersetzt „${routeInfo(t[t.length - 1]).label}“)` : 'Zur Leiste unten hinzufügen'], ['edit', icon('grid', 18), 'Leiste anpassen']], act => {
+        if (act === 'edit') return editTabs();
+        const before = [...t];
+        if (t.length >= MAX_TABS) t.pop();
+        t.push(k); setTabs(t); refresh();
+        toast(`„${lbl}“ ist jetzt unten in der Leiste`, { action: 'Rückgängig', onAction: () => { setTabs(before); refresh(); } });
+      });
+    });
+  }
 }

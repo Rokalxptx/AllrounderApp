@@ -1119,3 +1119,12 @@ input.flash { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transp
 .dash-sort .drag-h { display: grid; place-items: center; width: 28px; height: 32px; color: var(--muted); cursor: grab; touch-action: none; flex: none; }
 .dash-sort li.dragging { background: var(--accent-soft); border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
 .week-card p b.up { color: var(--good); } .week-card p b.down { color: var(--bad); }
+/* Untere Leiste anpassen */
+#tabbar a, .tiles .tile { -webkit-touch-callout: none; }
+.tab-preview { display: flex; justify-content: space-around; gap: 2px; padding: 8px 6px; border-radius: 18px; background: var(--card, rgba(127,127,127,.08)); border: 1px solid var(--line); }
+.tab-preview span { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; flex: 1; color: var(--muted); }
+.tab-preview i { font-style: normal; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tab-sort li { touch-action: pan-y; }
+.tab-sort .drag-h { display: grid; place-items: center; width: 28px; height: 32px; color: var(--muted); cursor: grab; touch-action: none; flex: none; }
+.tab-sort li.dragging { background: var(--accent-soft); border-radius: 12px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.scan-guess { display: block; color: var(--warn); margin: 1px 0 2px; }

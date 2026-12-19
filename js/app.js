@@ -4,7 +4,7 @@ import { applySeason, applyMode } from './seasons.js';
 import { applyDesign } from './design.js';
 import { addFromText, previewHtml } from './services/capture.js';
 import { icon, badge } from './icons.js';
-import { setUndoHook, openSheet, formSheet, toast } from './ui.js';
+import { setUndoHook, openSheet, formSheet, toast, longPress, actionMenu } from './ui.js';
 import { editTodo } from './views/todos.js';
 import { editEvent } from './views/calendar.js';
 import { editNote } from './views/notes.js';
@@ -20,6 +20,7 @@ import * as mail from './views/mail.js';
 import * as notes from './views/notes.js';
 import * as habits from './views/habits.js';
 import * as settings from './views/settings.js';
+import { editTabs } from './views/settings.js';
 import * as more from './views/more.js';
 import * as review from './views/review.js';
 import * as news from './views/news.js';
@@ -67,13 +68,17 @@ const ROUTES = {
   more: { mod: more, label: 'Mehr', ico: 'grid', tabOnly: true },
 };
 
-// Untere Leiste: Start + bis zu 5 frei wählbare Bereiche + Mehr
+// Untere Leiste: bis zu 6 frei wählbare Bereiche (auch „Start“ ist optional) + Mehr
 export const DEFAULT_TABS = ['calendar', 'todos', 'shopping', 'meals', 'stocks'];
-export const TAB_CHOICES = () => Object.keys(ROUTES).filter(k => k && !['more', 'search', 'settings'].includes(k));
+export const MAX_TABS = 6;
+export const TAB_CHOICES = () => Object.keys(ROUTES).filter(k => k !== 'more');
 export function tabList() {
-  const t = (state.settings.tabs || DEFAULT_TABS).filter(k => k && ROUTES[k] && k !== 'more').slice(0, 5);
-  return ['', ...(t.length ? t : DEFAULT_TABS)];
+  const st = state.settings;
+  const raw = st.tabs2 || ['', ...(st.tabs || DEFAULT_TABS)]; // ältere Einstellung: Start war immer vorne
+  const t = [...new Set(raw)].filter(k => typeof k === 'string' && k in ROUTES && k !== 'more').slice(0, MAX_TABS);
+  return t.length ? t : ['', ...DEFAULT_TABS];
 }
+export function setTabs(list) { state.settings.tabs2 = [...list]; delete state.settings.tabs; save(); }
 const isTab = name => tabList().includes(name);
 export const routeInfo = k => ROUTES[k];
 
@@ -269,6 +274,25 @@ $('#tabbar').addEventListener('click', e => {
   if (a.getAttribute('href') === (location.hash || '#/') && window.scrollY > 0) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 });
 $('#fab').addEventListener('click', quickAdd);
+// Langes Drücken auf die Leiste: Bereich verschieben, entfernen oder Leiste anpassen
+longPress($('#tabbar'), 'a', a => {
+  const k = (a.getAttribute('href') || '').replace(/^#\/?/, '');
+  if (k === 'more' || !(k in ROUTES)) return editTabs();
+  const t = tabList(), i = t.indexOf(k);
+  const acts = [];
+  if (i > 0) acts.push(['left', icon('left', 18), 'Nach links']);
+  if (i < t.length - 1) acts.push(['right', icon('right', 18), 'Nach rechts']);
+  if (t.length > 1) acts.push(['rm', icon('trash', 18), 'Aus der Leiste entfernen', true]);
+  acts.push(['edit', icon('grid', 18), 'Leiste anpassen']);
+  actionMenu(ROUTES[k].label, acts, act => {
+    if (act === 'edit') return editTabs();
+    const before = [...t];
+    if (act === 'left' || act === 'right') { const j = i + (act === 'left' ? -1 : 1); [t[i], t[j]] = [t[j], t[i]]; }
+    if (act === 'rm') t.splice(i, 1);
+    setTabs(t); refresh();
+    if (act === 'rm') toast(`„${ROUTES[k].label}“ entfernt – du findest es unter „Mehr“`, { action: 'Rückgängig', onAction: () => { setTabs(before); refresh(); } });
+  });
+});
 // Kurzes Vibrieren beim Abhaken (nur wo das Gerät es unterstützt)
 document.addEventListener('change', e => { if (e.target.matches?.('input.check') && e.target.checked) navigator.vibrate?.(8); });
 
@@ -351,8 +375,10 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.19';
+const APP_VERSION = '2026.12.19b';
 const WHATS_NEW = [
+  ['grid', 'blue', 'Leiste unten nach deinem Geschmack', 'Halte einen Bereich in der unteren Leiste gedrückt, um ihn zu verschieben oder zu entfernen. Unter „Mehr“ holst du jeden Bereich per langem Drücken nach unten, auch Suche oder Einstellungen. Bis zu 6 Bereiche, selbst „Start“ ist optional.'],
+  ['upload', 'green', 'Bessere Screenshot-Erkennung', 'Die Depot-Erkennung verzeiht jetzt mehr Lesefehler bei Beträgen, erkennt Werte aus deinem Depot auch mit Tippfehlern und merkt sich, welche Aktie du einem unbekannten Namen zugeordnet hast. Passt der Betrag einer unbekannten Zeile zu einer deiner Positionen, schlägt die App sie vor.'],
   ['repeat', 'green', 'Sparpläne', 'Öffne eine Aktie oder einen ETF und tippe unter „Mein Bestand“ auf „Sparplan anlegen“. Die App trägt dann jeden Monat automatisch einen Kauf zum Kurs des Tages ein, z. B. 100 € MSCI World am 2. Pausieren und ändern geht jederzeit.'],
   ['wallet', 'green', 'Dividenden', 'Im Aktien-Überblick siehst du, wie viel Dividende dein Depot ungefähr im Jahr und im Monat bringt, welche Werte am meisten zahlen und wann die nächsten Ausschüttungen kommen. Die Termine stehen auch im Kalender.'],
   ['check', 'blue', 'Steuer-Freibetrag', 'Ein Balken zeigt, wie viel von deinem Sparerpauschbetrag (1.000 €, verheiratet 2.000 €) dieses Jahr schon durch Verkaufsgewinne und Dividenden verbraucht ist.'],

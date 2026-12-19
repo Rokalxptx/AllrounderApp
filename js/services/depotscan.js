@@ -131,15 +131,22 @@ const SKIP = new Set(['SAP', 'SPY', 'QQQ', 'EURUSD=X', 'BZ=F', '^GDAXI', '^GSPC'
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9&]+/g, ' ').trim();
 const cleanName = n => n.replace(/\(.*?\)/g, '').replace(/\b(Inc|Corp|Corporation|AG|SE|N\.?V|plc|Holdings?|Group|Co|KGaA|Aktiengesellschaft|ETF|UCITS)\b\.?/gi, ' ').trim();
 
+// Zuordnungen, die du im Prüf-Fenster von Hand gewählt hast, merkt sich die App fürs nächste Mal
+export function learnAlias(label, sym) {
+  const a = norm(label || ''); if (a.length < 3 || !sym) return;
+  (state.stocks.scanAliases ||= {})[a] = sym;
+}
 export function aliasList() {
   const Q = state.stocks.quotes || {}, out = [];
+  const held = new Set(Object.keys(state.stocks.holdings || {}));
+  for (const [a, sym] of Object.entries(state.stocks.scanAliases || {})) out.push({ a, sym, learned: true });
   for (const u of universeNow()) {
     if (SKIP.has(u.sym)) continue;
     const names = [u.name, cleanName(u.name), Q[u.sym]?.longName && cleanName(Q[u.sym].longName), ...(EXTRA[u.sym] || [])];
     if (u.kind === 'US' || /\.DE$/.test(u.sym)) names.push(u.sym.replace(/\..*$/, ''));
-    for (const n of new Set(names.filter(Boolean))) { const a = norm(n); if (a.length >= 3) out.push({ a, sym: u.sym }); }
+    for (const n of new Set(names.filter(Boolean))) { const a = norm(n); if (a.length >= 3) out.push({ a, sym: u.sym, held: held.has(u.sym) }); }
   }
-  return out.sort((x, y) => y.a.length - x.a.length);
+  return out.sort((x, y) => (y.learned ? 1 : 0) - (x.learned ? 1 : 0) || y.a.length - x.a.length);
 }
 // Kleine Lesefehler der Texterkennung verzeihen („Annle“ → Apple, „Rheinmetal1“ → Rheinmetall)
 function lev(a, b, max) {
@@ -163,13 +170,14 @@ export function matchSym(line, aliases = aliasList()) {
   const words = norm(fixOcr(line.toLowerCase())).split(' ').filter(Boolean);
   if (!words.length) return null;
   let best = null;
-  for (const { a, sym } of aliases) {
+  for (const { a, sym, held } of aliases) {
     if (a.length < 5) continue;
     const n = a.split(' ').length;
     for (let k = 0; k + n <= words.length && k < 3; k++) {
       const w = words.slice(k, k + n).join(' ');
       // gleich lang mit gleichem Anfangs- und Endbuchstaben: 2 Fehler erlaubt (z. B. „Annle“), sonst 1 (ab 9 Zeichen 2)
-      const max = a.length >= 9 || (w.length === a.length && w[0] === a[0] && w.at(-1) === a.at(-1)) ? 2 : 1;
+      // Werte, die schon in deinem Depot sind, dürfen einen Lesefehler mehr haben
+      const max = (a.length >= 9 || (w.length === a.length && w[0] === a[0] && w.at(-1) === a.at(-1)) ? 2 : 1) + (held && a.length >= 6 ? 1 : 0);
       const d = lev(w, a, max);
       if (d <= max && (!best || d < best.d)) best = { d, sym };
     }
@@ -178,10 +186,13 @@ export function matchSym(line, aliases = aliasList()) {
   return best?.sym || null;
 }
 const num = s => parseFloat(s.replace(/\s/g, '').replace(/\./g, '').replace(',', '.').replace(/[−–]/, '-'));
-const MONEY = /([+\-−–]?\s?\d{1,3}(?:[.\s]\d{3})*,\d{2})\s*(?:€|EUR|E(?=\s|$))/g;
+// Geldbetrag: das letzte Trennzeichen vor genau 2 Ziffern ist das Komma (auch wenn es als Punkt gelesen wurde)
+const mnum = s => { const t = s.replace(/\s/g, '').replace(/[−–]/, '-'), m = t.match(/^(.*?)[.,](\d{2})$/); return m ? parseFloat(m[1].replace(/[.,]/g, '') + '.' + m[2]) : num(t); };
+// Euro-Betrag; verzeiht typische Lesefehler: Punkt statt Komma („1.643.65 €“), € als „E“ oder „C“ gelesen
+const MONEY = /((?<![\d.,])[+\-−–]?\s?(?:\d{1,3}(?:[.\s]\d{3})+|\d+)[,.]\d{2})\s*(?:€|EUR|[EC](?=\s|$))/g;
 const MONEY_RE = () => new RegExp(MONEY.source);
 const PCT = /([+\-−–]?\s?\d{1,4}(?:\.\d{3})*,\d{1,2})\s*%/;
-const QTY = /(\d+(?:[.,]\d+)?)\s*(?:Stk\.?|Stück|Anteile|Aktien|x\b)/i;
+const QTY = /(\d+(?:[.,]\d+)?)\s*(?:Stk\.?|Stck\.?|5tk\.?|Sik\.?|Stück|Stiick|Anteile|Aktien|x\b)/i;
 const NOISE = /^(depot|portfolio|gesamt|investiert|bargeld|verfugbar|verfügbar|rendite|seit kauf|heute|tag|woche|monat|jahr|max|sparplan|sparplane|watchlist|aktien|etfs?|kryptos?|derivate|positionen|sortieren|wert|gewinn|performance|ubersicht|übersicht)$/i;
 
 // Prozent reparieren: „+4803%“ → 48,03; Vorzeichen aus der Farbe, wenn das Minus nicht erkannt wurde
@@ -243,9 +254,9 @@ export function parseLayout({ segs, width }, aliases = aliasList()) {
     const money = monies.find(r => !signed(r)) || monies[0], gainSeg = monies.find(r => r !== money && signed(r));
     const pct = nr.find(r => isPct(r.text));
     const qm = (a.qtyText || a.text).match(QTY) || nr.map(r => r.text.match(QTY)).find(Boolean);
-    const it = { sym: a.sym, label: tidy(a.text) || a.text, value: money ? Math.abs(num([...money.text.matchAll(MONEY)][0][1])) : null, pct: pct ? pctOf(pct) : null, qty: qm ? num(qm[1]) : null, y0: a.y0 };
+    const it = { sym: a.sym, label: tidy(a.text) || a.text, value: money ? Math.abs(mnum([...money.text.matchAll(MONEY)][0][1])) : null, pct: pct ? pctOf(pct) : null, qty: qm ? num(qm[1]) : null, y0: a.y0 };
     if (it.pct == null && gainSeg && it.value) {
-      let g = num([...gainSeg.text.matchAll(MONEY)][0][1]);
+      let g = mnum([...gainSeg.text.matchAll(MONEY)][0][1]);
       if (gainSeg.tone === -1 && g > 0) g = -g;
       if (it.value - g > 0) { it.gain = g; it.pct = Math.round(g / (it.value - g) * 10000) / 100; it.pctFromGain = true; }
     }
@@ -255,7 +266,7 @@ export function parseLayout({ segs, width }, aliases = aliasList()) {
   const firstY = items.length ? Math.min(...items.map(i => i.y0)) : Infinity;
   items.forEach(i => delete i.y0);
   const head = right.filter(r => r.y1 < firstY && isMoney(r.text)).sort((a, b) => (b.y1 - b.y0) - (a.y1 - a.y0))[0];
-  return { total: head ? num([...head.text.matchAll(MONEY)][0][1]) : null, items };
+  return { total: head ? mnum([...head.text.matchAll(MONEY)][0][1]) : null, items };
 }
 
 // Liefert { total, items: [{ sym, label, value, pct, qty }] }
@@ -266,7 +277,7 @@ export function parseDepot(input, aliases = aliasList()) {
   const items = []; let cur = null, total = null, pending = null;
   for (const line of lines) {
     const sym = matchSym(line, aliases);
-    const monies = [...line.matchAll(MONEY)].map(m => num(m[1]));
+    const monies = [...line.matchAll(MONEY)].map(m => mnum(m[1]));
     const pm = line.match(PCT), qm = line.match(QTY);
     const letters = line.replace(/[^A-Za-zÄÖÜäöüß]/g, '');
     if (sym) {
@@ -308,8 +319,19 @@ export function mergeParsed(list) {
 
 // Stückzahl und Kaufkurs aus Wert (€) und Prozent berechnen
 export function toPositions(parsed, { pctMeans = 'buy' } = {}) {
-  const Q = state.stocks.quotes || {};
-  return parsed.items.map(it => {
+  const Q = state.stocks.quotes || {}, H = state.stocks.holdings || {};
+  // Unbekannte Zeile, deren Wert fast genau zu einer Position in deinem Depot passt: die ist es vermutlich
+  const taken = new Set(parsed.items.map(i => i.sym).filter(Boolean));
+  const guess = it => {
+    if (it.sym || !it.value) return null;
+    const c = Object.entries(H).filter(([sym, h]) => h.qty > 0 && !taken.has(sym) && Q[sym]).map(([sym, h]) => {
+      const v = toEur(Q[sym].price * h.qty, quoteCur(sym)); return { sym, d: v ? Math.abs(v - it.value) / it.value : 1 };
+    }).filter(x => x.d < 0.03).sort((a, b) => a.d - b.d);
+    return c.length === 1 || (c.length > 1 && c[1].d > c[0].d * 3) ? c[0].sym : null;
+  };
+  return parsed.items.map(it0 => {
+    const g = guess(it0); if (g) taken.add(g);
+    const it = g ? { ...it0, sym: g, guess: true } : it0;
     const q = it.sym ? Q[it.sym] : null, cur = it.sym ? quoteCur(it.sym) : 'EUR';
     const pxEur = q ? (toEur(q.price, cur) ?? null) : null;
     let qty = it.qty ?? (pxEur && it.value ? it.value / pxEur : null);

@@ -1131,7 +1131,7 @@ function reviewScan(mod, parsed, text) {
       <div class="scan-list">${pos.map((p, i) => `<div class="scan-row ${p.sym ? '' : 'unknown'}" data-i="${i}">
         <label class="scan-check"><input type="checkbox" ${p.sym && p.qty ? 'checked' : ''} data-use></label>
         <div class="scan-main">
-          ${p.sym ? `<b>${esc(shortName(p.sym, s.quotes[p.sym]))}</b><span class="muted small">${esc(p.sym)} · ${p.value != null ? `${fmtNum(p.value)} €` : ''}${p.gain != null ? ` · ${p.gain >= 0 ? '+' : '−'}${fmtNum(Math.abs(p.gain))} € (${signPct(p.pct)})` : p.pct != null ? ` · ${signPct(p.pct)}` : ''}</span>`
+          ${p.sym ? `<b>${esc(shortName(p.sym, s.quotes[p.sym]))}</b>${p.guess ? `<span class="scan-guess small">Vermutet: „${esc(p.label)}“ passt zum Wert deiner Position</span>` : ''}<span class="muted small">${esc(p.sym)} · ${p.value != null ? `${fmtNum(p.value)} €` : ''}${p.gain != null ? ` · ${p.gain >= 0 ? '+' : '−'}${fmtNum(Math.abs(p.gain))} € (${signPct(p.pct)})` : p.pct != null ? ` · ${signPct(p.pct)}` : ''}</span>`
             : `<span class="small">Nicht erkannt: <b>${esc(p.label)}</b>${p.value != null ? ` · ${fmtNum(p.value)} €` : ''}</span><input list="scan-uni" data-pick placeholder="Aktie wählen …" autocomplete="off">`}
           <div class="scan-in"><label><span>Anzahl</span><input type="number" step="any" min="0" inputmode="decimal" data-qty value="${p.qty ?? ''}"></label>
             <label><span>Kaufkurs${p.sym ? ` (${cur(p.cur)})` : ''}</span><input type="number" step="any" min="0" inputmode="decimal" data-buy value="${p.buy ?? ''}"></label></div>
@@ -1172,6 +1172,7 @@ function reviewScan(mod, parsed, text) {
           let sym = p.sym;
           const pick = r.querySelector('[data-pick]')?.value || '';
           if (!sym) sym = pick.match(/\(([^()]+)\)\s*$/)?.[1] || null;
+          if (sym && (!p.sym || p.guess) && p.label) mod.learnAlias(p.label, sym); // fürs nächste Mal merken
           const qty = parseFloat(String(r.querySelector('[data-qty]').value).replace(',', '.'));
           const buy = parseFloat(String(r.querySelector('[data-buy]').value).replace(',', '.'));
           if (sym && qty > 0) chosen.push({ sym, qty, buy: Number.isFinite(buy) ? buy : (s.quotes[sym]?.price ?? 0) });

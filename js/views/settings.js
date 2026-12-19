@@ -1,7 +1,7 @@
 import { state, save, exportData, importData, resetAll } from '../store.js';
 import { esc, on, dkey } from '../util.js';
 import { toast, ask, openSheet } from '../ui.js';
-import { refresh, showWhatsNew, tabList, TAB_CHOICES, routeInfo, DEFAULT_TABS } from '../app.js';
+import { refresh, showWhatsNew, tabList, TAB_CHOICES, routeInfo, DEFAULT_TABS, MAX_TABS, setTabs } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { SEASONS, detectSeason, applySeason } from '../seasons.js';
 import { THEMES, FONTS, SIZES, RADII, BGS, DENSITY, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS, GLASS_STYLES } from '../design.js';
@@ -15,26 +15,53 @@ const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platfo
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 
 export function editTabs() {
-  let sel = tabList().slice(1);
-  const body = () => `<p class="small muted" style="margin-top:0">Wähle bis zu 5 Bereiche für die Leiste unten (Start und Mehr sind immer dabei). Die Reihenfolge änderst du mit den Pfeilen.</p>
-    <ul class="list">${[...sel, ...TAB_CHOICES().filter(k => !sel.includes(k))].map(k => { const on = sel.includes(k), i = sel.indexOf(k); return `<li><input type="checkbox" class="check" data-tk="${k}" ${on ? 'checked' : ''} ${!on && sel.length >= 5 ? 'disabled' : ''} aria-label="${esc(routeInfo(k).label)}">
-      <span class="grow row nowrap" style="gap:10px">${icon(routeInfo(k).ico, 18)} ${esc(routeInfo(k).label)}</span>
-      ${on ? `<button type="button" class="icon-btn" data-tmv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Nach vorne">${icon('left', 16)}</button><button type="button" class="icon-btn" data-tmv="${i}:1" ${i === sel.length - 1 ? 'disabled' : ''} aria-label="Nach hinten">${icon('right', 16)}</button>` : ''}</li>`; }).join('')}</ul>
+  let sel = tabList();
+  const lbl = k => routeInfo(k).label;
+  const preview = () => `<div class="tab-preview" aria-hidden="true">${[...sel, 'more'].map(k => `<span>${icon(routeInfo(k).ico, 19)}<i>${esc(lbl(k))}</i></span>`).join('')}</div>`;
+  const body = () => {
+    const rest = TAB_CHOICES().filter(k => !sel.includes(k)), full = sel.length >= MAX_TABS;
+    return `${preview()}
+    <p class="small muted" style="margin:10px 0 6px">Bis zu ${MAX_TABS} Bereiche, „Mehr“ ist immer ganz rechts. Zum Sortieren am Griff ziehen. Tipp: Langes Drücken auf die Leiste geht auch.</p>
+    <div class="group-label">In der Leiste (${sel.length}/${MAX_TABS})</div>
+    <ul class="list tab-sort">${sel.map((k, i) => `<li data-k="${esc(k)}"><span class="drag-h" data-drag aria-hidden="true">${icon('grip', 18)}</span>
+      <span class="grow row nowrap" style="gap:10px">${icon(routeInfo(k).ico, 18)} ${esc(lbl(k))}</span>
+      <button type="button" class="icon-btn" data-tmv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Nach vorne">${icon('left', 16)}</button><button type="button" class="icon-btn" data-tmv="${i}:1" ${i === sel.length - 1 ? 'disabled' : ''} aria-label="Nach hinten">${icon('right', 16)}</button>
+      <button type="button" class="icon-btn danger" data-trm="${esc(k)}" ${sel.length <= 1 ? 'disabled' : ''} aria-label="${esc(lbl(k))} entfernen">${icon('minus', 16)}</button></li>`).join('')}</ul>
+    <div class="group-label">Weitere Bereiche${full ? ' · Leiste ist voll' : ''}</div>
+    <ul class="list">${rest.map(k => `<li><span class="grow row nowrap" style="gap:10px">${icon(routeInfo(k).ico, 18)} ${esc(lbl(k))}</span>
+      <button type="button" class="icon-btn" data-tadd="${esc(k)}" ${full ? 'disabled' : ''} aria-label="${esc(lbl(k))} hinzufügen">${icon('plus', 16)}</button></li>`).join('')}</ul>
     <div class="actions"><button type="button" class="btn plain" data-treset>Standard</button><span class="spacer"></span><button type="button" class="btn" data-tdone>Fertig</button></div>`;
+  };
   openSheet('Untere Leiste', '<div id="tabsel"></div>', {
     onMount(sh, close) {
       const box = sh.querySelector('#tabsel');
       const draw = () => { box.innerHTML = body(); };
       draw();
+      let drag = null;
+      box.addEventListener('pointerdown', e => {
+        const h = e.target.closest('[data-drag]'); if (!h) return;
+        e.preventDefault(); drag = h.closest('li'); drag.classList.add('dragging'); h.setPointerCapture?.(e.pointerId);
+      });
+      box.addEventListener('pointermove', e => {
+        if (!drag) return;
+        const ul = drag.parentElement, items = [...ul.children].filter(x => x !== drag);
+        const after = items.find(x => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+        if (after) { if (drag.nextElementSibling !== after) ul.insertBefore(drag, after); } else if (ul.lastElementChild !== drag) ul.appendChild(drag);
+      });
+      const drop = () => { if (!drag) return; drag.classList.remove('dragging'); drag = null; sel = [...box.querySelectorAll('.tab-sort li[data-k]')].map(x => x.dataset.k); draw(); navigator.vibrate?.(6); };
+      box.addEventListener('pointerup', drop); box.addEventListener('pointercancel', drop);
       box.addEventListener('click', e => {
         const mv = e.target.closest('[data-tmv]');
         if (mv) { const [i, d] = mv.dataset.tmv.split(':').map(Number); [sel[i], sel[i + d]] = [sel[i + d], sel[i]]; draw(); }
-        if (e.target.closest('[data-treset]')) { sel = [...DEFAULT_TABS]; draw(); }
+        const rm = e.target.closest('[data-trm]');
+        if (rm && sel.length > 1) { sel = sel.filter(k => k !== rm.dataset.trm); draw(); }
+        const ad = e.target.closest('[data-tadd]');
+        if (ad && sel.length < MAX_TABS) { sel.push(ad.dataset.tadd); draw(); }
+        if (e.target.closest('[data-treset]')) { sel = ['', ...DEFAULT_TABS]; draw(); }
         if (e.target.closest('[data-tdone]')) close();
       });
-      box.addEventListener('change', e => { const c = e.target.closest('[data-tk]'); if (!c) return; if (c.checked) { if (sel.length < 5) sel.push(c.dataset.tk); } else sel = sel.filter(k => k !== c.dataset.tk); draw(); });
     },
-    onClose: () => { if (!sel.length) sel = [...DEFAULT_TABS]; state.settings.tabs = sel; save(); refresh(); toast('Leiste gespeichert'); },
+    onClose: () => { if (!sel.length) sel = ['', ...DEFAULT_TABS]; setTabs(sel); refresh(); toast('Leiste gespeichert'); },
   });
 }
 
@@ -50,7 +77,7 @@ export function render(el) {
         <label class="field"><span>Dein Name</span><input type="text" id="set-name" value="${esc(s.name)}"></label>
         <label class="field row nowrap"><input type="checkbox" id="set-tips" ${s.tipsOff ? '' : 'checked'}> <span style="margin:0">Tipps anzeigen</span></label>
         <button class="btn ghost sm" data-whatsnew style="margin-bottom:10px">${icon('sparkle', 15)} Was ist neu?</button>
-        <div class="field"><span>Untere Leiste</span><button type="button" class="btn ghost tabs-btn" data-tabs>${icon('grid', 16)}<span>${esc(tabList().slice(1).map(k => routeInfo(k).label).join(', '))}</span></button></div>
+        <div class="field"><span>Untere Leiste</span><button type="button" class="btn ghost tabs-btn" data-tabs>${icon('grid', 16)}<span>${esc(tabList().map(k => routeInfo(k).label).join(', '))}</span></button></div>
         <label class="field row nowrap"><input type="checkbox" data-tabbadges ${state.settings.tabBadges !== false ? 'checked' : ''}> <span style="margin:0">Zähler an der Leiste (fällige Aufgaben, offene Einkäufe)</span></label>
         <label class="field"><span>Startseite beim Öffnen</span><select id="set-start">${[['', 'Start'], ...TAB_CHOICES().map(k => [k, routeInfo(k).label]), ['last', 'Zuletzt geöffnete Seite']].map(([k, l]) => `<option value="${k}" ${(s.startPage || '') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       </section>
