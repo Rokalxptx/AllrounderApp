@@ -40,6 +40,7 @@ import { startSync, isSetup as syncOn, syncNow } from './services/sync.js';
 import { initPullToRefresh } from './ptr.js';
 import { clearWeatherCache } from './services/weather.js';
 import { loadFeed, loadEarnings } from './services/stocks.js';
+import { depotScore } from './services/depotscore.js';
 import { STATES } from './services/holidays.js';
 import { setCity } from './services/weather.js';
 import { today as todayKey } from './util.js';
@@ -327,7 +328,7 @@ applySeason();
 navigate();
 setAlertHook(() => checkAlerts(notify));
 setPlanHook(n => { toast(n === 1 ? 'Sparplan ausgeführt: 1 Kauf eingetragen' : `Sparpläne ausgeführt: ${n} Käufe eingetragen`); if (current && (current.mod === stocks || current.mod === dashboard)) refresh(); });
-startStockScheduler(() => { if (current && (current.mod === stocks || current.mod === dashboard)) refresh(); });
+startStockScheduler(() => { try { depotScore(); } catch { /* */ } if (current && (current.mod === stocks || current.mod === dashboard)) refresh(); });
 startReminders();
 // Nachrichten laden und alle 20 Min. prüfen
 const newsTick = () => loadNews().then(() => { if (current && (current.mod === news || current.mod === dashboard)) refresh(); });
@@ -377,8 +378,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.19c';
+const APP_VERSION = '2026.12.19d';
 const WHATS_NEW = [
+  ['target', 'green', 'Depot-Check: deine Note von 1 bis 100', 'Unter Aktien → Überblick bewertet die App dein Depot nach festen Regeln: Streuung, Klumpenrisiko, Branchen- und Ländermix, Schwankung, Kosten, Entwicklung und Dividende. Dazu gibt es Vorschläge und du siehst, wie sich die Note damit verändern würde. Neu berechnet wird bei jeder Änderung und mit jedem Kurs-Update.'],
   ['trend', 'green', '„Seit Kauf“ in Euro wie bei Trade Republic', 'Gewinn und Verlust seit Kauf rechnet die App jetzt mit dem Euro-Einstand zum Kaufzeitpunkt. Dollar-Schwankungen verfälschen die Zahl nicht mehr. In der Aktie siehst du deinen Ø Kaufkurs in Euro.'],
   ['check', 'blue', 'Kaufkurse abgleichen', 'Weicht eine Zahl von deinem Broker ab, tippe im Depot auf „Kaufkurse abgleichen“ und trag den Ø Kaufkurs aus Trade Republic ein. Danach stimmt „Seit Kauf“ genau. Rückgängig geht auch.'],
   ['upload', 'green', 'Screenshot erkennt Tages-Prozente', 'Zeigt dein Screenshot nur die Veränderung von heute, merkt die App das und rechnet daraus keinen falschen Kaufkurs.'],

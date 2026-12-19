@@ -76,9 +76,10 @@ export function syncGiants() {
   for (const sym of giants()) if (!s.watchlist.includes(sym) && !off.has(sym)) { s.watchlist.push(sym); added.push(sym); }
   return added;
 }
+const CAP_F = [];
 export function fmtCap(v) {
   if (!(v > 0)) return '';
-  const f = (x, d) => x.toLocaleString('de-DE', { maximumFractionDigits: d, minimumFractionDigits: d });
+  const f = (x, d) => (CAP_F[d] ||= new Intl.NumberFormat('de-DE', { maximumFractionDigits: d, minimumFractionDigits: d })).format(x);
   return v >= 1e12 ? `${f(v / 1e12, 2)} Bio. $` : v >= 1e9 ? `${f(v / 1e9, v >= 1e11 ? 0 : 1)} Mrd. $` : `${f(v / 1e6, 0)} Mio. $`;
 }
 

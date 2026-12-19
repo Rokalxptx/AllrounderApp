@@ -12,6 +12,7 @@ import {
 } from '../services/stocks.js';
 import { briefingHtml } from './briefingCard.js';
 import { marketOpen } from '../services/briefing.js';
+import { depotScore, scoreTrend, gradeTxt } from '../services/depotscore.js';
 
 let loading = false;
 let newsN = 10;
@@ -76,7 +77,8 @@ const fmtBig = n => n == null ? '–' : n >= 1e9 ? `${fmtNum(n / 1e9, 1)}\u00a0M
 const hue = sym => [...sym].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
 const pctOf = (q, r) => !q ? null : r === 'w' ? q.weekPct : r === 'm' ? q.monthPct : r === 'y' ? q.yearPct : q.pct;
 const fmtTime = ms => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-const fmtDay = (ms, year = true) => new Date(ms).toLocaleDateString('de-DE', year ? { day: '2-digit', month: '2-digit', year: 'numeric' } : { weekday: 'short', day: '2-digit', month: '2-digit' });
+const DAY_F = [new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }), new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })];
+const fmtDay = (ms, year = true) => DAY_F[year ? 0 : 1].format(new Date(ms));
 
 function logo(sym, cls = '') {
   const t = sym.replace(/^\^/, '').replace(/[-.=].*$/, '').slice(0, sym.startsWith('^') ? 3 : 4);
@@ -273,6 +275,35 @@ function dividendCard() {
     <p class="small muted" style="margin:8px 0 0">Hochgerechnet aus den Zahlungen der letzten 12 Monate und deiner aktuellen Stückzahl, vor Steuern. Termine sind geschätzt (gleiches Datum wie im Vorjahr).</p></section>`;
 }
 // Sparerpauschbetrag: 1.000 € (verheiratet 2.000 €) Kapitalerträge pro Jahr steuerfrei
+// ---------- Depot-Check: Note 1–100 mit Vorschlägen (feste Regeln, keine KI) ----------
+const scoreTone = v => (v >= 70 ? 'good' : v >= 45 ? 'mid' : 'bad');
+const privTxt = t => (privacyOn() ? t.replace(/\d[\d.]*\s?€/g, '•••') : t);
+function tipHtml(t, r) {
+  return `<li class="ds-tip tone-${t.tone}"><div class="grow"><b>${esc(t.title)}</b><span class="small muted">${esc(privTxt(t.text))}</span>
+    ${t.sim ? `<span class="ds-sim small">${privacyOn() ? '' : `${esc(privTxt(t.sim.label))}: `}Note <b>${r.score}</b> → <b class="${scoreTone(t.sim.to)}">${t.sim.to}</b></span>` : ''}</div>
+    ${t.sym ? `<button type="button" class="btn plain sm" data-open="${esc(t.sym)}" aria-label="${esc(r.nameOf(t.sym))} ansehen">Ansehen</button>` : ''}</li>`;
+}
+function scoreCard({ compact = false } = {}) {
+  const r = depotScore(); if (!r) return '';
+  const tr = scoreTrend(), C = 2 * Math.PI * 34;
+  const ring = `<svg class="ds-ring ${scoreTone(r.score)}" viewBox="0 0 80 80" role="img" aria-label="Note ${r.score} von 100"><circle cx="40" cy="40" r="34" class="bg"/><circle cx="40" cy="40" r="34" class="fg" stroke-dasharray="${(r.score / 100 * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 40 40)"/><text x="40" y="45" text-anchor="middle">${r.score}</text></svg>`;
+  const head = `<div class="ds-head">${ring}<div><div class="ds-grade">${gradeTxt(r.score)}</div>
+    <div class="small muted">${tr && tr.diff ? `<b class="${tr.diff > 0 ? 'up' : 'down'}">${tr.diff > 0 ? '+' : '−'}${Math.abs(tr.diff)}</b> seit ${timeAgo(tr.since)} · ` : ''}von 100 Punkten, ${r.dims.filter(d => d.v != null).length} Kriterien</div></div></div>`;
+  if (compact) return `<section class="card ds-card" style="margin-bottom:14px" data-score role="button" tabindex="0"><div class="card-head"><h2>${badge('target', 'green')}Depot-Check</h2><span class="small muted">Details ›</span></div>${head}
+    ${r.tips[0] && r.tips[0].key !== 'ok' ? `<p class="small" style="margin:10px 0 0"><b>Tipp:</b> ${esc(r.tips[0].title)}${r.tips[0].sim ? ` <span class="muted">(→ ${r.tips[0].sim.to} Punkte)</span>` : ''}</p>` : ''}</section>`;
+  return `${head}
+    <div class="ds-dims">${r.dims.map(d => `<details class="ds-dim"><summary><span class="ds-name">${esc(d.name)}</span><span class="ds-bar"><i class="${d.v == null ? '' : scoreTone(d.v)}" style="width:${d.v ?? 0}%"></i></span><b class="ds-v">${d.v ?? '–'}</b></summary>
+      <div class="small"><b>${esc(d.val)}</b></div><div class="small muted">${esc(d.why)}</div></details>`).join('')}</div>
+    <div class="group-label">Vorschläge</div>
+    <ul class="ds-tips">${r.tips.map(t => tipHtml(t, r)).join('')}</ul>
+    <p class="small muted" style="margin:10px 0 0">Wird bei jeder Änderung am Depot und mit jedem Kurs-Update (alle 2 Stunden) neu berechnet. Feste Regeln, keine Anlageberatung. ETF-Kosten laut Anbietern, Länder- und Branchenanteile von ETFs grob geschätzt.</p>`;
+}
+function openScore() {
+  if (!depotScore()) return;
+  openSheet('Depot-Check', `<div class="ds-sheet">${scoreCard()}</div>`, {
+    onMount(sh, close) { sh.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (!b) return; close(); openDetail(b.dataset.open); }); },
+  });
+}
 function taxCard() {
   const s = S(), year = new Date().getFullYear(), r = realizedYear(year), d = dividendInfo(0);
   if (!r.items.length && !d.thisYear) return '';
@@ -314,6 +345,7 @@ function depotCard({ full = false } = {}) {
         <div class="sname"><b>${esc(shortName(p.sym, Q[p.sym]))}</b><span class="muted small">${priv ? '' : `${fmtQty(p.qty)} Stk · `}${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0% Anteil</span></div>
         <div class="sval">${priv ? `<b class="${tone(pl)}">${signPct(pl)}</b><span class="small muted">seit Kauf</span>` : `<b>${fmtNum(p.value)}\u00a0${d.cur}</b><span class="small ${tone(pl)}">${signPct(pl)}</span>`}</div></div>`; }).join('')}</div>`
     : `<div class="row small muted" style="gap:12px;margin-top:6px;flex-wrap:wrap">${d.pos.map(p => `<span data-open="${esc(p.sym)}" role="link" style="cursor:pointer"><i class="dot" style="background:hsl(${hue(p.sym)} 55% 52%)"></i>${esc(shortName(p.sym, Q[p.sym]))} ${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0%</span>`).join('')}</div>`}
+    ${full ? (r => r ? `<div class="fixall-row" data-score role="button" tabindex="0" style="cursor:pointer"><span class="small">${badge('target', 'green')} Depot-Check <b class="${scoreTone(r.score)}">${r.score}</b><span class="muted">/100 · ${gradeTxt(r.score)}</span></span><span class="small muted">Details ›</span></div>` : '')(depotScore()) : ''}
     ${full && !priv ? `<div class="fixall-row"><span class="small muted">Weicht „Seit Kauf“ von deinem Broker ab?</span><button type="button" class="btn plain sm" data-fixall>Kaufkurse abgleichen</button></div>` : ''}
     ${full ? closedHtml() : ''}
   </section>`;
@@ -482,6 +514,7 @@ function overview() {
     </section>` : ''}
     ${earningsCard()}
     <div style="margin-bottom:14px">${depotCard()}</div>
+    ${scoreCard({ compact: true })}
     ${dividendCard()}
     ${taxCard()}
     <div style="margin-bottom:14px">${suggestHtml()}</div>
@@ -1420,6 +1453,8 @@ function bind(el) {
     toast('Ø Kaufkurs übernommen', { action: 'Rückgängig', onAction: () => { S().holdings[sym] = before; save(); refresh(); } });
   });
   on(el, 'click', '[data-fixall]', () => fixAllBuys());
+  on(el, 'click', '[data-score]', () => openScore());
+  on(el, 'keydown', '[data-score]', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openScore(); } });
   on(el, 'click', '[data-taxlimit]', (e, t) => { S().taxLimit = Number(t.dataset.taxlimit); save(); refresh(); });
   on(el, 'click', '[data-planedit]', () => { planEdit = routeSym(); refresh(); });
   on(el, 'click', '[data-plancancel]', () => { planEdit = null; refresh(); });

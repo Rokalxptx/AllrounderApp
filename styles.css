@@ -1136,3 +1136,29 @@ input.flash { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transp
 /* flüssiges Scrollen: Hintergrund-Animationen pausieren, solange gescrollt wird */
 html.scrolling body::before, html.scrolling #season-layer .p { animation-play-state: paused !important; }
 html.scrolling .card, html.scrolling .tile { transition: none !important; }
+
+/* Depot-Check */
+.ds-head { display: flex; align-items: center; gap: 14px; }
+.ds-ring { width: 72px; height: 72px; flex: none; }
+.ds-ring circle { fill: none; stroke-width: 8; }
+.ds-ring .bg { stroke: rgba(127,127,127,.22); }
+.ds-ring .fg { stroke-linecap: round; transition: stroke-dasharray .6s ease; }
+.ds-ring.good .fg { stroke: var(--good); } .ds-ring.mid .fg { stroke: var(--warn); } .ds-ring.bad .fg { stroke: var(--bad); }
+.ds-ring text { font-size: 22px; font-weight: 700; fill: currentColor; }
+.ds-grade { font-weight: 700; font-size: 1.05rem; margin-bottom: 2px; }
+.ds-card { cursor: pointer; }
+.ds-dims { margin-top: 14px; display: grid; gap: 2px; }
+.ds-dim summary { display: grid; grid-template-columns: 7.5em 1fr 2.2em; align-items: center; gap: 10px; padding: 7px 0; cursor: pointer; list-style: none; }
+.ds-dim summary::-webkit-details-marker { display: none; }
+.ds-dim > div { padding: 0 0 6px; }
+.ds-name { font-size: .92rem; }
+.ds-bar { height: 8px; border-radius: 99px; background: rgba(127,127,127,.22); overflow: hidden; }
+.ds-bar i { display: block; height: 100%; border-radius: inherit; background: var(--muted); }
+.ds-bar i.good { background: var(--good); } .ds-bar i.mid { background: var(--warn); } .ds-bar i.bad { background: var(--bad); }
+.ds-v { text-align: right; font-variant-numeric: tabular-nums; }
+b.good { color: var(--good); } b.mid { color: var(--warn); } b.bad { color: var(--bad); }
+.ds-tips { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ds-tip { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: rgba(127,127,127,.08); border-left: 3px solid #0a84ff; }
+.ds-tip.tone-amber { border-left-color: var(--warn); } .ds-tip.tone-red { border-left-color: var(--bad); } .ds-tip.tone-green { border-left-color: var(--good); }
+.ds-tip .grow { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ds-sim { color: var(--text); opacity: .9; }
