@@ -27,7 +27,7 @@ const PAGES = [
   ['Mitteilungen', 'mitteilung benachrichtigung erinnerung push', '#/settings', 'bell'],
   ['Proteinziel und Kalorien', 'protein kalorien ziel ernährung portionen', '#/settings', 'dumbbell'],
   ['Fitness und Training', 'fitness training sport gym trainingsplan workout übung gewicht körper maße abnehmen muskel', '#/fitness', 'dumbbell'],
-  ['Nachrichten', 'nachrichten news tagesschau schlagzeilen sport politik welt', '#/news', 'news'],
+  ['News', 'nachrichten news tagesschau schlagzeilen sport politik welt', '#/news', 'news'],
   ['Studium und Klausur-Arena', 'studium uni hochschule klausur klausuren prüfung arena lernen noten ects modul fach semester', '#/study', 'grad'],
   ['Finanzen und Budget', 'geld ausgaben budget finanzen kosten konto sparen euro', '#/money', 'wallet'],
   ['Abos und Verträge', 'abo abos vertrag verträge netflix spotify handy kündigen fixkosten', '#/money', 'repeat'],

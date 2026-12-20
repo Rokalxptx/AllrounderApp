@@ -57,7 +57,7 @@ const ROUTES = {
   notes: { mod: notes, label: 'Notizen', ico: 'note' },
   habits: { mod: habits, label: 'Gewohnheiten', ico: 'target' },
   fitness: { mod: fitness, label: 'Fitness', ico: 'dumbbell' },
-  news: { mod: news, label: 'Nachrichten', ico: 'news' },
+  news: { mod: news, label: 'News', ico: 'news' },
   study: { mod: study, label: 'Studium', ico: 'grad' },
   money: { mod: money, label: 'Finanzen', ico: 'wallet' },
   goals: { mod: goals, label: 'Ziele', ico: 'flag' },
@@ -380,7 +380,7 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.20f';
+const APP_VERSION = '2026.12.20g';
 const WHATS_NEW = [
   ['trend', 'green', 'Screenshot „Seit Kauf“ in € wird richtig gelesen', 'Die Pfeile ▲/▼ von Trade Republic wurden als Ziffer „4“ gelesen, dadurch wurden aus 201,56 € plötzlich 4.201,56 €. Das ist behoben, Logos werden nicht mehr als Name gelesen, und der Einstand wird genau aus Wert minus Gewinn übernommen.'],
   ['sparkle', 'pink', 'Neuer Farbwähler', 'Die eigene Farbe hat jetzt einen eigenen Farbwähler: 14 Farbfelder, Regler für Farbton, Kräftigkeit und Helligkeit, ein Feld für den Farbcode und eine Live-Vorschau. Abbrechen stellt die alte Farbe wieder her.'],

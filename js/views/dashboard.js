@@ -142,7 +142,7 @@ function goalsCard() {
 function newsCard() {
   const f = newsFeed();
   const items = (f?.cats?.top?.length ? f.cats.top : topNews(5)).slice(0, 4);
-  return `<section class="card" data-card="news"><div class="card-head"><h2>${badge('news', 'blue')}Nachrichten</h2><a href="#/news">Alle</a></div>
+  return `<section class="card" data-card="news"><div class="card-head"><h2>${badge('news', 'blue')}News</h2><a href="#/news">Alle</a></div>
     ${items.length ? `<ul class="list">${items.map(n => `<li><a class="grow news-link" href="${esc(n.url)}" target="_blank" rel="noopener"><div class="title">${esc(n.title)}</div><div class="meta">${esc(n.source || '')}${n.datetime ? ` · ${timeAgo(n.datetime)}` : ''}</div></a></li>`).join('')}</ul>` : '<div class="empty">Nachrichten werden geladen …</div>'}
   </section>`;
 }
@@ -396,7 +396,7 @@ function daySheet() {
   });
 }
 
-export const CARDS = { brief: 'Dein Tag (Briefing)', review: 'Deine Woche (So & Mo)', today: 'Heute & Demnächst', fitness: 'Fitness', news: 'Nachrichten', money: 'Finanzen', goals: 'Jahresziele', study: 'Studium', todos: 'Aufgaben', meals: 'Essen heute', shopping: 'Einkaufsliste', stocks: 'Börsen-Briefing', weather: 'Wetter', mail: 'Wichtige E-Mails', countdown: 'Countdowns', water: 'Wasser', habits: 'Gewohnheiten' };
+export const CARDS = { brief: 'Dein Tag (Briefing)', review: 'Deine Woche (So & Mo)', today: 'Heute & Demnächst', fitness: 'Fitness', news: 'News', money: 'Finanzen', goals: 'Jahresziele', study: 'Studium', todos: 'Aufgaben', meals: 'Essen heute', shopping: 'Einkaufsliste', stocks: 'Börsen-Briefing', weather: 'Wetter', mail: 'Wichtige E-Mails', countdown: 'Countdowns', water: 'Wasser', habits: 'Gewohnheiten' };
 const DEFAULT_ORDER = ['brief', 'review', 'today', 'todos', 'study', 'weather', 'fitness', 'meals', 'money', 'shopping', 'stocks', 'news', 'countdown', 'goals', 'mail', 'water', 'habits'];
 const order = () => {
   const o = (state.settings.dashOrder || []).filter(k => CARDS[k]);

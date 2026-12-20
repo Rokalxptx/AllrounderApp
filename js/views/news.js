@@ -14,7 +14,7 @@ export function render(el) {
   if (cats.length && !cats.includes(cat)) cat = cats[0];
   const items = f?.cats?.[cat] || [];
   el.innerHTML = `
-    <div class="page-head"><div><h1>Nachrichten</h1><p class="sub">${f?.updated ? `Stand ${timeAgo(f.updated)} · alle 2 Std. neu` : 'Lädt …'}</p></div>
+    <div class="page-head"><div><h1>News</h1><p class="sub">${f?.updated ? `Stand ${timeAgo(f.updated)} · alle 2 Std. neu` : 'Lädt …'}</p></div>
       <button class="icon-btn lg" data-nrefresh aria-label="Aktualisieren">${loading ? '<span class="spin"></span>' : icon('refresh', 20)}</button></div>
     ${tip('news', 'Schlagzeilen von tagesschau, sportschau und heise. Tippe eine Meldung an, um sie beim Anbieter zu lesen. Gelesenes wird blasser.')}
     <div class="chips">${cats.map(k => `<button class="chip ${cat === k ? 'on' : ''}" data-cat="${k}">${esc(f.labels?.[k] || NEWS_LABELS[k])}</button>`).join('')}</div>
@@ -24,7 +24,7 @@ export function render(el) {
           ${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
           <div style="min-width:0"><div class="h">${esc(x.title)}</div>
           <div class="small muted">${esc(x.source || '')}${x.datetime ? ` · ${timeAgo(x.datetime)}` : ''}</div></div>
-        </a>`).join('') : `<div class="empty">${f ? 'In dieser Rubrik gibt es gerade keine Meldungen.' : 'Nachrichten werden geladen …'}</div>`}
+        </a>`).join('') : `<div class="empty">${f ? 'In dieser Rubrik gibt es gerade keine Meldungen.' : 'News werden geladen …'}</div>`}
       ${items.length > n ? `<div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost sm" data-nmore>Weitere Meldungen</button></div>` : ''}
     </section>
     <p class="small muted" style="margin-top:10px">Quellen: tagesschau.de, sportschau.de, heise.de. Die Artikel öffnen sich beim jeweiligen Anbieter.</p>`;
@@ -37,6 +37,6 @@ export function render(el) {
   on(el, 'click', '[data-nrefresh]', async () => {
     loading = true; refresh();
     await loadNews(true);
-    loading = false; refresh(); toast('Nachrichten aktualisiert');
+    loading = false; refresh(); toast('News aktualisiert');
   });
 }
