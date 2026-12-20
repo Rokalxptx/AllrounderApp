@@ -209,6 +209,12 @@ function pctOf(seg) {
 export function parseLayout({ segs, width }, aliases = aliasList()) {
   const isMoney = t => new RegExp(MONEY.source).test(t);
   const isPct = t => PCT.test(t) || /\d{3,5}\s*%/.test(t);
+  // Pfeile vor Gewinnbeträgen (▲/▼ bei Trade Republic) liest die Texterkennung oft als „4“, „A“ oder „v“: weg damit
+  segs = segs.map(x => {
+    if (!x.tone && !/^[▲▼△▽]/.test(x.text)) return x;
+    const t = x.text.replace(/^\s*(?:[▲▼△▽]|4(?=\s+\d{1,3}(?:\.\d{3})*,\d{2}\s*(?:€|EUR|[EC]\b))|[AaVvYy](?=\s*\d{1,3}(?:\.\d{3})*,\d{2}\s*(?:€|EUR|[EC]\b)))\s*/, '');
+    return t === x.text ? x : { ...x, text: t };
+  });
   const sorted = [...segs].sort((a, b) => a.y0 - b.y0);
   const left = [], right = [];
   for (const sg of sorted) {
@@ -218,6 +224,17 @@ export function parseLayout({ segs, width }, aliases = aliasList()) {
   // typische Schrifthöhe (runde Logos, die mit dem Namen verschmelzen, machen einzelne Stücke viel höher)
   const hs = segs.map(x => x.y1 - x.y0).sort((x, y) => x - y), H = hs[hs.length >> 1] || 40;
   const cyOf = x => (x.y0 + x.y1) / 2;
+  // Logo-Spalte: Text deutlich links der Namen (z. B. „Iphabet“ aus dem Alphabet-Logo) zählt nicht als Name,
+  // wenn auf gleicher Höhe ein richtiger Name steht
+  const xs = left.filter(x => x.text.replace(/[^A-Za-zÄÖÜäöüß]/g, '').length >= 4).map(x => Math.round(x.x0 / 8));
+  const modeX = xs.length >= 3 ? 8 * xs.sort((a, b) => xs.filter(v => Math.abs(v - b) <= 1).length - xs.filter(v => Math.abs(v - a) <= 1).length)[0] : null;
+  if (modeX != null) {
+    const main = left.filter(x => Math.abs(x.x0 - modeX) <= H);
+    for (let i = left.length - 1; i >= 0; i--) {
+      const x = left[i];
+      if (x.x0 < modeX - H * 1.2 && main.some(m => Math.abs(cyOf(m) - cyOf(x)) < H * 2)) left.splice(i, 1);
+    }
+  }
   // Logo-Reste vor dem Namen entfernen („CO Allianz“, „@ Apple“)
   const tidy = t => t.replace(/^(?:[^A-Za-zÄÖÜäöü(]+|[A-Za-z]{1,2}\s+(?=[A-Za-zÄÖÜ][\wÄÖÜäöü-]{2,}))+/, '').trim();
   const symOf = t => matchSym(t, aliases) || matchSym(tidy(t), aliases);

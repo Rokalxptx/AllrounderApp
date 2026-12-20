@@ -1255,14 +1255,17 @@ function reviewScan(mod, parsed, text) {
           if (sym && (!p.sym || p.guess) && p.label) mod.learnAlias(p.label, sym); // fürs nächste Mal merken
           const qty = parseFloat(String(r.querySelector('[data-qty]').value).replace(',', '.'));
           const buy = parseFloat(String(r.querySelector('[data-buy]').value).replace(',', '.'));
-          if (sym && qty > 0) chosen.push({ sym, qty, buy: Number.isFinite(buy) ? buy : (s.quotes[sym]?.price ?? 0) });
+          // Gewinn in € steht im Bild und Kaufkurs nicht geändert: Einstand in Euro genau übernehmen (Wert − Gewinn)
+          const exactE = sym === p.sym && p.gain != null && p.value && Number.isFinite(buy) && Math.abs(buy - (p.buy ?? NaN)) < 0.005 && qty > 0 ? (p.value - p.gain) / qty : null;
+          if (sym && qty > 0) chosen.push({ sym, qty, buy: Number.isFinite(buy) ? buy : (s.quotes[sym]?.price ?? 0), exactE });
         });
         if (!chosen.length) { toast('Keine Position ausgewählt'); return; }
         replace = !!box.querySelector('[data-replace]')?.checked;
         const before = JSON.parse(JSON.stringify(s.holdings || {})), beforeW = [...s.watchlist];
         if (replace) s.holdings = {};
         for (const c of chosen) {
-          const e = eurAt(c.buy, c.sym, null);
+          const e = c.exactE ?? eurAt(c.buy, c.sym, null);
+          if (c.exactE != null && quoteCur(c.sym) === 'EUR') c.buy = Math.round(c.exactE * 10000) / 10000;
           const lot = { id: Math.random().toString(36).slice(2, 9), qty: c.qty, price: c.buy, date: dkey(), src: 'screenshot', ...(e ? { eur: e } : {}) };
           setLots(c.sym, replace ? [lot] : [...lotsOf(c.sym), lot]);
           if (!s.watchlist.includes(c.sym)) s.watchlist.push(c.sym);

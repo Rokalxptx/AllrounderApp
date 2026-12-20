@@ -380,8 +380,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.20e';
+const APP_VERSION = '2026.12.20f';
 const WHATS_NEW = [
+  ['trend', 'green', 'Screenshot „Seit Kauf“ in € wird richtig gelesen', 'Die Pfeile ▲/▼ von Trade Republic wurden als Ziffer „4“ gelesen, dadurch wurden aus 201,56 € plötzlich 4.201,56 €. Das ist behoben, Logos werden nicht mehr als Name gelesen, und der Einstand wird genau aus Wert minus Gewinn übernommen.'],
   ['sparkle', 'pink', 'Neuer Farbwähler', 'Die eigene Farbe hat jetzt einen eigenen Farbwähler: 14 Farbfelder, Regler für Farbton, Kräftigkeit und Helligkeit, ein Feld für den Farbcode und eine Live-Vorschau. Abbrechen stellt die alte Farbe wieder her.'],
   ['sparkle', 'violet', 'Neue Design-Möglichkeiten', 'Unter Einstellungen → Design: Karten als Glas, Matt, Umriss oder Schwebend. Die Leiste unten schwebend, klassisch oder nur mit Symbolen. Kompakte Überschriften, die Farben Kirsche, Mitternacht, Mint und Abendrot, die Hintergründe Polarlicht und Tiefschwarz sowie die fertigen Stile Flink, Nacht und Polarlicht.'],
   ['sparkle', 'green', 'Flüssiger', 'Der Glas-Hintergrund steht jetzt still, damit das iPhone die Glasflächen nicht ständig neu berechnen muss. Die Deko fällt jetzt vor den Karten statt dahinter, so muss das Glas sie nicht mitberechnen. Am schnellsten läuft es mit den Karten „Matt“ oder dem Stil „Flink“.'],
