@@ -34,6 +34,7 @@ import { parseExpense, addExpense, eur, CATS } from './services/money.js';
 import { loadNews } from './services/news.js';
 import * as search from './views/search.js';
 import * as focus from './views/focus.js';
+import * as media from './views/media.js';
 import { startStockScheduler, setAlertHook, checkAlerts, setPlanHook } from './services/stocks.js';
 import { startReminders, notify } from './services/reminders.js';
 import { startSync, isSetup as syncOn, syncNow } from './services/sync.js';
@@ -63,6 +64,7 @@ const ROUTES = {
   birthdays: { mod: birthdays, label: 'Geburtstage', ico: 'cake' },
   pantry: { mod: pantry, label: 'Vorrat', ico: 'pantry' },
   focus: { mod: focus, label: 'Fokus', ico: 'clock' },
+  media: { mod: media, label: 'Anime', ico: 'tv' },
   review: { mod: review, label: 'Rückblick', ico: 'chart' },
   search: { mod: search, label: 'Suche', ico: 'search' },
   settings: { mod: settings, label: 'Einstellungen', ico: 'settings' },
@@ -378,8 +380,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.19d';
+const APP_VERSION = '2026.12.20a';
 const WHATS_NEW = [
+  ['tv', 'violet', 'Anime & Serien', 'Neu unter „Mehr“: Tausende Animes und Serien. Bewerte, was du gesehen hast (am schnellsten mit „Schnell bewerten“), und die App schlägt dir passende Titel vor, inklusive Fortsetzungen. Mit Merkliste, Suche und Stöbern nach Genre.'],
   ['target', 'green', 'Depot-Check: deine Note von 1 bis 100', 'Unter Aktien → Überblick bewertet die App dein Depot nach festen Regeln: Streuung, Klumpenrisiko, Branchen- und Ländermix, Schwankung, Kosten, Entwicklung und Dividende. Dazu gibt es Vorschläge und du siehst, wie sich die Note damit verändern würde. Neu berechnet wird bei jeder Änderung und mit jedem Kurs-Update.'],
   ['trend', 'green', '„Seit Kauf“ in Euro wie bei Trade Republic', 'Gewinn und Verlust seit Kauf rechnet die App jetzt mit dem Euro-Einstand zum Kaufzeitpunkt. Dollar-Schwankungen verfälschen die Zahl nicht mehr. In der Aktie siehst du deinen Ø Kaufkurs in Euro.'],
   ['check', 'blue', 'Kaufkurse abgleichen', 'Weicht eine Zahl von deinem Broker ab, tippe im Depot auf „Kaufkurse abgleichen“ und trag den Ø Kaufkurs aus Trade Republic ein. Danach stimmt „Seit Kauf“ genau. Rückgängig geht auch.'],
