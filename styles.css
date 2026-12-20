@@ -1344,3 +1344,21 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 :root[data-mode="dark"][data-theme="mitternacht"] { --accent: #6d83f2; --accent-2: #8b8ff8; --accent-soft: rgba(109,131,242,.16); }
 :root[data-mode="dark"][data-theme="mint"] { --accent: #2fc98f; --accent-soft: rgba(47,201,143,.15); }
 :root[data-mode="dark"][data-theme="abendrot"] { --accent: #fb7a3c; --accent-soft: rgba(251,122,60,.16); }
+
+/* Eigener Farbwähler */
+.custom-color { width: 100%; text-align: left; font: inherit; color: inherit; }
+.custom-color > svg { margin-left: auto; opacity: .45; width: 18px; height: 18px; }
+.custom-color .cc-dot { width: 38px; height: 38px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+.cc-prev { padding: 16px; border-radius: var(--radius-s); background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; margin-bottom: 14px; transition: background .15s; }
+.cc-prev .row { gap: 8px; margin-top: 10px; align-items: center; }
+.cc-prev .chip { background: rgba(255,255,255,.22); color: #fff; }
+.cc-btn { background: #fff; color: var(--accent); font-weight: 700; padding: 7px 14px; border-radius: 999px; font-size: 14px; }
+.cc-ring { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #fff; background: var(--accent-soft); }
+.cc-sw { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-bottom: 14px; }
+.cc-sw button { aspect-ratio: 1; border-radius: 50%; border: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.1); transition: transform .12s; }
+.cc-sw button.on { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--text); transform: scale(.92); }
+.cc-ctl input[type=range] { -webkit-appearance: none; appearance: none; height: 26px; border-radius: 999px; margin-top: 6px; }
+.cc-ctl input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%; background: #fff; border: 2px solid rgba(0,0,0,.25); box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.cc-ctl input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 2px solid rgba(0,0,0,.25); }
+.cc-ctl [data-chex] { font-family: ui-monospace, monospace; text-transform: uppercase; }
+.cc-ctl [data-chex] { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--text) 15%, transparent); background: var(--card); color: var(--text); font-size: 16px; }

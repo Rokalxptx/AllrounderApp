@@ -77,9 +77,9 @@ export function applyDesign() {
   r.style.setProperty('--g-glow', String(num(d.glassGlow, 0, 200, 100) / 100));
 }
 
-// #rrggbb → Farbvariablen für das eigene Farbthema
-export function customVars(hex) {
-  const n = parseInt(hex.slice(1), 16), R = (n >> 16) / 255, G = ((n >> 8) & 255) / 255, B = (n & 255) / 255;
+// #rrggbb ↔ Farbton/Sättigung/Helligkeit (0–360, 0–100, 0–100)
+export function hexToHsl(hex) {
+  const n = parseInt(String(hex).slice(1), 16) || 0, R = (n >> 16) / 255, G = ((n >> 8) & 255) / 255, B = (n & 255) / 255;
   const mx = Math.max(R, G, B), mn = Math.min(R, G, B), l = (mx + mn) / 2, dd = mx - mn;
   let h = 0, s = 0;
   if (dd) {
@@ -87,7 +87,20 @@ export function customVars(hex) {
     h = mx === R ? ((G - B) / dd) % 6 : mx === G ? (B - R) / dd + 2 : (R - G) / dd + 4;
     h = Math.round(h * 60 + 360) % 360;
   }
-  const S = Math.round(s * 100), L = Math.round(Math.min(58, Math.max(34, l * 100)));
+  return [h, Math.round(s * 100), Math.round(l * 100)];
+}
+export function hslToHex(h, s, l) {
+  s /= 100; l /= 100;
+  const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, '0');
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+export const CUSTOM_L = [34, 58];
+
+// #rrggbb → Farbvariablen für das eigene Farbthema
+export function customVars(hex) {
+  const [h, S0, l] = hexToHsl(hex);
+  const S = S0, L = Math.min(CUSTOM_L[1], Math.max(CUSTOM_L[0], l));
   return {
     '--accent': `hsl(${h} ${S}% ${L}%)`,
     '--accent-2': `hsl(${(h + 35) % 360} ${Math.min(90, S + 5)}% ${Math.min(62, L + 8)}%)`,

@@ -4,7 +4,7 @@ import { toast, ask, openSheet } from '../ui.js';
 import { refresh, showWhatsNew, tabList, TAB_CHOICES, routeInfo, DEFAULT_TABS, MAX_TABS, setTabs } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { SEASONS, detectSeason, applySeason } from '../seasons.js';
-import { THEMES, FONTS, SIZES, RADII, BGS, DENSITY, CARDS, TABSTYLE, HEADS, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS, GLASS_STYLES } from '../design.js';
+import { hexToHsl, hslToHex, customVars, CUSTOM_L, THEMES, FONTS, SIZES, RADII, BGS, DENSITY, CARDS, TABSTYLE, HEADS, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS, GLASS_STYLES } from '../design.js';
 import { setCity, locateMe } from '../services/weather.js';
 import { requestNotifications } from '../services/reminders.js';
 import { STATES } from '../services/holidays.js';
@@ -149,7 +149,7 @@ function designHtml() {
         <div class="preset-row">${Object.entries(PRESETS).map(([k, p]) => `<button data-preset="${k}" style="font-family:${FONTS[p.font][1].replace(/"/g, "'")}"><span class="sws">${THEMES[p.theme].c.map(c => `<i style="background:${c}"></i>`).join('')}</span><b>${esc(p.label)}</b><span class="small muted">${esc(FONTS[p.font][0])} · ${esc(p.cards ? CARDS[p.cards] : RADII[p.radius])}</span></button>`).join('')}</div>
         <div class="meta" style="margin-bottom:6px">Farbe</div>
         <div class="theme-grid">${Object.entries(THEMES).map(([k, t]) => `<button data-dz="theme" data-v="${k}" class="${d.theme === k ? 'on' : ''}"><span class="sw" style="background:linear-gradient(135deg, ${t.c[0]}, ${t.c[1]})"></span>${esc(t.label)}</button>`).join('')}</div>
-        <label class="custom-color ${d.theme === 'custom' ? 'on' : ''}"><input type="color" value="${esc(d.customColor || '#4f5bd5')}" data-ccolor aria-label="Eigene Farbe wählen"><span><b>Eigene Farbe</b><span class="small muted">${d.theme === 'custom' ? 'Aktiv. Tippen zum Ändern.' : 'Jede Farbe, die du magst.'}</span></span></label>
+        <button class="custom-color ${d.theme === 'custom' ? 'on' : ''}" data-cpick><i class="cc-dot" style="background:${esc(d.customColor || '#4f5bd5')}"></i><span><b>Eigene Farbe</b><span class="small muted">${d.theme === 'custom' ? 'Aktiv. Tippen zum Ändern.' : 'Jede Farbe, die du magst.'}</span></span>${icon('right')}</button>
         <div class="field"><span>Hell oder dunkel</span><div class="seg wrap">${[['auto', 'Automatisch'], ['time', 'Nach Uhrzeit'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([k, l]) => `<button data-mode="${k}" class="${s.mode === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
         ${s.mode === 'time' ? `<div class="row nowrap" style="gap:10px;margin:-4px 0 12px"><label class="field" style="flex:1;margin:0"><span>Dunkel ab</span><select data-darkh="darkFrom">${[...Array(24).keys()].map(h => `<option value="${h}" ${(s.darkFrom ?? 20) === h ? 'selected' : ''}>${h}:00 Uhr</option>`).join('')}</select></label><label class="field" style="flex:1;margin:0"><span>Hell ab</span><select data-darkh="darkTo">${[...Array(24).keys()].map(h => `<option value="${h}" ${(s.darkTo ?? 7) === h ? 'selected' : ''}>${h}:00 Uhr</option>`).join('')}</select></label></div>` : ''}
       </div>
@@ -233,8 +233,7 @@ function bind(el) {
   on(el, 'change', '[data-tabbadges]', (e, t) => { state.settings.tabBadges = t.checked; save(); refresh(); });
   on(el, 'change', '[data-darkh]', (e, t) => { s[t.dataset.darkh] = Number(t.value); save(); refresh(); });
   on(el, 'click', '[data-mode]', (e, t) => { s.mode = t.dataset.mode; save(); refresh(); });
-  on(el, 'input', '[data-ccolor]', (e, t) => { const st = state.settings; st.design = { ...designDefaults, ...(st.design || {}), theme: 'custom', customColor: t.value }; applyDesign(); });
-  on(el, 'change', '[data-ccolor]', (e, t) => setDesign({ theme: 'custom', customColor: t.value }));
+  on(el, 'click', '[data-cpick]', () => openColorPicker());
   on(el, 'click', '[data-dz]', (e, t) => { e.preventDefault(); const k = t.dataset.dz, v = t.dataset.v; setDesign(k === 'cards' ? { cards: v, glass: v === 'glass' } : { [k]: v }); });
   // Glas-Regler: beim Ziehen live, beim Loslassen speichern
   on(el, 'input', '[data-gr]', (e, t) => {
@@ -280,4 +279,59 @@ function bind(el) {
     try { importData(await f.text()); toast('Backup importiert'); refresh(); } catch { toast('Datei konnte nicht gelesen werden'); }
   });
   on(el, 'click', '[data-reset]', async () => { if (await ask('Alle Daten auf diesem Gerät werden gelöscht. Mach vorher am besten ein Backup.', { ok: 'Alles löschen', danger: true })) { resetAll(); refresh(); } });
+}
+
+// Eigene Farbe: eigener Farbwähler (statt des System-Pickers, der auf dem iPhone hakt)
+const CC_SWATCHES = ['#e11d48', '#f97316', '#f59e0b', '#84cc16', '#16a34a', '#0d9488', '#0891b2', '#2563eb', '#4f46e5', '#7c3aed', '#c026d3', '#db2777', '#78716c', '#475569'];
+function openColorPicker() {
+  const st = state.settings, before = { ...designDefaults, ...(st.design || {}) };
+  let [h, sat, l] = hexToHsl(/^#[0-9a-f]{6}$/i.test(before.customColor) ? before.customColor : '#4f5bd5');
+  l = Math.min(CUSTOM_L[1], Math.max(CUSTOM_L[0], l)); sat = Math.max(15, sat);
+  let done = false, exact = null; // exakter Farbcode, solange kein Regler bewegt wurde
+  const curHex = () => exact || hslToHex(h, sat, l);
+  const fromHex = v => { const [a, b, c] = hexToHsl(v); h = a; sat = Math.max(15, b); l = Math.min(CUSTOM_L[1], Math.max(CUSTOM_L[0], c)); exact = (sat === b && l === c) ? v.toLowerCase() : null; };
+  if (/^#[0-9a-f]{6}$/i.test(before.customColor)) fromHex(before.customColor);
+  const rng = (k, lbl, min, max, v) => `<label class="rng"><span>${lbl}</span><output data-o="${k}"></output><input type="range" data-cc="${k}" min="${min}" max="${max}" value="${v}"></label>`;
+  openSheet('Eigene Farbe', `
+    <div class="cc-prev"><b>Vorschau</b><div class="row"><span class="cc-btn">Knopf</span><span class="chip">Chip</span><span class="cc-ring"></span></div></div>
+    <div class="cc-sw">${CC_SWATCHES.map(c => `<button data-csw="${c}" style="background:${c}" aria-label="Farbe ${c}"></button>`).join('')}</div>
+    <div class="glass-ctl cc-ctl">
+      ${rng('h', 'Farbton', 0, 359, h)}${rng('s', 'Kräftigkeit', 15, 100, sat)}${rng('l', 'Helligkeit', CUSTOM_L[0], CUSTOM_L[1], l)}
+      <label class="field" style="margin:0"><span>Farbcode</span><input data-chex maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    </div>
+    <div class="row nowrap" style="gap:10px"><button class="btn plain" data-ccancel style="flex:1">Abbrechen</button><button class="btn" data-cok style="flex:1">Übernehmen</button></div>`, {
+    onMount(sh, close) {
+      const $ = q => sh.querySelector(q);
+      const paint = (fromHex) => {
+        const hex = curHex();
+        $('[data-cc="h"]').style.background = `linear-gradient(90deg, ${[0, 60, 120, 180, 240, 300, 360].map(x => `hsl(${x} ${sat}% ${l}%)`).join(',')})`;
+        $('[data-cc="s"]').style.background = `linear-gradient(90deg, hsl(${h} 15% ${l}%), hsl(${h} 100% ${l}%))`;
+        $('[data-cc="l"]').style.background = `linear-gradient(90deg, hsl(${h} ${sat}% ${CUSTOM_L[0]}%), hsl(${h} ${sat}% ${CUSTOM_L[1]}%))`;
+        $('[data-o="h"]').textContent = h + '°'; $('[data-o="s"]').textContent = sat + ' %'; $('[data-o="l"]').textContent = l + ' %';
+        if (!fromHex) $('[data-chex]').value = hex.toUpperCase();
+        sh.querySelectorAll('[data-csw]').forEach(b => b.classList.toggle('on', b.dataset.csw === hex));
+        // live anwenden, ohne die Einstellungen neu aufzubauen
+        const r = document.documentElement; r.dataset.theme = 'custom';
+        for (const [k, v] of Object.entries(customVars(hex))) r.style.setProperty(k, v);
+      };
+      const sync = () => { $('[data-cc="h"]').value = h; $('[data-cc="s"]').value = sat; $('[data-cc="l"]').value = l; };
+      sh.addEventListener('input', e => {
+        const k = e.target.dataset.cc;
+        if (k) { const v = Number(e.target.value); if (k === 'h') h = v; else if (k === 's') sat = v; else l = v; exact = null; paint(); return; }
+        if (e.target.matches('[data-chex]')) {
+          let v = e.target.value.trim(); if (!v.startsWith('#')) v = '#' + v;
+          if (/^#[0-9a-f]{6}$/i.test(v)) { fromHex(v); sync(); paint(true); }
+        }
+      });
+      sh.addEventListener('click', e => {
+        const sw = e.target.closest('[data-csw]');
+        if (sw) { fromHex(sw.dataset.csw); sync(); paint(); return; }
+        if (e.target.closest('[data-cok]')) { done = true; close(); setDesign({ theme: 'custom', customColor: curHex() }); toast('Eigene Farbe übernommen'); }
+        else if (e.target.closest('[data-ccancel]')) close();
+      });
+      paint();
+    },
+    // Ohne „Übernehmen“ zurück zur vorherigen Farbe
+    onClose() { if (!done) applyDesign(); },
+  });
 }
