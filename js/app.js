@@ -354,7 +354,14 @@ setUndoHook(() => { applySeason(); refresh(); });
 
 // Tageswechsel: Ansicht und Saison aktualisieren
 let lastDay = new Date().getDate();
-setInterval(() => { if (state.settings.mode === 'time') applyMode(); const d = new Date().getDate(); if (d !== lastDay) { lastDay = d; applySeason(); refresh(); } }, 60_000);
+const tick = () => { if (state.settings.mode === 'time') applyMode(); const d = new Date().getDate(); if (d !== lastDay) { lastDay = d; applySeason(); refresh(); } };
+setInterval(tick, 60_000);
+// Beim Zurückkehren in die App (iPhone pausiert Timer im Hintergrund) sofort auf neuen Tag prüfen
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(); });
+addEventListener('pageshow', tick);
+// Speichern klappt nicht (Speicher voll): einmal deutlich Bescheid geben
+let saveWarned = false;
+addEventListener('hub:savefail', () => { if (saveWarned) return; saveWarned = true; toast('Speichern hat nicht geklappt: Der Speicher ist voll. Mach bitte ein Backup unter Einstellungen.'); });
 
 // Service Worker + Hinweis auf neue Version
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -380,8 +387,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.20i';
+const APP_VERSION = '2026.12.20j';
 const WHATS_NEW = [
+  ['check', 'green', 'Fehlerjagd', 'Die ganze App wurde auf Fehler durchsucht. Neu abgesichert: Ist der Speicher voll, räumt die App zwischengespeicherte News auf und sagt dir Bescheid, statt still nicht zu speichern. Eine falsche Datei beim Backup-Import wird abgelehnt, ohne deine Daten anzufassen. Nach Mitternacht springt die App beim Öffnen sofort auf den neuen Tag.'],
   ['sparkle', 'green', 'Feinschliff', 'Unten auf jeder Seite ist jetzt genug Platz, damit nichts mehr unter dem Plus-Knopf liegt. Die Winter-Deko liegt ohne Glas-Karten wieder hinter den Karten und mit Glas dezenter davor, so stört sie beim Lesen nicht. Die erste Anime-Kachel wird nicht mehr angeschnitten, und auf der Startseite steht jetzt „Alle News“.'],
   ['tv', 'violet', 'Weggeklickte Animes wiederfinden', 'Unter Anime & Serien → Merkliste siehst du jetzt alle Titel, die du bei den Empfehlungen weggeklickt hast, und kannst sie einzeln oder alle zurückholen. Unter „Für dich“ führt ein Link direkt dorthin. Außerdem heißt „Nachrichten“ jetzt kurz „News“.'],
   ['trend', 'green', 'Screenshot „Seit Kauf“ in € wird richtig gelesen', 'Die Pfeile ▲/▼ von Trade Republic wurden als Ziffer „4“ gelesen, dadurch wurden aus 201,56 € plötzlich 4.201,56 €. Das ist behoben, Logos werden nicht mehr als Name gelesen, und der Einstand wird genau aus Wert minus Gewinn übernommen.'],

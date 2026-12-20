@@ -276,7 +276,7 @@ function bind(el) {
   });
   on(el, 'change', '[data-import]', async (e, t) => {
     const f = t.files[0]; if (!f) return;
-    try { importData(await f.text()); toast('Backup importiert'); refresh(); } catch { toast('Datei konnte nicht gelesen werden'); }
+    try { importData(await f.text()); toast('Backup importiert'); refresh(); } catch (e) { toast(e instanceof SyntaxError || !e?.message ? 'Datei konnte nicht gelesen werden' : e.message); }
   });
   on(el, 'click', '[data-reset]', async () => { if (await ask('Alle Daten auf diesem Gerät werden gelöscht. Mach vorher am besten ein Backup.', { ok: 'Alles löschen', danger: true })) { resetAll(); refresh(); } });
 }

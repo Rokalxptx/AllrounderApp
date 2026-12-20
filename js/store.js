@@ -55,7 +55,14 @@ function writeNow() {
   clearTimeout(saveTimer); saveTimer = null;
   if (!dirty) return; dirty = false;
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
-  catch (e) { console.warn('Speichern fehlgeschlagen', e); }
+  catch (e) {
+    console.warn('Speichern fehlgeschlagen', e);
+    // Meist ist der Speicher voll: zwischengespeicherte Kurse/News sind entbehrlich, dann nochmal versuchen
+    try {
+      const slim = { ...state, stocks: { ...state.stocks, news: [] }, mail: { ...state.mail, messages: (state.mail?.messages || []).slice(0, 30) } };
+      localStorage.setItem(KEY, JSON.stringify(slim));
+    } catch (e2) { if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('hub:savefail')); }
+  }
 }
 const idle = typeof requestIdleCallback === 'function' ? fn => requestIdleCallback(fn, { timeout: 200 }) : fn => fn();
 export function save({ touch = true } = {}) {
@@ -83,7 +90,9 @@ export function exportData() {
 
 export function importData(json) {
   const data = JSON.parse(json);
-  if (typeof data !== 'object' || !data) throw new Error('Ungültige Datei');
+  if (typeof data !== 'object' || !data || Array.isArray(data)) throw new Error('Ungültige Datei');
+  // Muss nach einem Backup dieser App aussehen
+  if (!['todos', 'events', 'settings', 'notes', 'shopping', 'stocks'].some(k => k in data)) throw new Error('Das ist kein Backup dieser App');
   const merged = deepMerge(defaults(), data);
   for (const k of Object.keys(state)) delete state[k];
   Object.assign(state, merged);

@@ -1,6 +1,6 @@
 // Kurzes Börsen-Briefing aus den vorhandenen Kursen, News und deinem Depot
 import { state } from '../store.js';
-import { fmtNum } from '../util.js';
+import { fmtNum, dkey, addDays } from '../util.js';
 import { depot, privacyOn, myEarnings, earnTimeTxt } from './stocks.js';
 
 const sign = n => (n >= 0 ? '+' : '−') + fmtNum(Math.abs(n), Math.abs(n) >= 10 ? 1 : 2);
@@ -56,7 +56,7 @@ export function buildBriefing() {
     : `Dein Depot heute: <b class="${d.day >= 0 ? 'up' : 'down'}">${sign(d.day)} ${d.cur}</b> (${pctTxt(d.dayPct)}). Seit Kauf: <b class="${d.pl >= 0 ? 'up' : 'down'}">${sign(d.pl)} ${d.cur}</b>.` });
 
   // Quartalszahlen deiner Werte heute oder morgen
-  const k0 = new Date().toLocaleDateString('sv-SE'), k1 = new Date(Date.now() + 864e5).toLocaleDateString('sv-SE');
+  const k0 = dkey(new Date()), k1 = dkey(addDays(new Date(), 1));
   const earn = myEarnings(2).filter(e => e.date === k0 || e.date === k1);
   if (earn.length) items.push({ icon: 'calendar', text: `Quartalszahlen: ${earn.slice(0, 4).map(e => `<b>${label(e.sym, Q[e.sym])}</b> ${e.date === k0 ? 'heute' : 'morgen'}${e.time ? ` ${earnTimeTxt(e.time)}` : ''}`).join(', ')}.` });
 
