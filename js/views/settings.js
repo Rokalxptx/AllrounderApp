@@ -4,7 +4,7 @@ import { toast, ask, openSheet } from '../ui.js';
 import { refresh, showWhatsNew, tabList, TAB_CHOICES, routeInfo, DEFAULT_TABS, MAX_TABS, setTabs } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { SEASONS, detectSeason, applySeason } from '../seasons.js';
-import { THEMES, FONTS, SIZES, RADII, BGS, DENSITY, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS, GLASS_STYLES } from '../design.js';
+import { THEMES, FONTS, SIZES, RADII, BGS, DENSITY, CARDS, TABSTYLE, HEADS, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS, GLASS_STYLES } from '../design.js';
 import { setCity, locateMe } from '../services/weather.js';
 import { requestNotifications } from '../services/reminders.js';
 import { STATES } from '../services/holidays.js';
@@ -146,7 +146,7 @@ function designHtml() {
     <div class="grid cols-2" style="gap:6px 20px">
       <div>
         <div class="meta" style="margin-bottom:6px">Schnellauswahl</div>
-        <div class="preset-row">${Object.entries(PRESETS).map(([k, p]) => `<button data-preset="${k}" style="font-family:${FONTS[p.font][1].replace(/"/g, "'")}"><span class="sws">${THEMES[p.theme].c.map(c => `<i style="background:${c}"></i>`).join('')}</span><b>${esc(p.label)}</b><span class="small muted">${esc(FONTS[p.font][0])} · ${esc(RADII[p.radius])}</span></button>`).join('')}</div>
+        <div class="preset-row">${Object.entries(PRESETS).map(([k, p]) => `<button data-preset="${k}" style="font-family:${FONTS[p.font][1].replace(/"/g, "'")}"><span class="sws">${THEMES[p.theme].c.map(c => `<i style="background:${c}"></i>`).join('')}</span><b>${esc(p.label)}</b><span class="small muted">${esc(FONTS[p.font][0])} · ${esc(p.cards ? CARDS[p.cards] : RADII[p.radius])}</span></button>`).join('')}</div>
         <div class="meta" style="margin-bottom:6px">Farbe</div>
         <div class="theme-grid">${Object.entries(THEMES).map(([k, t]) => `<button data-dz="theme" data-v="${k}" class="${d.theme === k ? 'on' : ''}"><span class="sw" style="background:linear-gradient(135deg, ${t.c[0]}, ${t.c[1]})"></span>${esc(t.label)}</button>`).join('')}</div>
         <label class="custom-color ${d.theme === 'custom' ? 'on' : ''}"><input type="color" value="${esc(d.customColor || '#4f5bd5')}" data-ccolor aria-label="Eigene Farbe wählen"><span><b>Eigene Farbe</b><span class="small muted">${d.theme === 'custom' ? 'Aktiv. Tippen zum Ändern.' : 'Jede Farbe, die du magst.'}</span></span></label>
@@ -159,6 +159,9 @@ function designHtml() {
         <div class="field"><span>Ecken</span>${seg('radius', RADII)}</div>
         <div class="field"><span>Hintergrund</span>${seg('bg', BGS)}</div>
         <div class="field"><span>Abstände</span>${seg('density', DENSITY)}</div>
+        <div class="field"><span>Karten</span>${seg('cards', CARDS)}</div>
+        <div class="field"><span>Leiste unten</span>${seg('tabStyle', TABSTYLE)}</div>
+        <div class="field"><span>Überschriften</span>${seg('head', HEADS)}</div>
       </div>
     </div>
     <hr class="sep">
@@ -173,8 +176,7 @@ function designHtml() {
       </div>
       <div>
         <label class="field row nowrap"><input type="checkbox" data-dzc="particles" ${d.particles ? 'checked' : ''}> <span style="margin:0">Schneeflocken und Saison-Deko im Hintergrund</span></label>
-        <label class="field row nowrap"><input type="checkbox" data-dzc="glass" ${d.glass ? 'checked' : ''}> <span style="margin:0">Glas-Optik (matte, durchscheinende Flächen)</span></label>
-        ${d.glass ? `<div class="glass-ctl">
+        ${(d.cards || 'glass') === 'glass' && d.glass !== false ? `<div class="meta" style="margin:4px 0 8px">Glas-Optik</div><div class="glass-ctl">
           <div class="chips" style="margin-bottom:12px">${Object.entries(GLASS_STYLES).map(([k, g]) => `<button type="button" class="chip ${d.glassT === g.glassT && d.glassBlur === g.glassBlur && d.glassGlow === g.glassGlow ? 'on' : ''}" data-gstyle="${k}">${g.label}</button>`).join('')}</div>
           ${[['glassT', 'Durchsichtigkeit', 0, 85, '%'], ['glassBlur', 'Unschärfe', 0, 40, ' px'], ['glassGlow', 'Farbschimmer im Hintergrund', 0, 200, '%']].map(([k, l, lo, hi, u]) => `<label class="rng"><span>${l}</span><output data-gout="${k}">${d[k]}${u}</output><input type="range" min="${lo}" max="${hi}" step="1" value="${d[k]}" data-gr="${k}" data-unit="${u}" aria-label="${l}"></label>`).join('')}
         </div>` : ''}
@@ -233,7 +235,7 @@ function bind(el) {
   on(el, 'click', '[data-mode]', (e, t) => { s.mode = t.dataset.mode; save(); refresh(); });
   on(el, 'input', '[data-ccolor]', (e, t) => { const st = state.settings; st.design = { ...designDefaults, ...(st.design || {}), theme: 'custom', customColor: t.value }; applyDesign(); });
   on(el, 'change', '[data-ccolor]', (e, t) => setDesign({ theme: 'custom', customColor: t.value }));
-  on(el, 'click', '[data-dz]', (e, t) => { e.preventDefault(); setDesign({ [t.dataset.dz]: t.dataset.v }); });
+  on(el, 'click', '[data-dz]', (e, t) => { e.preventDefault(); const k = t.dataset.dz, v = t.dataset.v; setDesign(k === 'cards' ? { cards: v, glass: v === 'glass' } : { [k]: v }); });
   // Glas-Regler: beim Ziehen live, beim Loslassen speichern
   on(el, 'input', '[data-gr]', (e, t) => {
     const s = state.settings; s.design = { ...designDefaults, ...(s.design || {}), [t.dataset.gr]: Number(t.value) };
@@ -243,7 +245,7 @@ function bind(el) {
   on(el, 'change', '[data-gr]', () => save({ touch: false }));
   on(el, 'click', '[data-gstyle]', (e, t) => { const { label, ...g } = GLASS_STYLES[t.dataset.gstyle]; setDesign(g); });
   on(el, 'change', '[data-dzc]', (e, t) => setDesign({ [t.dataset.dzc]: t.checked }));
-  on(el, 'click', '[data-preset]', (e, t) => { const { label, ...p } = PRESETS[t.dataset.preset]; setDesign(p); toast(`Stil „${label}“ übernommen`); });
+  on(el, 'click', '[data-preset]', (e, t) => { const { label, ...p } = PRESETS[t.dataset.preset]; setDesign({ cards: 'glass', tabStyle: 'float', particles: true, ...p, glass: (p.cards || 'glass') === 'glass' }); toast(`Stil „${label}“ übernommen`); });
   on(el, 'click', '[data-dreset]', () => { setDesign({ ...designDefaults }); toast('Design zurückgesetzt'); });
   on(el, 'click', '[data-whatsnew]', () => showWhatsNew());
   on(el, 'click', '[data-tabs]', editTabs);

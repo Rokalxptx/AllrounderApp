@@ -25,6 +25,7 @@ function stats(endOffset) {
   return { days, keys, todos, protein, water, habits, events, trainings, spend, study, focus };
 }
 
+const hm = m => m >= 60 ? `${Math.floor(m / 60)} Std.${m % 60 ? ` ${m % 60} Min.` : ''}` : `${m} Min.`;
 const sum = a => a.reduce((x, y) => x + y, 0);
 
 function bars(vals, goal, unit, tone) {
@@ -44,7 +45,6 @@ function buildLines(s, prev) {
   if (goalDays) lines.push(`An <b>${goalDays} von 7 Tagen</b> hast du dein Proteinziel erreicht.`);
   if (best?.n) lines.push(`Am besten lief „${esc(best.h.name)}“ mit <b>${best.n} von 7 Tagen</b>.`);
   const stu = sum(s.study), stuPrev = sum(prev.study);
-  const hm = m => m >= 60 ? `${Math.floor(m / 60)} Std.${m % 60 ? ` ${m % 60} Min.` : ''}` : `${m} Min.`;
   if (stu) lines.push(`Du hast <b>${hm(stu)}</b> gelernt${stuPrev ? (stu >= stuPrev ? ', mehr als in der Woche davor' : ', weniger als in der Woche davor') : ''}.`);
   if (s.focus) lines.push(`<b>${s.focus} Fokus-Runde${s.focus === 1 ? '' : 'n'}</b> mit dem Timer.`);
   const sp = sum(s.spend), spPrev = sum(prev.spend);

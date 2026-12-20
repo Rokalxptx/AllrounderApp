@@ -10,12 +10,19 @@ export const THEMES = {
   lavendel: { label: 'Lavendel', c: ['#7c3aed', '#c084fc'] },
   gold: { label: 'Gold', c: ['#b7791f', '#d97706'] },
   graphit: { label: 'Graphit', c: ['#2b2f36', '#64748b'] },
+  kirsche: { label: 'Kirsche', c: ['#dc2626', '#f43f5e'] },
+  mitternacht: { label: 'Mitternacht', c: ['#1e3a8a', '#6366f1'] },
+  mint: { label: 'Mint', c: ['#059669', '#2dd4bf'] },
+  abendrot: { label: 'Abendrot', c: ['#ea580c', '#db2777'] },
 };
 export const FONTS = { inter: ['Modern', 'Inter, sans-serif'], system: ['System', '-apple-system, "Segoe UI", sans-serif'], rounded: ['Rund', 'ui-rounded, "SF Pro Rounded", Nunito, sans-serif'], serif: ['Klassisch', 'ui-serif, "New York", Georgia, serif'] };
 export const SIZES = { s: 'Klein', m: 'Normal', l: 'Groß', xl: 'Sehr groß' };
 export const RADII = { round: 'Rund', soft: 'Weich', sharp: 'Eckig' };
-export const BGS = { plain: 'Schlicht', tint: 'Getönt', gradient: 'Verlauf' };
+export const BGS = { plain: 'Schlicht', tint: 'Getönt', gradient: 'Verlauf', aurora: 'Polarlicht', oled: 'Tiefschwarz' };
 export const DENSITY = { normal: 'Luftig', compact: 'Kompakt' };
+export const CARDS = { glass: 'Glas', solid: 'Matt', outline: 'Umriss', float: 'Schwebend' };
+export const TABSTYLE = { float: 'Schwebend', classic: 'Klassisch', icons: 'Nur Symbole' };
+export const HEADS = { large: 'Groß', compact: 'Kompakt' };
 
 // Schnellauswahl: fertige Stile
 export const PRESETS = {
@@ -24,9 +31,12 @@ export const PRESETS = {
   verspielt: { label: 'Verspielt', theme: 'beere', font: 'rounded', radius: 'round', bg: 'gradient' },
   elegant: { label: 'Elegant', theme: 'graphit', font: 'serif', radius: 'sharp', bg: 'plain' },
   meer: { label: 'Meer', theme: 'ozean', font: 'rounded', radius: 'round', bg: 'gradient' },
+  flink: { label: 'Flink', theme: 'mitternacht', font: 'system', radius: 'soft', bg: 'plain', cards: 'solid', particles: false },
+  nacht: { label: 'Nacht', theme: 'kirsche', font: 'inter', radius: 'round', bg: 'oled', cards: 'outline', tabStyle: 'icons' },
+  polar: { label: 'Polarlicht', theme: 'mint', font: 'rounded', radius: 'round', bg: 'aurora', cards: 'glass' },
 };
 
-export const designDefaults = { theme: 'standard', font: 'inter', textSize: 'm', radius: 'round', bg: 'plain', density: 'normal', motion: true, particles: true, glass: true, glassT: 42, glassBlur: 22, glassGlow: 100, customColor: '#4f5bd5' };
+export const designDefaults = { theme: 'standard', font: 'inter', textSize: 'm', radius: 'round', bg: 'plain', density: 'normal', motion: true, particles: true, glass: true, cards: 'glass', tabStyle: 'float', head: 'large', glassT: 42, glassBlur: 22, glassGlow: 100, customColor: '#4f5bd5' };
 export const GLASS_DEFAULTS = { glassT: 42, glassBlur: 22, glassGlow: 100 };
 export const GLASS_STYLES = {
   standard: { label: 'Standard', ...GLASS_DEFAULTS },
@@ -52,7 +62,12 @@ export function applyDesign() {
   set('bg', d.bg, 'plain');
   set('density', d.density, 'normal');
   set('motion', d.motion ? 'on' : 'off', 'on');
-  r.dataset.glass = d.glass ? 'on' : 'off';
+  // Karten-Stil: „Glas“ nutzt die Glas-Optik, die anderen kommen ohne Unschärfe aus (schneller)
+  const cards = d.glass === false && d.cards === 'glass' ? 'solid' : (d.cards || 'glass');
+  r.dataset.glass = cards === 'glass' ? 'on' : 'off';
+  set('cards', cards, 'glass');
+  set('tabs', d.tabStyle || 'float', 'float');
+  set('head', d.head || 'large', 'large');
   // Glas-Regler: Durchsichtigkeit, Unschärfe, Farbschimmer
   const num = (v, lo, hi, def) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; };
   const op = 100 - num(d.glassT, 0, 85, 42);

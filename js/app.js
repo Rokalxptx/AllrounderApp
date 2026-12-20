@@ -380,8 +380,10 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.20c';
+const APP_VERSION = '2026.12.20d';
 const WHATS_NEW = [
+  ['sparkle', 'violet', 'Neue Design-Möglichkeiten', 'Unter Einstellungen → Design: Karten als Glas, Matt, Umriss oder Schwebend. Die Leiste unten schwebend, klassisch oder nur mit Symbolen. Kompakte Überschriften, die Farben Kirsche, Mitternacht, Mint und Abendrot, die Hintergründe Polarlicht und Tiefschwarz sowie die fertigen Stile Flink, Nacht und Polarlicht.'],
+  ['sparkle', 'green', 'Flüssiger', 'Der Glas-Hintergrund steht jetzt still, damit das iPhone die Glasflächen nicht ständig neu berechnen muss. Die Deko fällt vor den Karten, und weiter unten liegende Karten werden erst gezeichnet, wenn du hinscrollst. Am schnellsten läuft es mit den Karten „Matt“ oder dem Stil „Flink“.'],
   ['sparkle', 'violet', 'Treffendere Anime-Tipps', 'Die Empfehlungen achten jetzt stärker auf besondere Merkmale statt nur auf Genres, berücksichtigen deine persönliche Durchschnittsnote und lernen auch aus „Nicht interessiert“. Filme, OVAs und spätere Staffeln von Reihen, die du nicht kennst, tauchen nicht mehr auf. Neue Filter: Serien, Filme, Kurz, Läuft gerade, Top bewertet.'],
   ['tv', 'violet', 'Anime: Staffeln zusammen, Farben, schneller', 'Mehrere Staffeln einer Reihe (z. B. Attack on Titan 1–4) erscheinen unter „Gesehen“ als ein Anime mit Ø-Note und Staffel-Übersicht. Nach einer Bewertung fragt „Schnell bewerten“ direkt nach der nächsten Staffel. Bewertungen sind farbig: 1–3 rot, 4–6 gelb, 7–9 grün, 10 blau. Die Seite reagiert spürbar schneller.'],
   ['tv', 'violet', 'Anime & Serien', 'Neu unter „Mehr“: Tausende Animes und Serien. Bewerte, was du gesehen hast (am schnellsten mit „Schnell bewerten“), und die App schlägt dir passende Titel vor, inklusive Fortsetzungen. Mit Merkliste, Suche und Stöbern nach Genre.'],

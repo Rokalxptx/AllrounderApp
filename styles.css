@@ -1288,3 +1288,59 @@ b.good { color: var(--good); } b.mid { color: var(--warn); } b.bad { color: var(
 .md-seasons span.lo { background: rgba(229,72,77,.16); color: #e5484d; } .md-seasons span.mid { background: rgba(229,165,10,.18); color: #d99a00; } .md-seasons span.hi { background: rgba(48,164,108,.16); color: #30a46c; } .md-seasons span.top { background: rgba(47,124,246,.16); color: #2f7cf6; }
 .rt-lo { color: #e5484d; } .rt-mid { color: #d99a00; } .rt-hi { color: #30a46c; } .rt-top { color: #2f7cf6; }
 .md-forf { margin-bottom: 10px; }
+
+/* ================= Neue Design-Möglichkeiten (2026-12-20) ================= */
+/* Hintergrund: Polarlicht (farbige Schleier, ohne Animation) */
+:root[data-bg="aurora"] body {
+  background:
+    radial-gradient(60vmax 40vmax at 85% -5%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%),
+    radial-gradient(50vmax 45vmax at -10% 35%, color-mix(in srgb, var(--accent-2) 26%, transparent), transparent 70%),
+    radial-gradient(55vmax 40vmax at 60% 105%, color-mix(in srgb, #22d3ee 18%, transparent), transparent 70%),
+    var(--bg);
+}
+/* Hintergrund: Tiefschwarz (spart Akku auf OLED-iPhones im Dunkelmodus) */
+:root[data-mode="dark"][data-bg="oled"] { --bg: #000; --bg-2: #0d0d0f; --card: #0b0b0d; }
+:root[data-mode="dark"][data-bg="oled"][data-glass="on"] body::before { opacity: .45; }
+:root[data-mode="light"][data-bg="oled"] { --bg: #fff; --bg-2: #f3f4f6; }
+
+/* Karten: Matt, Umriss, Schwebend (ohne Unschärfe = flüssiger) */
+:root[data-cards="solid"] .card { background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.05); border: 1px solid var(--line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-cards="outline"] .card, :root[data-cards="outline"] .tile, :root[data-cards="outline"] .quick-actions button {
+  background: transparent; box-shadow: none; border: 1.5px solid color-mix(in srgb, var(--text) 14%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-cards="float"] .card { background: var(--card); border: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: 0 14px 34px -12px color-mix(in srgb, var(--accent) 22%, rgba(0,0,0,.25)), 0 2px 6px rgba(0,0,0,.06); }
+:root[data-mode="dark"][data-cards="float"] .card { background: color-mix(in srgb, var(--card) 92%, var(--accent)); box-shadow: 0 16px 36px -14px rgba(0,0,0,.7); }
+
+/* Leiste unten: Klassisch (über die ganze Breite) und Nur Symbole */
+@media (max-width: 899px) {
+  :root[data-tabs="classic"] .tabbar { left: 0; right: 0; bottom: 0; border-radius: 0; border-width: 1px 0 0; padding: 5px 4px calc(5px + var(--safe-b)); box-shadow: none; }
+  :root[data-tabs="classic"] .tabbar a.active { background: none; }
+  :root[data-tabs="classic"] .fab { bottom: calc(76px + var(--safe-b)); }
+  :root[data-tabs="icons"] .tabbar a { font-size: 0; gap: 0; padding: 11px 0; }
+  :root[data-tabs="icons"] .tabbar a .i { width: 25px; height: 25px; }
+  :root[data-tabs="icons"] .tabbar .tab-badge { font-size: 10px; }
+  :root[data-tabs="icons"] .fab { bottom: calc(80px + var(--safe-b)); }
+}
+
+/* Überschriften kompakt */
+:root[data-head="compact"] h1 { font-size: 23px; letter-spacing: -.02em; }
+:root[data-head="compact"] .page-head { margin-bottom: 10px; gap: 8px; }
+:root[data-head="compact"] .page-head .sub { font-size: 13px; }
+
+/* ================= Flüssiger ================= */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+/* Der Farbhintergrund hinter dem Glas bewegt sich nicht mehr: sonst muss jede Glasfläche in jedem Bild neu weichgezeichnet werden */
+:root[data-glass="on"] body::before { animation: none !important; will-change: auto; }
+/* Saison-Deko vor den Karten statt dahinter: Glas muss dann nicht ständig neu berechnet werden */
+#season-layer { z-index: 15; }
+#season-layer .p { opacity: .55; }
+:root[data-bg="gradient"] body { background-attachment: scroll; }
+/* neue Farbthemen */
+:root[data-theme="kirsche"] { --accent: #dc2626; --accent-2: #f43f5e; --accent-soft: rgba(220,38,38,.11); --hero: #220b0d; }
+:root[data-theme="mitternacht"] { --accent: #1e3a8a; --accent-2: #6366f1; --accent-soft: rgba(30,58,138,.11); --hero: #0b1024; }
+:root[data-theme="mint"] { --accent: #059669; --accent-2: #2dd4bf; --accent-soft: rgba(5,150,105,.11); --hero: #06201a; }
+:root[data-theme="abendrot"] { --accent: #ea580c; --accent-2: #db2777; --accent-soft: rgba(234,88,12,.11); --hero: #24100a; }
+:root[data-mode="dark"][data-theme="kirsche"] { --accent: #f04848; --accent-soft: rgba(240,72,72,.16); }
+:root[data-mode="dark"][data-theme="mitternacht"] { --accent: #6d83f2; --accent-2: #8b8ff8; --accent-soft: rgba(109,131,242,.16); }
+:root[data-mode="dark"][data-theme="mint"] { --accent: #2fc98f; --accent-soft: rgba(47,201,143,.15); }
+:root[data-mode="dark"][data-theme="abendrot"] { --accent: #fb7a3c; --accent-soft: rgba(251,122,60,.16); }
