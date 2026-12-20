@@ -6,17 +6,19 @@ import { refresh } from '../app.js';
 import { icon } from '../icons.js';
 import {
   KINDS, M, loadDb, dbNow, byKey, genreNames, tagNames, rate, unrate, toggleList, hide, unhide, seenOf, recommend, reason, similar,
-  quickQueue, skipQuick, isLater, search, details, stats, ratedList, RATE_LABEL, STATUS,
+  quickQueue, skipQuick, isLater, chainOf, groupedRated, search, details, stats, ratedList, RATE_LABEL, STATUS,
 } from '../services/media.js';
 
 const TABS = [['for', 'Für dich'], ['seen', 'Gesehen'], ['list', 'Merkliste'], ['browse', 'Entdecken']];
 const FACES = [[2, '😖', 'Schlecht'], [4, '😕', 'Mäh'], [6, '🙂', 'Okay'], [8, '😀', 'Gut'], [10, '🤩', 'Top']];
 let viewEl = null, browse = { g: null, sort: 'pop', n: 60 }, seenSort = 'date', q = '';
 
+// Farben der Bewertung: 1–3 rot, 4–6 gelb, 7–9 grün, 10 blau
+const rc = r => (r == null ? '' : r >= 10 ? 'top' : r >= 7 ? 'hi' : r >= 4 ? 'mid' : 'lo');
 const kind = () => (M().kind === 's' ? 's' : 'a');
 const metaLine = x => [x.f && x.k === 'a' ? x.f : x.ty, x.y ? (x.ye && x.ye !== x.y ? `${x.y}–${x.ye}` : x.st === 1 ? `seit ${x.y}` : x.y) : '', x.e ? `${x.e} Folgen` : '', x.k === 'a' ? x.sd : x.n].filter(Boolean).join(' · ');
 const scoreBadge = x => (x.s ? `<span class="md-score">${icon('star', 11)} ${fmtNum(x.s / 10, 1)}</span>` : '');
-const myBadge = x => { const s = seenOf(x.key); return s ? `<span class="md-mine ${s.st} ${s.r != null && s.r <= 4 ? 'lo' : s.r != null && s.r <= 6 ? 'mid' : ''}">${s.st === 'dropped' ? '✕' : s.r != null ? s.r : '✓'}</span>` : M().list.includes(x.key) ? `<span class="md-mine list">${icon('pinned', 11)}</span>` : ''; };
+const myBadge = x => { const s = seenOf(x.key); return s ? `<span class="md-mine ${s.st} ${rc(s.r)}">${s.st === 'dropped' ? '✕' : s.r != null ? s.r : '✓'}</span>` : M().list.includes(x.key) ? `<span class="md-mine list">${icon('pinned', 11)}</span>` : ''; };
 const cover = (x, cls = '') => `<div class="md-cover ${cls}" style="--c:${esc(x.col || '#2a2f3a')}">${x.img ? `<img src="${esc(x.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>`;
 const card = (x, extra = '') => `<button type="button" class="md-card" data-md="${x.key}" aria-label="${esc(x.t)}">${cover(x)}${myBadge(x)}${extra}<b class="md-t">${esc(x.t)}</b><span class="md-m">${esc(x.y || '')}${x.s ? ` · ★ ${fmtNum(x.s / 10, 1)}` : ''}</span></button>`;
 const row = (title, items, more = '') => (items.length ? `<section class="md-row"><div class="md-row-h"><h3>${title}</h3>${more}</div><div class="md-scroll">${items.map(x => card(x)).join('')}</div></section>` : '');
@@ -83,14 +85,25 @@ const listRow = (x, extra = '') => `<li class="md-li" data-md="${x.key}" role="b
 // ---------- Gesehen ----------
 function seenHtml(k) {
   const st = stats(k), L = KINDS[k];
-  let r = ratedList(k);
-  if (!r.length) return `<section class="card"><div class="empty empty-cta">Noch nichts bewertet. Such oben nach einem Titel oder bewerte mehrere am Stück.<button class="btn ghost sm" data-quick>Schnell bewerten</button></div></section>`;
-  r = r.sort(seenSort === 'rating' ? (a, b) => (b.s.r ?? -1) - (a.s.r ?? -1) : seenSort === 'az' ? (a, b) => a.x.t.localeCompare(b.x.t) : (a, b) => (b.s.d || '').localeCompare(a.s.d || ''));
-  return `<div class="md-stats"><div><b>${st.n}</b><span>${L.plural}</span></div><div><b>${st.avg != null ? fmtNum(st.avg, 1) : '–'}</b><span>Ø Bewertung</span></div><div><b>${fmtNum(st.hours, 0)}</b><span>Stunden ca.</span></div></div>
+  let G = groupedRated(k);
+  if (!G.length) return `<section class="card"><div class="empty empty-cta">Noch nichts bewertet. Such oben nach einem Titel oder bewerte mehrere am Stück.<button class="btn ghost sm" data-quick>Schnell bewerten</button></div></section>`;
+  G = G.sort(seenSort === 'rating' ? (a, b) => (b.avg ?? -1) - (a.avg ?? -1) : seenSort === 'az' ? (a, b) => a.root.t.localeCompare(b.root.t) : (a, b) => b.d.localeCompare(a.d));
+  return `<div class="md-stats"><div><b>${st.n}</b><span>${L.plural}${st.seasons > st.n ? ` · ${st.seasons} Staffeln` : ''}</span></div><div><b>${st.avg != null ? fmtNum(st.avg, 1) : '–'}</b><span>Ø Bewertung</span></div><div><b>${fmtNum(st.hours, 0)}</b><span>Stunden ca.</span></div></div>
     ${st.topG.length ? `<p class="small muted" style="margin:10px 2px 0">Deine Lieblingsgenres: <b>${st.topG.map(esc).join(', ')}</b></p>` : ''}
     <div class="row" style="justify-content:space-between;align-items:center;margin:14px 0 8px"><button class="btn ghost sm" data-quick>${icon('sparkle', 15)} Schnell bewerten</button>
-      <div class="seg sm">${[['date', 'Neu'], ['rating', 'Note'], ['az', 'A–Z']].map(([s, l]) => `<button data-msort="${s}" class="${seenSort === s ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-    <ul class="md-list">${r.map(({ x, s }) => listRow(x, `<span class="md-stars" aria-label="${s.r != null ? `${s.r} von 10` : ''}">${s.r != null ? `${stars(s.r)} <b>${s.r}</b> ${esc(RATE_LABEL[s.r])}` : ''}</span>${s.st !== 'done' ? `<span class="chip ${s.st === 'dropped' ? 'red' : 'amber'}">${STATUS[s.st]}</span>` : ''}`)).join('')}</ul>`;
+      <div class="seg sm">${[['date', 'Neu'], ['rating', 'Note'], ['az', 'A–Z']].map(([s2, l]) => `<button data-msort="${s2}" class="${seenSort === s2 ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <ul class="md-list">${G.map(groupRow).join('')}</ul>`;
+}
+// ein Eintrag je Reihe: bei mehreren Staffeln Ø-Bewertung und die einzelnen Staffeln als Punkte
+function groupRow(g) {
+  const x = g.root, multi = g.entries.length > 1 || g.chain.length > 1;
+  const r = g.avg != null ? Math.round(g.avg * 10) / 10 : null, rr = r != null ? Math.round(r) : null;
+  const meta = multi ? [x.k === 'a' ? x.sd : x.n, `${g.entries.length}${g.chain.length > g.entries.length ? ` von ${g.chain.length}` : ''} Staffeln`, g.eps ? `${g.eps} Folgen` : ''].filter(Boolean).join(' · ') : metaLine(g.entries[0].x);
+  const badge = `<span class="md-mine ${g.st} ${rc(rr)}">${g.st === 'dropped' ? '✕' : r != null ? fmtNum(r, Number.isInteger(r) ? 0 : 1) : '✓'}</span>`;
+  const seasons = multi ? `<div class="md-seasons">${g.chain.map((c, i) => { const s2 = g.entries.find(e => e.x.i === c.i)?.s; return `<span class="${s2 ? (s2.r != null ? rc(s2.r) : 'ok') : ''}" title="${esc(c.t)}">S${i + 1}${s2?.r != null ? ` ${s2.r}` : s2 ? ' ✓' : ''}</span>`; }).join('')}</div>` : '';
+  const status = g.st !== 'done' ? `<span class="chip ${g.st === 'dropped' ? 'red' : 'amber'}">${STATUS[g.st]}</span>` : '';
+  return `<li class="md-li" data-md="${(multi ? x : g.entries[0].x).key}" role="button" tabindex="0">${cover(x, 'sm')}<div class="grow"><b>${esc(x.t)}</b><span class="small muted">${esc(meta)}</span>
+    <div class="md-li-x">${r != null ? `<span class="md-stars">${stars(r)} <b class="rt-${rc(rr)}">${fmtNum(r, Number.isInteger(r) ? 0 : 1)}</b> ${esc(RATE_LABEL[rr])}${multi ? ' <span class="muted">Ø</span>' : ''}</span>` : ''}${status}</div>${seasons}</div>${badge}</li>`;
 }
 const stars = r => { const n = r / 2; return `<span class="st5">${[0, 1, 2, 3, 4].map(i => `<i class="${n >= i + 1 ? 'f' : n >= i + 0.5 ? 'h' : ''}"></i>`).join('')}</span>`; };
 
@@ -133,11 +146,12 @@ export function openDetail(key) {
         ${x.r ? `<div class="small muted">${esc(x.r)}</div>` : ''}
         <div class="md-d-score">${x.s ? `${icon('star', 15)} <b>${fmtNum(x.s / 10, 1)}</b><span class="muted small">/10 Community</span>` : ''}</div>
         <div class="md-genres">${g.map(t => `<span>${esc(t)}</span>`).join('')}</div></div></div>
-      <div class="md-d-rate"><div class="small muted">${s?.r != null ? `Deine Bewertung: <b>${s.r}/10 · ${RATE_LABEL[s.r]}</b>` : 'Wie fandest du es?'}</div>
-        <div class="md-ten" role="radiogroup" aria-label="Bewertung 1 bis 10">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button type="button" data-mr="${n}" class="${s?.r === n ? 'on' : ''} ${n <= 4 ? 'lo' : n <= 6 ? 'mid' : 'hi'}" role="radio" aria-checked="${s?.r === n}">${n}</button>`).join('')}</div>
+      <div class="md-d-rate"><div class="small muted">${s?.r != null ? `Deine Bewertung: <b class="rt-${rc(s.r)}">${s.r}/10 · ${RATE_LABEL[s.r]}</b>` : 'Wie fandest du es?'}</div>
+        <div class="md-ten" role="radiogroup" aria-label="Bewertung 1 bis 10">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button type="button" data-mr="${n}" class="${s?.r === n ? 'on' : ''} ${rc(n)}" role="radio" aria-checked="${s?.r === n}">${n}</button>`).join('')}</div>
         <div class="md-d-st">${Object.entries(STATUS).map(([k2, l]) => `<button type="button" class="chip ${s?.st === k2 ? 'on' : ''}" data-mst="${k2}">${l}</button>`).join('')}</div></div>
       <div class="row" style="gap:8px;margin:12px 0"><button type="button" class="btn ${inList ? 'plain' : ''} grow" data-mdlist>${icon(inList ? 'check' : 'plus', 15)} ${inList ? 'Auf der Merkliste' : 'Merken'}</button>
         ${s ? '<button type="button" class="btn plain" data-mdunrate>Bewertung löschen</button>' : '<button type="button" class="btn plain" data-mdhide>Nicht interessiert</button>'}</div>
+      ${seasonsHtml(x)}
       <div class="md-desc small" id="md-desc"><div class="skel" style="height:60px;border-radius:10px"></div></div>
       ${tg.length ? `<div class="md-tags small muted">${tg.map(esc).join(' · ')}</div>` : ''}
       <div id="md-sim"></div>
@@ -159,7 +173,7 @@ export function openDetail(key) {
         const sb = sh.querySelector('#md-sim');
         if (sb) sb.innerHTML = sim.length ? `<section class="md-row"><div class="md-row-h"><h3>Ähnlich</h3></div><div class="md-scroll">${sim.map(y => card(y)).join('')}</div></section>` : '';
       };
-      const redraw = () => { const y = sh.scrollTop; wrap.innerHTML = body(); fill(); sh.scrollTop = y; refreshBg(); };
+      const redraw = () => { const y = sh.scrollTop; wrap.innerHTML = body(); fill(); sh.scrollTop = y; };
       fill();
       sh.addEventListener('click', e => {
         const t = e.target;
@@ -169,13 +183,20 @@ export function openDetail(key) {
         if (t.closest('[data-mdunrate]')) { const prev = seenOf(x.key); unrate(x.key); redraw(); toast('Bewertung gelöscht', { action: 'Rückgängig', onAction: () => { M().seen[x.key] = prev; save(); refreshBg(); } }); return; }
         if (t.closest('[data-mdhide]')) { hide(x.key); close(); refreshBg(); toast('Wird nicht mehr vorgeschlagen', { action: 'Rückgängig', onAction: () => { unhide(x.key); refreshBg(); } }); return; }
         if (t.closest('[data-mdmore]')) { sh.querySelector('.md-desc-t')?.classList.add('open'); t.closest('[data-mdmore]').remove(); return; }
-        const c = t.closest('[data-md]'); if (c) { close(); setTimeout(() => openDetail(c.dataset.md), 60); }
+        const same = t.closest('[data-mrsame]'); if (same) { const my = seenOf(x.key); rate(same.dataset.mrsame, my?.r ?? null, my?.st === 'dropped' ? 'done' : my?.st); redraw(); return; }
+        const c = t.closest('[data-md]'); if (c && c.dataset.md !== x.key) { close(); setTimeout(() => openDetail(c.dataset.md), 60); }
       });
     },
     onClose: () => refreshBg(),
   });
 }
 const refreshBg = () => { if (viewEl?.isConnected) refresh(); };
+
+function seasonsHtml(x) {
+  if (x.k !== 'a') return '';
+  const ch = chainOf(x); if (ch.length < 2) return '';
+  return `<div class="md-chain"><div class="small muted">Alle Staffeln (${ch.length}) · zusammen als ein Anime gezählt</div><ul>${ch.map((c, i) => { const s = seenOf(c.key); return `<li class="${c.i === x.i ? 'cur' : ''}" data-md="${c.key}" role="button" tabindex="0"><span class="md-sn">${i + 1}</span><div class="grow"><b>${esc(c.t)}</b><span class="small muted">${esc([c.y, c.e ? `${c.e} Folgen` : ''].filter(Boolean).join(' · '))}</span></div>${s ? `<span class="md-mine ${s.st} ${rc(s.r)}">${s.st === 'dropped' ? '✕' : s.r ?? '✓'}</span>` : `<button type="button" class="btn plain sm" data-mrsame="${c.key}">${seenOf(x.key)?.r != null ? `Auch ${seenOf(x.key).r}` : 'Gesehen'}</button>`}</li>`; }).join('')}</ul></div>`;
+}
 
 // ---------- Schnell bewerten ----------
 function quickRate() {
@@ -185,8 +206,8 @@ function quickRate() {
     if (!x) return `<div class="empty">Fertig für den Moment. ${n ? `Du hast ${n} bewertet.` : ''}</div><button class="btn" data-close style="width:100%">Zu meinen Tipps</button>`;
     return `<div class="md-qr" data-swipe>
       <div class="md-qr-card">${cover(x, 'xl')}<div class="md-qr-t"><b>${esc(x.t)}</b><span class="small muted">${esc(metaLine(x))}</span><div class="md-genres">${genreNames(x).slice(0, 3).map(t => `<span>${esc(t)}</span>`).join('')}</div></div></div>
-      <p class="small muted" style="text-align:center;margin:10px 0 6px">Gesehen? Wie fandest du es?</p>
-      <div class="md-faces">${FACES.map(([v, e, l]) => `<button type="button" data-qr="${v}" aria-label="${l}"><span>${e}</span><small>${l}</small></button>`).join('')}</div>
+      <p class="small muted" style="text-align:center;margin:10px 0 6px">${x._next ? '<b>Nächste Staffel.</b> Auch gesehen?' : 'Gesehen? Wie fandest du es?'}</p>
+      <div class="md-faces">${FACES.map(([v, e, l]) => `<button type="button" data-qr="${v}" aria-label="${l}"><span>${e}</span><small class="rt-${rc(v)}">${l}</small></button>`).join('')}</div>
       <div class="md-qr-act"><button type="button" class="btn plain" data-qlist>${icon('plus', 15)} Merken</button><button type="button" class="btn ghost grow" data-qskip>Nicht gesehen</button></div>
       <p class="small muted" style="text-align:center;margin:8px 0 0">${n ? `${n} bewertet · ` : ''}Genauer (1–10) bewertest du in der Detailansicht.</p></div>`;
   };
@@ -197,7 +218,13 @@ function quickRate() {
       wrap.addEventListener('click', e => {
         const x = queue[0]; if (!x) return;
         const f = e.target.closest('[data-qr]');
-        if (f) { rate(x.key, Number(f.dataset.qr)); n++; navigator.vibrate?.(6); next(); return; }
+        if (f) {
+          rate(x.key, Number(f.dataset.qr)); n++; navigator.vibrate?.(6);
+          // gleich die nächste Staffel fragen
+          const nx = x.seq && byKey(x.k + x.seq);
+          if (nx && isLater(nx) && nx.pre === x.i && !seenOf(nx.key)) { queue.splice(1, 0, nx); nx._next = true; }
+          next(); return;
+        }
         if (e.target.closest('[data-qskip]')) { skipQuick(x.key); next(); return; }
         if (e.target.closest('[data-qlist]')) { toggleList(x.key); skipQuick(x.key); toast('Gemerkt'); next(); }
       });

@@ -380,8 +380,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.20a';
+const APP_VERSION = '2026.12.20b';
 const WHATS_NEW = [
+  ['tv', 'violet', 'Anime: Staffeln zusammen, Farben, schneller', 'Mehrere Staffeln einer Reihe (z. B. Attack on Titan 1–4) erscheinen unter „Gesehen“ als ein Anime mit Ø-Note und Staffel-Übersicht. Nach einer Bewertung fragt „Schnell bewerten“ direkt nach der nächsten Staffel. Bewertungen sind farbig: 1–3 rot, 4–6 gelb, 7–9 grün, 10 blau. Die Seite reagiert spürbar schneller.'],
   ['tv', 'violet', 'Anime & Serien', 'Neu unter „Mehr“: Tausende Animes und Serien. Bewerte, was du gesehen hast (am schnellsten mit „Schnell bewerten“), und die App schlägt dir passende Titel vor, inklusive Fortsetzungen. Mit Merkliste, Suche und Stöbern nach Genre.'],
   ['target', 'green', 'Depot-Check: deine Note von 1 bis 100', 'Unter Aktien → Überblick bewertet die App dein Depot nach festen Regeln: Streuung, Klumpenrisiko, Branchen- und Ländermix, Schwankung, Kosten, Entwicklung und Dividende. Dazu gibt es Vorschläge und du siehst, wie sich die Note damit verändern würde. Neu berechnet wird bei jeder Änderung und mit jedem Kurs-Update.'],
   ['trend', 'green', '„Seit Kauf“ in Euro wie bei Trade Republic', 'Gewinn und Verlust seit Kauf rechnet die App jetzt mit dem Euro-Einstand zum Kaufzeitpunkt. Dollar-Schwankungen verfälschen die Zahl nicht mehr. In der Aktie siehst du deinen Ø Kaufkurs in Euro.'],

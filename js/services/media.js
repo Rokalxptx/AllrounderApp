@@ -14,8 +14,16 @@ export function loadDb(k) {
   return loading[k] ||= get(KINDS[k].file).catch(() => get('https://rokalxptx.github.io/AllrounderApp/' + KINDS[k].file)).then(d => {
     const items = d.items.map((x, rank) => ({ ...x, k, key: k + x.i, rank, img: x.c ? (/^https?:/.test(x.c) ? x.c : d.coverBase + x.c) : '' }));
     const byId = new Map(items.map(x => [x.i, x]));
-    for (const x of items) x.norm = norm([x.t, x.r, ...(x.sy || [])].filter(Boolean).join(' | '));
-    db[k] = { ...d, items, byId };
+    db[k] = { ...d, items, byId, fkeys: [], fidx: new Map() };
+    const D = db[k];
+    // Merkmale einmal vorberechnen (als Zahlen-Arrays), damit Empfehlungen schnell bleiben
+    for (const x of items) {
+      const f = feats(x), fi = new Int32Array(f.length), fv = new Float32Array(f.length); let nn = 0;
+      f.forEach(([key, v], j) => { let id = D.fidx.get(key); if (id == null) { id = D.fkeys.length; D.fidx.set(key, id); D.fkeys.push(key); } fi[j] = id; fv[j] = v; nn += v * v; });
+      x._fi = fi; x._fv = fv; x._n = Math.sqrt(nn) || 1;
+    }
+    // Suchtexte im Hintergrund vorbereiten
+    (window.requestIdleCallback || setTimeout)(() => { for (const x of items) x.norm ||= norm([x.t, x.r, ...(x.sy || [])].filter(Boolean).join(' | ')); });
     return db[k];
   }).catch(e => { loading[k] = null; throw e; });
 }
@@ -76,42 +84,44 @@ export function recommend(k) {
   const m = M(), key = k + JSON.stringify(m.seen).length + ':' + Object.keys(m.seen).length + ':' + m.hidden.length + ':' + Object.values(m.seen).reduce((a, s) => a + (s.r || 0) * 7 + s.st.length, 0);
   if (cache.key === key) return cache.res;
   const rated = ratedList(k);
-  const pref = new Map(); let wAbs = 0;
+  const pref = new Float32Array(d.fkeys.length); let wAbs = 0;
   const recB = new Map(), why = new Map(), seq = new Map();
+  // mehrere Staffeln einer Reihe zählen zusammen wie ein Titel (sonst würde AoT 1–4 den Geschmack vierfach prägen)
+  const per = new Map(); for (const { x } of rated) { const r = firstOf(x).i; per.set(r, (per.get(r) || 0) + 1); }
   for (const { x, s } of rated) {
-    const w = weightOf(s); wAbs += Math.abs(w);
-    for (const [f, v] of feats(x)) pref.set(f, (pref.get(f) || 0) + w * v);
+    const w = weightOf(s) / Math.sqrt(per.get(firstOf(x).i) || 1); wAbs += Math.abs(w);
+    for (let j = 0; j < x._fi.length; j++) pref[x._fi[j]] += w * x._fv[j];
     // „Fans von X mögen auch Y“ (Empfehlungen der Community)
     (x.rc || []).forEach((id, i) => {
       const b = w * (1 - i * 0.12);
       recB.set(id, (recB.get(id) || 0) + b);
-      if (w > 0.3 && (!why.has(id) || why.get(id)[1] < b)) why.set(id, [x, b]);
+      if (w > 0.2 && (!why.has(id) || why.get(id)[1] < b)) why.set(id, [x, b]);
     });
-    if (x.seq && w > -0.2 && s.st !== 'dropped') { const n2 = d.byId.get(x.seq); if (n2 && isLater(n2, d) && n2.pre === x.i) seq.set(x.seq, x); }
+    if (x.seq && weightOf(s) > -0.2 && s.st !== 'dropped') { const n2 = d.byId.get(x.seq); if (n2 && isLater(n2, d) && n2.pre === x.i) seq.set(x.seq, x); }
   }
   const n = Math.max(1, wAbs);
-  for (const [f, v] of pref) pref.set(f, v / n);
+  for (let j = 0; j < pref.length; j++) pref[j] /= n;
   const seenSet = new Set(Object.keys(m.seen)), hid = new Set(m.hidden);
   const out = [];
   for (const x of d.items) {
     if (seenSet.has(x.key) || hid.has(x.key) || x.st === 2) continue;
     const isSeq = seq.has(x.i);
     // spätere Staffeln nur, wenn du die vorherige gesehen hast
-    if (isLater(x, d) && !isSeq) continue;
-    let dot = 0, nn = 0; const hits = [];
-    for (const [f, v] of feats(x)) { const p = pref.get(f) || 0; dot += p * v; nn += v * v; if (p * v > 0.08) hits.push([f, p * v]); }
-    const sim = nn ? dot / Math.sqrt(nn) : 0;
+    if (!isSeq && isLater(x, d)) continue;
+    let dot = 0; const fi = x._fi, fv = x._fv;
+    for (let j = 0; j < fi.length; j++) dot += pref[fi[j]] * fv[j];
+    const sim = dot / x._n;
     const quality = ((x.s || 65) - 70) / 100;
     const pop = Math.log10((x.p || 1) + 10) / 6;
     const rb = Math.max(-0.6, Math.min(1.6, recB.get(x.i) || 0));
     const score = sim * 1.6 + rb * 0.5 + quality * 0.9 + pop * 0.25 + (isSeq ? 1.2 : 0);
-    out.push({ x, score, sim, rb, isSeq, hits });
+    out.push({ x, score, sim, rb, isSeq });
   }
   out.sort((a, b) => b.score - a.score);
   // Passung in % (relativ zur besten Empfehlung, damit die Zahl greifbar ist)
   const top = out[0]?.score || 1, low = out[Math.min(out.length - 1, 300)]?.score ?? 0;
   for (const o of out) o.match = Math.max(50, Math.min(99, Math.round(60 + (o.score - low) / Math.max(0.01, top - low) * 38)));
-  const res = { list: out, rated, why, seq, pref, cold: rated.filter(e => e.s.r != null || e.s.st === 'done').length < 3 };
+  const res = { list: out, rated, why, seq, pref, d, cold: rated.filter(e => e.s.r != null || e.s.st === 'done').length < 3 };
   cache = { key, res };
   return res;
 }
@@ -121,24 +131,63 @@ export function reason(o, res) {
   if (o.isSeq) return `Fortsetzung von ${res.seq.get(o.x.i).t}`;
   const w = res.why.get(o.x.i);
   if (w && o.rb > 0.25) return `Weil dir ${w[0].t} gefallen hat`;
-  const names = o.hits.sort((a, b) => b[1] - a[1]).slice(0, 2).map(([f]) => f[0] === 'g' ? d.genres[f.slice(1)] : f[0] === 't' ? d.tags[f.slice(1)] : f[0] === 's' ? `Studio ${f.slice(1)}` : f[0] === 'n' ? f.slice(1) : null).filter(Boolean);
+  const hits = []; for (let j = 0; j < o.x._fi.length; j++) { const v = res.pref[o.x._fi[j]] * o.x._fv[j]; if (v > 0.08) hits.push([d.fkeys[o.x._fi[j]], v]); }
+  const names = hits.sort((a, b) => b[1] - a[1]).slice(0, 2).map(([f]) => f[0] === 'g' ? d.genres[f.slice(1)] : f[0] === 't' ? d.tags[f.slice(1)] : f[0] === 's' ? `Studio ${f.slice(1)}` : f[0] === 'n' ? f.slice(1) : null).filter(Boolean);
   if (names.length) return `Passt zu deinem Geschmack: ${names.join(' & ')}`;
   return (o.x.s || 0) >= 80 ? 'Sehr gut bewertet' : 'Beliebt';
 }
 // ähnliche Titel zu einem bestimmten (Community-Empfehlungen zuerst, dann Merkmale)
+const simCache = new Map();
 export function similar(x, max = 12) {
   const d = db[x.k]; if (!d) return [];
-  const fx = new Map(feats(x)), out = new Map();
+  if (simCache.has(x.key)) return simCache.get(x.key).slice(0, max);
+  const fx = new Float32Array(d.fkeys.length); for (let j = 0; j < x._fi.length; j++) fx[x._fi[j]] = x._fv[j];
+  const out = new Map();
   (x.rc || []).forEach((id, i) => { const y = d.byId.get(id); if (y) out.set(y.i, { y, s: 3 - i * 0.2 }); });
-  const fam = new Set([x.i, x.pre, x.seq].filter(Boolean));
-  for (const y of d.items.slice(0, 3000)) {
-    if (fam.has(y.i) || out.has(y.i) || isLater(y, d)) continue;
-    let dot = 0, nn = 0; for (const [f, v] of feats(y)) { dot += (fx.get(f) || 0) * v; nn += v * v; }
-    const s = nn ? dot / Math.sqrt(nn) + ((y.s || 65) - 70) / 200 : 0;
-    if (s > 0.9) out.set(y.i, { y, s: s - 0.6 });
+  const fam = new Set(chainOf(x).map(c => c.i));
+  const lim = Math.min(d.items.length, 4000);
+  for (let i = 0; i < lim; i++) {
+    const y = d.items[i];
+    if (fam.has(y.i) || out.has(y.i)) continue;
+    let dot = 0; for (let j = 0; j < y._fi.length; j++) dot += fx[y._fi[j]] * y._fv[j];
+    if (dot < 0.9) continue;
+    if (isLater(y, d)) continue;
+    const s2 = dot / y._n + ((y.s || 65) - 70) / 200;
+    if (s2 > 0.9) out.set(y.i, { y, s: s2 - 0.6 });
   }
-  return [...out.values()].sort((a, b) => b.s - a.s).slice(0, max).map(e => e.y);
+  const res = [...out.values()].sort((a, b) => b.s - a.s).slice(0, 24).map(e => e.y);
+  simCache.set(x.key, res);
+  return res.slice(0, max);
 }
+// ganze Reihe (Staffel 1, 2, 3 …) zu einem Titel
+export function chainOf(x) {
+  const d = db[x.k]; if (!d) return [x];
+  const root = firstOf(x), out = [root]; let c = root, n = 0;
+  while (c.seq && n++ < 30) { const nx = d.byId.get(c.seq); if (!nx || nx.pre !== c.i || !isLater(nx, d)) break; out.push(nx); c = nx; }
+  if (!out.includes(x)) out.push(x);
+  return out;
+}
+// Gesehenes nach Reihen gruppiert: AoT Staffel 1–4 = ein Eintrag
+export function groupedRated(k) {
+  const g = new Map();
+  for (const e of ratedList(k)) {
+    const root = firstOf(e.x);
+    let G = g.get(root.key); if (!G) g.set(root.key, G = { root, entries: [] });
+    G.entries.push(e);
+  }
+  for (const G of g.values()) {
+    const chain = chainOf(G.root), order = new Map(chain.map((c, i) => [c.i, i]));
+    G.entries.sort((a, b) => (order.get(a.x.i) ?? 99) - (order.get(b.x.i) ?? 99));
+    G.chain = chain;
+    const rs = G.entries.filter(e => e.s.r != null);
+    G.avg = rs.length ? rs.reduce((a, e) => a + e.s.r, 0) / rs.length : null;
+    G.st = G.entries.some(e => e.s.st === 'watching') ? 'watching' : G.entries.every(e => e.s.st === 'dropped') ? 'dropped' : 'done';
+    G.d = G.entries.reduce((a, e) => (e.s.d || '') > a ? e.s.d : a, '');
+    G.eps = G.entries.reduce((a, e) => a + (e.x.e || 0), 0);
+  }
+  return [...g.values()];
+}
+
 // Titel zum schnellen Bewerten: bekannte, noch unbewertete erste Staffeln
 export function quickQueue(k, n = 40) {
   const d = db[k]; if (!d) return [];
@@ -152,7 +201,7 @@ export function search(k, q, max = 30) {
   const n = norm(q), words = n.split(' ');
   const res = [];
   for (const x of d.items) {
-    const t = x.norm; if (!words.every(w => t.includes(w))) continue;
+    const t = x.norm ||= norm([x.t, x.r, ...(x.sy || [])].filter(Boolean).join(' | ')); if (!words.every(w => t.includes(w))) continue;
     const exact = t.startsWith(n) ? 0 : t.includes(' ' + n) ? 1 : 2;
     res.push([exact, x.rank, x]);
     if (res.length > 400) break;
@@ -181,5 +230,5 @@ export function stats(k) {
   const mins = r.filter(e => e.s.st !== 'dropped').reduce((a, { x }) => a + (x.e || (x.f === 'Film' ? 1 : 12)) * (x.du || (k === 'a' ? 24 : 45)), 0);
   const gc = {}; for (const { x, s } of r) if (s.st !== 'dropped') for (const g of x.g || []) gc[g] = (gc[g] || 0) + 1 + (s.r ? (s.r - 5) / 5 : 0);
   const topG = Object.entries(gc).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([g]) => d.genres[g]);
-  return { n: r.length, avg: rs.length ? rs.reduce((a, e) => a + e.s.r, 0) / rs.length : null, hours: Math.round(mins / 60), topG };
+  return { n: groupedRated(k).length, seasons: r.length, avg: rs.length ? rs.reduce((a, e) => a + e.s.r, 0) / rs.length : null, hours: Math.round(mins / 60), topG };
 }

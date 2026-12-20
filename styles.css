@@ -1268,3 +1268,22 @@ b.good { color: var(--good); } b.mid { color: var(--warn); } b.bad { color: var(
 .shop-acts .btn { flex: none; white-space: nowrap; }
 @media (min-width: 900px) { .shop-head { flex-direction: row; align-items: flex-end; } }
 .shop-head > * { min-width: 0; max-width: 100%; }
+.md-seasons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.md-seasons span { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 8px; background: rgba(127,127,127,.14); color: var(--muted); }
+.md-seasons span.hi { background: rgba(22,163,74,.16); color: var(--good); } .md-seasons span.mid { background: rgba(217,119,6,.16); color: var(--warn); } .md-seasons span.lo { background: rgba(220,38,38,.14); color: var(--bad); } .md-seasons span.ok { background: rgba(22,163,74,.12); color: var(--good); }
+.md-chain { margin: 6px 0 12px; }
+.md-chain ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; }
+.md-chain li { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 10px; cursor: pointer; }
+.md-chain li.cur { background: rgba(127,127,127,.1); }
+.md-chain li .grow { display: flex; flex-direction: column; min-width: 0; }
+.md-chain li b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.md-chain .md-mine { position: static; }
+.md-sn { width: 24px; height: 24px; border-radius: 12px; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: rgba(127,127,127,.16); flex: none; }
+.md-li, .md-row { content-visibility: auto; contain-intrinsic-size: auto 90px; }
+.md-row { contain-intrinsic-size: auto 260px; }
+/* Bewertungsfarben: 1–3 rot, 4–6 gelb, 7–9 grün, 10 blau */
+.md-mine.lo { background: #e5484d; } .md-mine.mid { background: #e5a50a; color: #1b1400; } .md-mine.hi { background: #30a46c; } .md-mine.top { background: #2f7cf6; }
+.md-ten button.lo { color: #e5484d; } .md-ten button.mid { color: #d99a00; } .md-ten button.hi { color: #30a46c; } .md-ten button.top { color: #2f7cf6; }
+.md-ten button.on.lo { background: #e5484d; color: #fff; } .md-ten button.on.mid { background: #e5a50a; color: #1b1400; } .md-ten button.on.hi { background: #30a46c; color: #fff; } .md-ten button.on.top { background: #2f7cf6; color: #fff; }
+.md-seasons span.lo { background: rgba(229,72,77,.16); color: #e5484d; } .md-seasons span.mid { background: rgba(229,165,10,.18); color: #d99a00; } .md-seasons span.hi { background: rgba(48,164,108,.16); color: #30a46c; } .md-seasons span.top { background: rgba(47,124,246,.16); color: #2f7cf6; }
+.rt-lo { color: #e5484d; } .rt-mid { color: #d99a00; } .rt-hi { color: #30a46c; } .rt-top { color: #2f7cf6; }

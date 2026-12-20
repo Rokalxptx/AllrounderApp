@@ -49,14 +49,26 @@ export const state = load();
 const listeners = new Set();
 let saveTimer = null;
 
+// Schreiben, wenn der Browser gerade Luft hat (sonst ruckelt es bei schnellem Tippen), spätestens beim Verlassen der App
+let dirty = false;
+function writeNow() {
+  clearTimeout(saveTimer); saveTimer = null;
+  if (!dirty) return; dirty = false;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch (e) { console.warn('Speichern fehlgeschlagen', e); }
+}
+const idle = typeof requestIdleCallback === 'function' ? fn => requestIdleCallback(fn, { timeout: 200 }) : fn => fn();
 export function save({ touch = true } = {}) {
   if (touch) state._updated = Date.now();
+  dirty = true;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); }
-    catch (e) { console.warn('Speichern fehlgeschlagen', e); }
-  }, 120);
+  saveTimer = setTimeout(() => idle(writeNow), 100);
   listeners.forEach(fn => fn({ touch }));
+}
+export const flushSave = writeNow;
+if (typeof addEventListener === 'function') {
+  addEventListener('pagehide', writeNow);
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') writeNow(); });
 }
 
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
