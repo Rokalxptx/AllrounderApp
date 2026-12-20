@@ -1261,3 +1261,10 @@ b.good { color: var(--good); } b.mid { color: var(--warn); } b.bad { color: var(
 .md-qr-act .btn { justify-content: center; text-align: center; }
 .md-d-st .chip:not(.on), .md-chips .chip:not(.on) { background: rgba(127,127,127,.14); color: var(--text); }
 .md-mine.lo { background: var(--bad); } .md-mine.mid { background: var(--warn); }
+/* Einkauf: Kopfzeile stabil, Knöpfe in einer Zeile */
+.shop-head { flex-direction: column; align-items: stretch; gap: 10px; }
+.shop-acts { flex-wrap: nowrap; overflow-x: auto; gap: 6px; scrollbar-width: none; margin: 0 -2px; padding: 0 2px; }
+.shop-acts::-webkit-scrollbar { display: none; }
+.shop-acts .btn { flex: none; white-space: nowrap; }
+@media (min-width: 900px) { .shop-head { flex-direction: row; align-items: flex-end; } }
+.shop-head > * { min-width: 0; max-width: 100%; }

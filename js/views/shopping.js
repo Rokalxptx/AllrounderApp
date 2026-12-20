@@ -29,19 +29,19 @@ export function render(el) {
   const open = state.shopping.filter(i => !i.done);
   const done = state.shopping.filter(i => i.done);
   const byCat = {};
-  for (const i of open) (byCat[i.category] ||= []).push(i);
+  // unbekannte Bereiche (z. B. aus älteren Versionen) landen unter „Sonstiges“, damit nichts verschwindet
+  for (const i of open) (byCat[CATEGORIES.includes(i.category) ? i.category : 'Sonstiges'] ||= []).push(i);
   const cats = CATEGORIES.filter(c => byCat[c]);
   const freq = frequent(12);
 
   el.innerHTML = `
-    <div class="page-head"><div><h1>Einkaufsliste</h1><p class="sub">${open.length} Artikel offen${done.length ? ` · ${done.length} im Wagen` : ''}</p></div>
-      <div class="row">${'wakeLock' in navigator ? `<button class="btn ${awake ? '' : 'ghost'} sm" data-awake aria-pressed="${!!awake}">${icon('sun', 15)} ${awake ? 'Bildschirm bleibt an' : 'Bildschirm an lassen'}</button>` : ''}<a class="btn ghost sm" href="#/pantry">${icon('pantry', 15)} Vorrat</a><button class="btn ghost sm" data-share>${icon('share', 15)} Teilen</button></div></div>
+    <div class="page-head shop-head"><div><h1>Einkaufsliste</h1><p class="sub">${open.length} Artikel offen${done.length ? ` · ${done.length} im Wagen` : ''}</p></div>
+      <div class="row shop-acts">${'wakeLock' in navigator ? `<button class="btn ${awake ? '' : 'ghost'} sm" data-awake aria-pressed="${!!awake}">${icon('sun', 15)} ${awake ? 'Bildschirm bleibt an' : 'Bildschirm an lassen'}</button>` : ''}<a class="btn ghost sm" href="#/pantry">${icon('pantry', 15)} Vorrat</a><button class="btn ghost sm" data-share>${icon('share', 15)} Teilen</button></div></div>
     ${open.length + done.length ? `<div class="cart-bar" role="progressbar" aria-label="Im Wagen" aria-valuenow="${done.length}" aria-valuemax="${open.length + done.length}"><i style="width:${Math.round(done.length / (open.length + done.length) * 100)}%"></i></div>` : ''}
     ${tip('shopping', 'Mehrere Artikel auf einmal mit Komma: <b>„Milch, 2 kg Kartoffeln, Brot“</b>. Die Liste sortiert sich selbst nach Supermarkt-Bereichen. Abhaken legt den Artikel „in den Wagen“.')}
     <form class="quick-add" data-quick><input id="shop-quick" type="text" placeholder="z. B. „2 kg Kartoffeln“ oder „Milch“" autocomplete="off" list="shop-suggest"><button class="btn" aria-label="Hinzufügen">${icon('plus', 18)}</button></form>
     ${freq.length ? `<div class="group-label" style="margin:2px 0 6px">Oft gekauft · antippen zum Hinzufügen</div><div class="chips">${freq.map(f => `<button class="chip" data-again="${esc(f.name)}">${icon('plus', 13)} ${esc(f.name)}</button>`).join('')}</div>` : ''}
     <datalist id="shop-suggest">${[...new Set([...state.shopping.map(i => i.name), ...Object.values(state.shopHistory || {}).map(e => e.name)])].slice(0, 150).map(n => `<option value="${esc(n)}">`).join('')}</datalist>
-    ${done.length && open.length ? `<div class="progress" style="margin-bottom:12px"><i style="width:${Math.round(done.length / (done.length + open.length) * 100)}%"></i></div>` : ''}
     ${open.length ? cats.map(c => `<section class="card" style="margin-bottom:12px">
         <div class="card-head"><h2>${badge(...CAT_ICON[c])}${esc(c)}</h2><span class="muted small">${byCat[c].length}</span></div>
         <ul class="list">${byCat[c].sort((a, b) => a.name.localeCompare(b.name, 'de')).map(itemHtml).join('')}</ul>
