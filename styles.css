@@ -1287,3 +1287,4 @@ b.good { color: var(--good); } b.mid { color: var(--warn); } b.bad { color: var(
 .md-ten button.on.lo { background: #e5484d; color: #fff; } .md-ten button.on.mid { background: #e5a50a; color: #1b1400; } .md-ten button.on.hi { background: #30a46c; color: #fff; } .md-ten button.on.top { background: #2f7cf6; color: #fff; }
 .md-seasons span.lo { background: rgba(229,72,77,.16); color: #e5484d; } .md-seasons span.mid { background: rgba(229,165,10,.18); color: #d99a00; } .md-seasons span.hi { background: rgba(48,164,108,.16); color: #30a46c; } .md-seasons span.top { background: rgba(47,124,246,.16); color: #2f7cf6; }
 .rt-lo { color: #e5484d; } .rt-mid { color: #d99a00; } .rt-hi { color: #30a46c; } .rt-top { color: #2f7cf6; }
+.md-forf { margin-bottom: 10px; }

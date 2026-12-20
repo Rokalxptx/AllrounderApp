@@ -17,11 +17,15 @@ export function loadDb(k) {
     db[k] = { ...d, items, byId, fkeys: [], fidx: new Map() };
     const D = db[k];
     // Merkmale einmal vorberechnen (als Zahlen-Arrays), damit Empfehlungen schnell bleiben
-    for (const x of items) {
-      const f = feats(x), fi = new Int32Array(f.length), fv = new Float32Array(f.length); let nn = 0;
-      f.forEach(([key, v], j) => { let id = D.fidx.get(key); if (id == null) { id = D.fkeys.length; D.fidx.set(key, id); D.fkeys.push(key); } fi[j] = id; fv[j] = v; nn += v * v; });
+    const all = items.map(x => feats(x)), df = new Map();
+    for (const f of all) for (const [key] of f) df.set(key, (df.get(key) || 0) + 1);
+    // seltene Merkmale (z. B. „Zeitreise“) sagen mehr über deinen Geschmack als häufige (z. B. „Action“)
+    const N = items.length, idf = key => Math.min(2.2, Math.max(0.35, Math.log((N + 1) / ((df.get(key) || 0) + 1)) / 2.3));
+    items.forEach((x, n) => {
+      const f = all[n], fi = new Int32Array(f.length), fv = new Float32Array(f.length); let nn = 0;
+      f.forEach(([key, v], j) => { let id = D.fidx.get(key); if (id == null) { id = D.fkeys.length; D.fidx.set(key, id); D.fkeys.push(key); } fi[j] = id; fv[j] = v * idf(key); nn += fv[j] * fv[j]; });
       x._fi = fi; x._fv = fv; x._n = Math.sqrt(nn) || 1;
-    }
+    });
     // Suchtexte im Hintergrund vorbereiten
     (window.requestIdleCallback || setTimeout)(() => { for (const x of items) x.norm ||= norm([x.t, x.r, ...(x.sy || [])].filter(Boolean).join(' | ')); });
     return db[k];
@@ -29,7 +33,9 @@ export function loadDb(k) {
 }
 export const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 export const byKey = key => db[key[0]]?.byId.get(Number(key.slice(1)));
-export const genreNames = (x, d = db[x.k]) => (x.g || []).map(i => d.genres[i]);
+const GDE = { Adventure: 'Abenteuer', Comedy: 'Komödie', Music: 'Musik', Mystery: 'Mystery', Psychological: 'Psycho', Sports: 'Sport', Supernatural: 'Übernatürlich', 'Slice of Life': 'Alltag', 'Science-Fiction': 'Sci-Fi', Crime: 'Krimi', History: 'Geschichte', Medical: 'Medizin', Family: 'Familie', Espionage: 'Spionage', Legal: 'Justiz', War: 'Krieg', Nature: 'Natur', Food: 'Essen', Travel: 'Reisen', Children: 'Kinder', Adult: 'Erwachsene', 'Mahou Shoujo': 'Magical Girl' };
+export const gName = g => GDE[g] || g;
+export const genreNames = (x, d = db[x.k]) => (x.g || []).map(i => gName(d.genres[i]));
 export const tagNames = (x, d = db[x.k]) => (x.tg || []).map(([i]) => d.tags[i]);
 
 // spätere Staffel? Nur echte Serien-Ketten zählen (OVAs, Specials oder Filme als „Vorgänger“ blenden nichts aus)
@@ -58,7 +64,22 @@ export function unhide(key) { const m = M(); m.hidden = m.hidden.filter(x => x !
 
 // ---------- Empfehlungen ----------
 // Gewicht einer Bewertung: 10 → +1, 5,5 → 0, 1 → −1; „schaue ich“ zählt als leichtes Mögen, „abgebrochen“ als Nicht-Mögen
-const weightOf = s => (s.st === 'dropped' ? -0.7 : s.r != null ? (s.r - 5.5) / 4.5 : s.st === 'watching' ? 0.45 : 0.35);
+const weightOf = (s, mean = 5.5) => (s.st === 'dropped' ? -0.7 : s.r != null ? Math.max(-1, Math.min(1, 0.5 * (s.r - 5.5) / 4.5 + 0.5 * (s.r - mean) / 2.5)) : s.st === 'watching' ? 0.45 : 0.35);
+// gehört zu einer Reihe (Fortsetzung, Film oder OVA nach etwas anderem)? Dann nur, wenn du den direkten Vorgänger kennst
+const SIDE_F = new Set(['Film', 'OVA', 'Special']);
+const ancestors = (x, d) => { const a = []; let c = x; while (c.pre && a.length < 8) { const p = d.byId.get(c.pre); if (!p || a.includes(p)) break; a.push(p); c = p; } return a; };
+function needsPrev(x, d) {
+  if (x.k !== 'a' || !x.pre) return false;
+  const anc = ancestors(x, d); if (!anc.length) return false;
+  return SIDE_F.has(x.f) || (SERIES_F.has(x.f) && anc.some(p => SERIES_F.has(p.f)));
+}
+// darf eine Fortsetzung vorgeschlagen werden? Ja, wenn du den direkten Vorgänger oder (bei Staffeln) die letzte Staffel davor gesehen hast
+function prevSeen(x, d, seenOk) {
+  if (seenOk.has(x.pre)) return true;
+  if (!SERIES_F.has(x.f)) return false;
+  const lastTv = ancestors(x, d).find(p => SERIES_F.has(p.f));
+  return !!lastTv && seenOk.has(lastTv.i);
+}
 function feats(x) {
   const f = [];
   for (const g of x.g || []) f.push(['g' + g, 1]);
@@ -68,6 +89,7 @@ function feats(x) {
   if (x.l) f.push(['l' + x.l, 0.4]);
   if (x.n) f.push(['n' + x.n, 0.35]);
   if (x.f && x.k === 'a') f.push(['f' + x.f, 0.3]);
+  if (x.y) f.push(['d' + Math.floor(x.y / 5) * 5, 0.25]);
   return f;
 }
 let cache = { key: '', res: null };
@@ -88,36 +110,64 @@ export function recommend(k) {
   const recB = new Map(), why = new Map(), seq = new Map();
   // mehrere Staffeln einer Reihe zählen zusammen wie ein Titel (sonst würde AoT 1–4 den Geschmack vierfach prägen)
   const per = new Map(); for (const { x } of rated) { const r = firstOf(x).i; per.set(r, (per.get(r) || 0) + 1); }
+  const rs = rated.filter(e => e.s.r != null), mean = rs.length >= 4 ? rs.reduce((a, e) => a + e.s.r, 0) / rs.length : 5.5;
+  const seenOk = new Set(rated.filter(e => e.s.st !== 'dropped').map(e => e.x.i));
+  const fmt = {}; for (const { x } of rated) fmt[x.f] = (fmt[x.f] || 0) + 1;
   for (const { x, s } of rated) {
-    const w = weightOf(s) / Math.sqrt(per.get(firstOf(x).i) || 1); wAbs += Math.abs(w);
+    const w = weightOf(s, mean) / Math.sqrt(per.get(firstOf(x).i) || 1); wAbs += Math.abs(w);
     for (let j = 0; j < x._fi.length; j++) pref[x._fi[j]] += w * x._fv[j];
     // „Fans von X mögen auch Y“ (Empfehlungen der Community)
     (x.rc || []).forEach((id, i) => {
       const b = w * (1 - i * 0.12);
       recB.set(id, (recB.get(id) || 0) + b);
-      if (w > 0.2 && (!why.has(id) || why.get(id)[1] < b)) why.set(id, [x, b]);
+      if (w > 0.2) { const L = why.get(id) || []; L.push([x, b]); L.sort((p, q) => q[1] - p[1]); why.set(id, L.slice(0, 2)); }
     });
-    if (x.seq && weightOf(s) > -0.2 && s.st !== 'dropped') { const n2 = d.byId.get(x.seq); if (n2 && isLater(n2, d) && n2.pre === x.i) seq.set(x.seq, x); }
+    if (x.seq && weightOf(s, mean) > -0.2 && s.st !== 'dropped') { const n2 = d.byId.get(x.seq); if (n2 && n2.pre === x.i && needsPrev(n2, d)) seq.set(x.seq, x); }
   }
+  // „Nicht interessiert“ zählt als leichtes Nicht-Mögen
+  for (const key of m.hidden) { if (key[0] !== k) continue; const x = d.byId.get(Number(key.slice(1))); if (!x) continue; wAbs += 0.25; for (let j = 0; j < x._fi.length; j++) pref[x._fi[j]] -= 0.25 * x._fv[j]; }
   const n = Math.max(1, wAbs);
   for (let j = 0; j < pref.length; j++) pref[j] /= n;
   const seenSet = new Set(Object.keys(m.seen)), hid = new Set(m.hidden);
+  const nRated = Math.max(1, rated.length), filmShare = (fmt.Film || 0) / nRated;
+  const famT = [...new Set(rated.map(e => norm(firstOf(e.x).t)).filter(t => t.length >= 6).map(t => t.split(' ').slice(0, 3).join(' ')))];
   const out = [];
   for (const x of d.items) {
     if (seenSet.has(x.key) || hid.has(x.key) || x.st === 2) continue;
     const isSeq = seq.has(x.i);
-    // spätere Staffeln nur, wenn du die vorherige gesehen hast
-    if (!isSeq && isLater(x, d)) continue;
+    // spätere Staffeln, Filme und OVAs einer Reihe nur, wenn du den direkten Vorgänger gesehen hast
+    const np = needsPrev(x, d);
+    if (np && !(isSeq || prevSeen(x, d, seenOk))) continue;
+    // Filme, OVAs und Specials mit gleichem Titelanfang wie etwas Gesehenem gehören zur Reihe (z. B. Zusammenfassungs-Filme)
+    const fam = !np && SIDE_F.has(x.f) && famT.some(t => (x.norm ||= norm([x.t, x.r, ...(x.sy || [])].filter(Boolean).join(' | '))).startsWith(t));
+    const isSide = !isSeq && (np || fam);
     let dot = 0; const fi = x._fi, fv = x._fv;
     for (let j = 0; j < fi.length; j++) dot += pref[fi[j]] * fv[j];
     const sim = dot / x._n;
     const quality = ((x.s || 65) - 70) / 100;
     const pop = Math.log10((x.p || 1) + 10) / 6;
     const rb = Math.max(-0.6, Math.min(1.6, recB.get(x.i) || 0));
-    const score = sim * 1.6 + rb * 0.5 + quality * 0.9 + pop * 0.25 + (isSeq ? 1.2 : 0);
-    out.push({ x, score, sim, rb, isSeq });
+    // Specials/OVAs sind meist Beiwerk; Filme nur, wenn du auch Filme schaust
+    const fmtAdj = x.f === 'Special' ? -0.5 : x.f === 'OVA' ? -0.3 : x.f === 'Film' ? (filmShare > 0.2 ? 0 : -0.08) : 0;
+    const weak = (x.s || 0) && x.s < 62 && rb < 0.5 ? -0.4 : 0;
+    const score = sim * 1.7 + rb * 0.55 + quality * 0.9 + pop * 0.22 + (isSeq ? 1.2 : isSide ? (SERIES_F.has(x.f) ? 0.9 : 0.3) : 0) + fmtAdj + weak;
+    out.push({ x, score, sim, rb, isSeq: isSeq || isSide });
   }
   out.sort((a, b) => b.score - a.score);
+  // Abwechslung: sehr ähnliche Titel nicht direkt hintereinander (Top 80 neu sortieren)
+  const head = out.slice(0, 80), picked = [], recent = [];
+  const vec = x => { const m2 = new Map(); for (let j = 0; j < x._fi.length; j++) m2.set(x._fi[j], x._fv[j]); m2.n = x._n; return m2; };
+  while (head.length) {
+    let bi = 0, bv = -1e9;
+    for (let i = 0; i < Math.min(head.length, 25); i++) {
+      const o = head[i]; let maxSim = 0;
+      for (const p of recent) { let dd = 0; const A = o.x; for (let a = 0; a < A._fi.length; a++) dd += (p.get(A._fi[a]) || 0) * A._fv[a]; maxSim = Math.max(maxSim, dd / (A._n * p.n)); }
+      const v = o.score - (o.isSeq ? 0 : Math.max(0, maxSim - 0.55) * 0.9);
+      if (v > bv) { bv = v; bi = i; }
+    }
+    const pk = head.splice(bi, 1)[0]; picked.push(pk); recent.push(vec(pk.x)); if (recent.length > 6) recent.shift();
+  }
+  out.splice(0, picked.length, ...picked);
   // Passung in % (relativ zur besten Empfehlung, damit die Zahl greifbar ist)
   const top = out[0]?.score || 1, low = out[Math.min(out.length - 1, 300)]?.score ?? 0;
   for (const o of out) o.match = Math.max(50, Math.min(99, Math.round(60 + (o.score - low) / Math.max(0.01, top - low) * 38)));
@@ -128,11 +178,17 @@ export function recommend(k) {
 // Begründung für eine Empfehlung in einem Satz
 export function reason(o, res) {
   const d = db[o.x.k];
-  if (o.isSeq) return `Fortsetzung von ${res.seq.get(o.x.i).t}`;
+  if (o.isSeq) {
+    const seenA = ancestors(o.x, d).find(p => M().seen[p.key]) || d.byId.get(o.x.pre);
+    const what = o.x.f === 'Film' ? 'Film' : o.x.f === 'OVA' ? 'OVA' : o.x.f === 'Special' ? 'Special' : 'Fortsetzung';
+    if (seenA) return `${what} zu ${firstOf(seenA).t}`;
+    const fr = res.rated.map(e => firstOf(e.x)).find(r => o.x.norm?.startsWith(norm(r.t).split(' ').slice(0, 3).join(' ')));
+    return fr ? `${what} zu ${fr.t}` : `${what} zu einer Reihe, die du kennst`;
+  }
   const w = res.why.get(o.x.i);
-  if (w && o.rb > 0.25) return `Weil dir ${w[0].t} gefallen hat`;
+  if (w && o.rb > 0.25) return w.length > 1 && w[1][1] > 0.25 ? `Weil dir ${w[0][0].t} und ${w[1][0].t} gefallen haben` : `Weil dir ${w[0][0].t} gefallen hat`;
   const hits = []; for (let j = 0; j < o.x._fi.length; j++) { const v = res.pref[o.x._fi[j]] * o.x._fv[j]; if (v > 0.08) hits.push([d.fkeys[o.x._fi[j]], v]); }
-  const names = hits.sort((a, b) => b[1] - a[1]).slice(0, 2).map(([f]) => f[0] === 'g' ? d.genres[f.slice(1)] : f[0] === 't' ? d.tags[f.slice(1)] : f[0] === 's' ? `Studio ${f.slice(1)}` : f[0] === 'n' ? f.slice(1) : null).filter(Boolean);
+  const names = hits.sort((a, b) => b[1] - a[1]).slice(0, 2).map(([f]) => f[0] === 'g' ? gName(d.genres[f.slice(1)]) : f[0] === 't' ? d.tags[f.slice(1)] : f[0] === 's' ? `Studio ${f.slice(1)}` : f[0] === 'n' ? f.slice(1) : null).filter(Boolean);
   if (names.length) return `Passt zu deinem Geschmack: ${names.join(' & ')}`;
   return (o.x.s || 0) >= 80 ? 'Sehr gut bewertet' : 'Beliebt';
 }

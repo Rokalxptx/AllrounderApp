@@ -6,12 +6,14 @@ import { refresh } from '../app.js';
 import { icon } from '../icons.js';
 import {
   KINDS, M, loadDb, dbNow, byKey, genreNames, tagNames, rate, unrate, toggleList, hide, unhide, seenOf, recommend, reason, similar,
-  quickQueue, skipQuick, isLater, chainOf, groupedRated, search, details, stats, ratedList, RATE_LABEL, STATUS,
+  quickQueue, skipQuick, isLater, gName, chainOf, groupedRated, search, details, stats, ratedList, RATE_LABEL, STATUS,
 } from '../services/media.js';
 
 const TABS = [['for', 'Für dich'], ['seen', 'Gesehen'], ['list', 'Merkliste'], ['browse', 'Entdecken']];
 const FACES = [[2, '😖', 'Schlecht'], [4, '😕', 'Mäh'], [6, '🙂', 'Okay'], [8, '😀', 'Gut'], [10, '🤩', 'Top']];
-let viewEl = null, browse = { g: null, sort: 'pop', n: 60 }, seenSort = 'date', q = '';
+const FOR_F = [['all', 'Alle'], ['tv', 'Serien'], ['film', 'Filme'], ['short', 'Kurz'], ['air', 'Läuft gerade'], ['top', 'Top bewertet']];
+const forOk = (x, f) => f === 'tv' ? x.k === 's' || ['TV', 'ONA'].includes(x.f) : f === 'film' ? x.f === 'Film' : f === 'short' ? (x.f === 'Film' || (x.e && x.e <= 13)) : f === 'air' ? x.st === 1 : f === 'top' ? (x.s || 0) >= 80 : true;
+let forF = 'all', viewEl = null, browse = { g: null, sort: 'pop', n: 60 }, seenSort = 'date', q = '';
 
 // Farben der Bewertung: 1–3 rot, 4–6 gelb, 7–9 grün, 10 blau
 const rc = r => (r == null ? '' : r >= 10 ? 'top' : r >= 7 ? 'hi' : r >= 4 ? 'mid' : 'lo');
@@ -51,16 +53,18 @@ function forHtml(k) {
     return `<section class="card md-intro"><h2>So funktioniert's</h2><p class="small muted" style="margin:4px 0 12px">Bewerte ein paar ${L.plural}, die du schon gesehen hast. Daraus lernt die App deinen Geschmack (Genres, Themen, Studios) und schlägt dir passende Titel vor. Ab 3 Bewertungen geht's los.</p>${quick}</section>
       ${row(`Beliebt bei allen`, pop)}`;
   }
-  const L0 = res.list, top = L0.find(o => !o.isSeq) || L0[0];
-  const seqs = L0.filter(o => o.isSeq && o !== top).slice(0, 12).map(o => o.x);
+  const L0 = forF === 'all' ? res.list : res.list.filter(o => forOk(o.x, forF)), top = L0.find(o => !o.isSeq) || L0[0];
+  const seqs = L0.filter(o => o.isSeq && o !== top).slice(0, 14).map(o => o.x);
   const liked = res.rated.filter(e => (e.s.r ?? 0) >= 8).sort((a, b) => b.s.r - a.s.r || (b.s.d || '').localeCompare(a.s.d || ''));
   const because = liked.slice(0, 2).map(e => ({ e, items: similar(e.x, 14).filter(y => !seenOf(y.key) && !M().hidden.includes(y.key)) })).filter(b => b.items.length >= 3);
   const gems = L0.filter(o => !o.isSeq && (o.x.s || 0) >= 78 && o.x.rank > 800).slice(0, 12).map(o => o.x);
   const airing = L0.filter(o => o.x.st === 1 && !o.isSeq).slice(0, 12).map(o => o.x);
-  const rest = L0.filter(o => o !== top).slice(0, 30);
-  return `${heroHtml(top, res)}
-    ${quick}
-    ${row('Weiterschauen: Fortsetzungen', seqs)}
+  const rest = L0.filter(o => o !== top && !o.isSeq).slice(0, 30);
+  const chips = `<div class="md-chips md-forf">${FOR_F.filter(([f]) => k === 'a' || !['film'].includes(f)).map(([f, l]) => `<button type="button" class="chip ${forF === f ? 'on' : ''}" data-forf="${f}">${l}</button>`).join('')}</div>`;
+  if (!top) return `${chips}<section class="card"><div class="empty">Dafür gibt es gerade keine Tipps. Probier einen anderen Filter.</div></section>`;
+  return `${chips}${heroHtml(top, res)}
+    ${forF === 'all' ? quick : ''}
+    ${row('Weiterschauen: Fortsetzungen & Filme', seqs)}
     ${because.map(b => row(`Weil du <i>${esc(b.e.x.t)}</i> mochtest`, b.items)).join('')}
     ${row(k === 'a' ? 'Läuft gerade' : 'Laufende Serien', airing)}
     ${row('Versteckte Perlen', gems)}
@@ -116,7 +120,7 @@ function listHtml(k) {
 
 // ---------- Entdecken ----------
 function browseHtml(k, d) {
-  const gs = d.genres.map((g, i) => [g, i]).sort((a, b) => a[0].localeCompare(b[0]));
+  const gs = d.genres.map((g, i) => [gName(g), i]).sort((a, b) => a[0].localeCompare(b[0], 'de'));
   let items = d.items.filter(x => !isLater(x, d) && x.st !== 2);
   if (browse.g != null) items = items.filter(x => (x.g || []).includes(browse.g));
   if (browse.sort === 'score') items = items.filter(x => (x.p || 0) > (k === 'a' ? 5000 : 85)).sort((a, b) => (b.s || 0) - (a.s || 0));
@@ -243,6 +247,7 @@ function bind(el) {
   on(el, 'click', '[data-mg]', (e, t) => { browse.g = t.dataset.mg === '' ? null : Number(t.dataset.mg); browse.n = 60; refresh(); });
   on(el, 'click', '[data-mmore]', () => { browse.n += 60; refresh(); });
   on(el, 'click', '[data-quick]', () => quickRate());
+  on(el, 'click', '[data-forf]', (e, t) => { forF = t.dataset.forf; refresh(); });
   on(el, 'click', '[data-mlist]', (e, t) => { e.stopPropagation(); const inL = toggleList(t.dataset.mlist); toast(inL ? 'Auf die Merkliste gesetzt' : 'Von der Merkliste genommen'); refresh(); });
   on(el, 'click', '[data-mseen]', (e, t) => { e.stopPropagation(); openDetail(t.dataset.mseen); });
   on(el, 'click', '[data-mhide]', (e, t) => { e.stopPropagation(); const key = t.dataset.mhide; hide(key); refresh(); toast('Wird nicht mehr vorgeschlagen', { action: 'Rückgängig', onAction: () => { unhide(key); refresh(); } }); });
