@@ -39,7 +39,8 @@ export function render(el) {
     bind(el); return;
   }
   const body = m.tab === 'seen' ? seenHtml(k) : m.tab === 'list' ? listHtml(k) : m.tab === 'browse' ? browseHtml(k, d) : forHtml(k);
-  el.innerHTML = head + body;
+  const nh = m.tab === 'for' ? m.hidden.filter(x => x[0] === k).length : 0;
+  el.innerHTML = head + body + (nh ? `<div style="text-align:center;margin:18px 0 4px"><button type="button" class="btn plain sm" data-mtab="list">${icon('eyeoff', 16)} ${nh} weggeklickt · ansehen</button></div>` : '');
   if (q) showResults(el);
   bind(el);
 }
@@ -114,8 +115,15 @@ const stars = r => { const n = r / 2; return `<span class="st5">${[0, 1, 2, 3, 4
 // ---------- Merkliste ----------
 function listHtml(k) {
   const items = M().list.filter(x => x[0] === k).map(byKey).filter(Boolean);
-  if (!items.length) return `<section class="card"><div class="empty">Deine Merkliste ist leer. Tippe bei einem Titel auf „Merken“, dann landet er hier.</div></section>`;
-  return `<ul class="md-list">${items.map(x => listRow(x, `<button type="button" class="btn plain sm" data-mseen="${x.key}">Gesehen</button>`)).join('')}</ul>`;
+  // Weggeklickt („Nicht interessiert“): neueste zuerst, mit „Zurückholen“
+  const hid = M().hidden.filter(x => x[0] === k).map(byKey).filter(Boolean).reverse();
+  const L = KINDS[k];
+  const list = items.length ? `<ul class="md-list">${items.map(x => listRow(x, `<button type="button" class="btn plain sm" data-mseen="${x.key}">Gesehen</button>`)).join('')}</ul>`
+    : `<section class="card"><div class="empty">Deine Merkliste ist leer. Tippe bei einem Titel auf „Merken“, dann landet er hier.</div></section>`;
+  const hidden = hid.length ? `<section class="md-hidden"><div class="md-row-h" style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>Weggeklickt <span class="md-n">${hid.length}</span></h3>${hid.length > 1 ? `<button type="button" class="btn plain sm" data-munhideall>Alle zurückholen</button>` : ''}</div>
+    <p class="small muted" style="margin:0 0 8px">Diese ${L.plural} hast du bei den Empfehlungen mit dem ✕ weggeklickt. Zurückholen zeigt sie wieder in den Tipps.</p>
+    <ul class="md-list">${hid.map(x => listRow(x, `<button type="button" class="btn plain sm" data-munhide="${x.key}">Zurückholen</button>`)).join('')}</ul></section>` : '';
+  return list + hidden;
 }
 
 // ---------- Entdecken ----------
@@ -241,7 +249,7 @@ function bind(el) {
   if (el.dataset.bound) return;
   el.dataset.bound = '1';
   on(el, 'click', '[data-mkind]', (e, t) => { M().kind = t.dataset.mkind; browse = { g: null, sort: 'pop', n: 60 }; save({ touch: false }); refresh(); });
-  on(el, 'click', '[data-mtab]', (e, t) => { M().tab = t.dataset.mtab; save({ touch: false }); refresh(); });
+  on(el, 'click', '[data-mtab]', (e, t) => { M().tab = t.dataset.mtab; save({ touch: false }); refresh(); if (t.classList.contains('btn')) el.querySelector('.md-hidden')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
   on(el, 'click', '[data-msort]', (e, t) => { seenSort = t.dataset.msort; refresh(); });
   on(el, 'click', '[data-mbsort]', (e, t) => { browse.sort = t.dataset.mbsort; browse.n = 60; refresh(); });
   on(el, 'click', '[data-mg]', (e, t) => { browse.g = t.dataset.mg === '' ? null : Number(t.dataset.mg); browse.n = 60; refresh(); });
@@ -250,6 +258,15 @@ function bind(el) {
   on(el, 'click', '[data-forf]', (e, t) => { forF = t.dataset.forf; refresh(); });
   on(el, 'click', '[data-mlist]', (e, t) => { e.stopPropagation(); const inL = toggleList(t.dataset.mlist); toast(inL ? 'Auf die Merkliste gesetzt' : 'Von der Merkliste genommen'); refresh(); });
   on(el, 'click', '[data-mseen]', (e, t) => { e.stopPropagation(); openDetail(t.dataset.mseen); });
+  on(el, 'click', '[data-munhide]', (e, t) => {
+    e.stopPropagation(); const key = t.dataset.munhide; unhide(key); refresh();
+    toast('Wieder in den Empfehlungen', { action: 'Rückgängig', onAction: () => { hide(key); refresh(); } });
+  });
+  on(el, 'click', '[data-munhideall]', () => {
+    const k = kind(), keys = M().hidden.filter(x => x[0] === k);
+    keys.forEach(unhide); refresh();
+    toast(`${keys.length} wieder in den Empfehlungen`, { action: 'Rückgängig', onAction: () => { keys.forEach(hide); refresh(); } });
+  });
   on(el, 'click', '[data-mhide]', (e, t) => { e.stopPropagation(); const key = t.dataset.mhide; hide(key); refresh(); toast('Wird nicht mehr vorgeschlagen', { action: 'Rückgängig', onAction: () => { unhide(key); refresh(); } }); });
   on(el, 'click', '[data-md]', (e, t) => { if (e.target.closest('[data-mlist],[data-mseen],[data-mhide]')) return; openDetail(t.dataset.md); });
   on(el, 'keydown', '[data-md]', (e, t) => { if (e.key === 'Enter' && e.target === t) openDetail(t.dataset.md); });

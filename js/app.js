@@ -380,8 +380,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.20g';
+const APP_VERSION = '2026.12.20h';
 const WHATS_NEW = [
+  ['tv', 'violet', 'Weggeklickte Animes wiederfinden', 'Unter Anime & Serien → Merkliste siehst du jetzt alle Titel, die du bei den Empfehlungen weggeklickt hast, und kannst sie einzeln oder alle zurückholen. Unter „Für dich“ führt ein Link direkt dorthin. Außerdem heißt „Nachrichten“ jetzt kurz „News“.'],
   ['trend', 'green', 'Screenshot „Seit Kauf“ in € wird richtig gelesen', 'Die Pfeile ▲/▼ von Trade Republic wurden als Ziffer „4“ gelesen, dadurch wurden aus 201,56 € plötzlich 4.201,56 €. Das ist behoben, Logos werden nicht mehr als Name gelesen, und der Einstand wird genau aus Wert minus Gewinn übernommen.'],
   ['sparkle', 'pink', 'Neuer Farbwähler', 'Die eigene Farbe hat jetzt einen eigenen Farbwähler: 14 Farbfelder, Regler für Farbton, Kräftigkeit und Helligkeit, ein Feld für den Farbcode und eine Live-Vorschau. Abbrechen stellt die alte Farbe wieder her.'],
   ['sparkle', 'violet', 'Neue Design-Möglichkeiten', 'Unter Einstellungen → Design: Karten als Glas, Matt, Umriss oder Schwebend. Die Leiste unten schwebend, klassisch oder nur mit Symbolen. Kompakte Überschriften, die Farben Kirsche, Mitternacht, Mint und Abendrot, die Hintergründe Polarlicht und Tiefschwarz sowie die fertigen Stile Flink, Nacht und Polarlicht.'],
