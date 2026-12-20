@@ -85,7 +85,7 @@ function briefCard() {
   return `<section class="card brief-day" data-card="brief">
     <div class="card-head"><h2>${badge(h < 11 ? 'sunrise' : evening ? 'moon' : 'sun', 'amber')}${title}</h2><span class="muted small">${esc(new Date(k + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }))}</span></div>
     <ul class="brief-list">${lines.join('')}</ul>
-    ${news.length ? `<div class="group-label">Schlagzeilen</div><ul class="brief-list news-mini">${news.map(n => `<li>${icon('news', 16)}<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a></li>`).join('')}</ul><div class="small" style="margin-top:6px"><a href="#/news" style="font-weight:600;text-decoration:none">Alle Nachrichten ${icon('right', 13)}</a></div>` : ''}
+    ${news.length ? `<div class="group-label">Schlagzeilen</div><ul class="brief-list news-mini">${news.map(n => `<li>${icon('news', 16)}<a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a></li>`).join('')}</ul><div class="small" style="margin-top:6px"><a href="#/news" style="font-weight:600;text-decoration:none">Alle News ${icon('right', 13)}</a></div>` : ''}
   </section>`;
 }
 
@@ -143,7 +143,7 @@ function newsCard() {
   const f = newsFeed();
   const items = (f?.cats?.top?.length ? f.cats.top : topNews(5)).slice(0, 4);
   return `<section class="card" data-card="news"><div class="card-head"><h2>${badge('news', 'blue')}News</h2><a href="#/news">Alle</a></div>
-    ${items.length ? `<ul class="list">${items.map(n => `<li><a class="grow news-link" href="${esc(n.url)}" target="_blank" rel="noopener"><div class="title">${esc(n.title)}</div><div class="meta">${esc(n.source || '')}${n.datetime ? ` · ${timeAgo(n.datetime)}` : ''}</div></a></li>`).join('')}</ul>` : '<div class="empty">Nachrichten werden geladen …</div>'}
+    ${items.length ? `<ul class="list">${items.map(n => `<li><a class="grow news-link" href="${esc(n.url)}" target="_blank" rel="noopener"><div class="title">${esc(n.title)}</div><div class="meta">${esc(n.source || '')}${n.datetime ? ` · ${timeAgo(n.datetime)}` : ''}</div></a></li>`).join('')}</ul>` : '<div class="empty">News werden geladen …</div>'}
   </section>`;
 }
 

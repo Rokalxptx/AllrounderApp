@@ -1362,3 +1362,11 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .cc-ctl input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 2px solid rgba(0,0,0,.25); }
 .cc-ctl [data-chex] { font-family: ui-monospace, monospace; text-transform: uppercase; }
 .cc-ctl [data-chex] { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--text) 15%, transparent); background: var(--card); color: var(--text); font-size: 16px; }
+
+/* Deko: ohne Glas-Karten wieder hinter den Karten (dort kostet sie nichts), mit Glas davor, aber zurückhaltender */
+:root[data-glass="off"] #season-layer { z-index: 0; }
+:root[data-glass="off"] #season-layer .p { opacity: 1; }
+:root[data-glass="on"] #season-layer .p { opacity: .4; }
+.md-scroll { scroll-padding-left: 4px; }
+/* Platz unten, damit das Letzte auf der Seite nicht unter dem Plus-Knopf liegt */
+@media (max-width: 899px) { .view { padding-bottom: calc(160px + var(--safe-b)); } }
