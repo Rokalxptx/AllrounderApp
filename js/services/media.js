@@ -9,7 +9,9 @@ const db = { a: null, s: null }, loading = {};
 export const dbNow = k => db[k];
 export function loadDb(k) {
   if (db[k]) return Promise.resolve(db[k]);
-  return loading[k] ||= fetch(KINDS[k].file).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  const get = url => fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  // Fallback: Daten direkt von der App-Seite auf GitHub
+  return loading[k] ||= get(KINDS[k].file).catch(() => get('https://rokalxptx.github.io/AllrounderApp/' + KINDS[k].file)).then(d => {
     const items = d.items.map((x, rank) => ({ ...x, k, key: k + x.i, rank, img: x.c ? (/^https?:/.test(x.c) ? x.c : d.coverBase + x.c) : '' }));
     const byId = new Map(items.map(x => [x.i, x]));
     for (const x of items) x.norm = norm([x.t, x.r, ...(x.sy || [])].filter(Boolean).join(' | '));
