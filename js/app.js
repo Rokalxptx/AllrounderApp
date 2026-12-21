@@ -39,6 +39,7 @@ import * as flags from './views/flags.js';
 import * as quiz from './views/quiz.js';
 import * as games from './views/games.js';
 import * as tools from './views/tools.js';
+import * as journal from './views/journal.js';
 import { startStockScheduler, setAlertHook, checkAlerts, setPlanHook } from './services/stocks.js';
 import { startReminders, notify } from './services/reminders.js';
 import { startSync, isSetup as syncOn, syncNow } from './services/sync.js';
@@ -71,6 +72,7 @@ const ROUTES = {
   media: { mod: media, label: 'Anime', ico: 'tv' },
   games: { mod: games, label: 'Spiele', ico: 'sparkle' },
   tools: { mod: tools, label: 'Werkzeuge', ico: 'box' },
+  journal: { mod: journal, label: 'Tagebuch', ico: 'heart' },
   flags: { mod: flags, label: 'Flaggen', ico: 'flag' },
   quiz: { mod: quiz, label: 'Quiz', ico: 'grad' },
   review: { mod: review, label: 'Rückblick', ico: 'chart' },
@@ -395,8 +397,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.21r';
+const APP_VERSION = '2026.12.21s';
 const WHATS_NEW = [
+  ['heart', 'pink', 'Neu: Tagebuch', 'Unter Mehr: jeden Tag mit einem Tipp deine Stimmung festhalten, Stichworte wie Sport oder Freunde antippen und ein paar Zeilen schreiben. Mit „Jahr in Pixeln“, Auswertung nach Wochentag und was deine Stimmung hebt.'],
   ['box', 'amber', 'Neu: Werkzeuge', 'Unter Mehr → Alltag: Rechner mit Verlauf, Umrechner (auch Euro/Dollar), Rechnung teilen mit Trinkgeld, Prozente und MwSt., Sparrechner mit Zinseszins, Datumsrechner mit KW und Werktagen, Würfel und Auslosen, Stoppuhr und Timer mit Alarm, Passwort-Generator und Zähler.'],
   ['grad', 'violet', '145 neue Quizfragen', 'Das Allgemeinwissen-Quiz hat jetzt 394 Fragen in allen 9 Kategorien und 62 Schätzfragen. Neue Fragen kommen zuerst dran, weil selten gestellte Vorrang haben.'],
   ['sparkle', 'violet', 'Spiele: Zurück klappt überall', 'Aus jedem Spiel kommst du per Zurück-Knopf oder Wischgeste zur Spiele-Übersicht. Die Seite bleibt nicht mehr in der Zielzahl hängen.'],
