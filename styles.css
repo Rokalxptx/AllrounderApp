@@ -1731,3 +1731,35 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .jr-list .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .jr-x { margin: 2px 0 0; color: var(--text); opacity: .85; white-space: pre-line; }
 .jr-nof { width: 26px; height: 26px; display: grid; place-items: center; color: var(--muted); }
+
+/* ================= Design-Erweiterungen (2026-12-21) ================= */
+:root[data-theme="eis"] { --accent: #0284c7; --accent-2: #22d3ee; --accent-soft: rgba(2,132,199,.11); --hero: #04182a; }
+:root[data-theme="pfirsich"] { --accent: #ea6a1f; --accent-2: #fb7185; --accent-soft: rgba(234,106,31,.11); --hero: #2a1208; }
+:root[data-theme="smaragd"] { --accent: #047857; --accent-2: #10b981; --accent-soft: rgba(4,120,87,.11); --hero: #031c14; }
+:root[data-theme="pflaume"] { --accent: #7e22ce; --accent-2: #db2777; --accent-soft: rgba(126,34,206,.11); --hero: #1c0a2a; }
+:root[data-theme="schiefer"] { --accent: #334155; --accent-2: #0ea5e9; --accent-soft: rgba(51,65,85,.12); --hero: #0f172a; }
+:root[data-theme="sonne"] { --accent: #b45309; --accent-2: #f97316; --accent-soft: rgba(180,83,9,.11); --hero: #261504; }
+:root[data-mode="dark"][data-theme="eis"] { --accent: #38bdf8; --accent-soft: rgba(56,189,248,.15); }
+:root[data-mode="dark"][data-theme="pfirsich"] { --accent: #fb923c; --accent-soft: rgba(251,146,60,.16); }
+:root[data-mode="dark"][data-theme="smaragd"] { --accent: #34d399; --accent-soft: rgba(52,211,153,.15); }
+:root[data-mode="dark"][data-theme="pflaume"] { --accent: #c084fc; --accent-soft: rgba(192,132,252,.16); }
+:root[data-mode="dark"][data-theme="schiefer"] { --accent: #94a3b8; --accent-2: #38bdf8; --accent-soft: rgba(148,163,184,.15); }
+:root[data-mode="dark"][data-theme="sonne"] { --accent: #fbbf24; --accent-soft: rgba(251,191,36,.15); }
+/* Symbole: Strichstärke */
+:root[data-iconw="thin"] svg.i { stroke-width: 1.4; }
+:root[data-iconw="bold"] svg.i { stroke-width: 2.3; }
+:root[data-iconw="thin"] .tabbar a.active .i { stroke-width: 1.9; }
+:root[data-iconw="bold"] .tabbar a.active .i { stroke-width: 2.6; }
+/* Überschriften im Farbverlauf */
+:root[data-head="color"] h1 { background: linear-gradient(100deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: 2px; }
+:root[data-head="color"] .hero h1 { background: linear-gradient(100deg, #fff, color-mix(in srgb, var(--accent-2) 45%, #fff)); -webkit-background-clip: text; background-clip: text; }
+/* Eigenes Hintergrundfoto */
+#bg-photo { position: fixed; inset: -24px; z-index: -2; pointer-events: none; background: center / cover no-repeat; filter: blur(var(--ph-blur, 0px)); }
+#bg-photo::after { content: ''; position: absolute; inset: 0; background: #000; opacity: var(--ph-dim, .35); }
+:root[data-mode="light"] #bg-photo::after { background: #fff; }
+:root[data-bg="photo"] body { background: transparent; }
+:root[data-bg="photo"] { background: var(--bg); }
+:root[data-bg="photo"] .card { background: color-mix(in srgb, var(--card) 84%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.ph-ctl { margin: -4px 0 14px; }
+.ph-prev { height: 90px; border-radius: 12px; background: center / cover no-repeat; margin-bottom: 10px; border: 1px solid var(--line); }
+.ph-ctl label.btn { cursor: pointer; }

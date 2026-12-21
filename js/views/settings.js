@@ -4,7 +4,7 @@ import { toast, ask, openSheet } from '../ui.js';
 import { refresh, showWhatsNew, tabList, TAB_CHOICES, routeInfo, DEFAULT_TABS, MAX_TABS, setTabs } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { SEASONS, detectSeason, applySeason } from '../seasons.js';
-import { hexToHsl, hslToHex, customVars, CUSTOM_L, THEMES, FONTS, SIZES, RADII, BGS, PATTERNS, DENSITY, CARDS, TABSTYLE, HEADS, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS, GLASS_STYLES } from '../design.js';
+import { hexToHsl, hslToHex, customVars, CUSTOM_L, THEMES, FONTS, SIZES, RADII, BGS, PATTERNS, DENSITY, CARDS, TABSTYLE, HEADS, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS, GLASS_STYLES, ICONW, getPhoto, storePhoto, clearPhoto } from '../design.js';
 import { setCity, locateMe } from '../services/weather.js';
 import { requestNotifications } from '../services/reminders.js';
 import { STATES } from '../services/holidays.js';
@@ -158,11 +158,15 @@ function designHtml() {
         <div class="field"><span>Textgröße</span>${seg('textSize', SIZES)}</div>
         <div class="field"><span>Ecken</span>${seg('radius', RADII)}</div>
         <div class="field"><span>Hintergrund</span>${seg('bg', BGS)}</div>
+        ${d.bg === 'photo' ? `<div class="ph-ctl">${getPhoto() ? `<div class="ph-prev" style="background-image:url('${getPhoto()}')"></div>` : ''}
+          <div class="row" style="gap:8px;margin-bottom:8px"><label class="btn sm">${icon('upload', 15)} ${getPhoto() ? 'Anderes Foto' : 'Foto wählen'}<input type="file" accept="image/*" data-photo hidden></label>${getPhoto() ? '<button type="button" class="btn ghost sm" data-photodel>Entfernen</button>' : ''}</div>
+          ${getPhoto() ? [['photoDim', 'Abdunkeln', 0, 85, '%'], ['photoBlur', 'Unschärfe', 0, 20, ' px']].map(([k, l, lo, hi, u]) => `<label class="rng"><span>${l}</span><output data-gout="${k}">${d[k]}${u}</output><input type="range" min="${lo}" max="${hi}" step="1" value="${d[k]}" data-gr="${k}" data-unit="${u}" aria-label="${l}"></label>`).join('') : '<p class="small muted" style="margin:0">Wähle ein Foto aus deiner Mediathek. Es bleibt nur auf diesem Gerät und ist nicht im Backup.</p>'}</div>` : ''}
         <div class="field"><span>Muster</span>${seg('pattern', PATTERNS)}</div>
         <div class="field"><span>Abstände</span>${seg('density', DENSITY)}</div>
         <div class="field"><span>Karten</span>${seg('cards', CARDS)}</div>
         <div class="field"><span>Leiste unten</span>${seg('tabStyle', TABSTYLE)}</div>
         <div class="field"><span>Überschriften</span>${seg('head', HEADS)}</div>
+        <div class="field"><span>Symbole</span>${seg('iconW', ICONW)}</div>
       </div>
     </div>
     <hr class="sep">
@@ -244,6 +248,11 @@ function bind(el) {
   });
   on(el, 'change', '[data-gr]', () => save({ touch: false }));
   on(el, 'click', '[data-gstyle]', (e, t) => { const { label, ...g } = GLASS_STYLES[t.dataset.gstyle]; setDesign(g); });
+  on(el, 'change', '[data-photo]', async (e, t) => {
+    const f = t.files && t.files[0]; if (!f) return;
+    try { await storePhoto(f); setDesign({ bg: 'photo' }); toast('Hintergrundfoto gesetzt'); } catch (err) { toast(err.message); }
+  });
+  on(el, 'click', '[data-photodel]', () => { clearPhoto(); setDesign({}); toast('Foto entfernt'); });
   on(el, 'change', '[data-dzc]', (e, t) => setDesign({ [t.dataset.dzc]: t.checked }));
   on(el, 'click', '[data-preset]', (e, t) => { const { label, ...p } = PRESETS[t.dataset.preset]; setDesign({ cards: 'glass', tabStyle: 'float', particles: true, pattern: 'none', ...p, glass: (p.cards || 'glass') === 'glass' }); toast(`Stil „${label}“ übernommen`); });
   on(el, 'click', '[data-dreset]', () => { setDesign({ ...designDefaults }); toast('Design zurückgesetzt'); });

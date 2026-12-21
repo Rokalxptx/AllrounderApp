@@ -397,8 +397,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.21s';
+const APP_VERSION = '2026.12.21t';
 const WHATS_NEW = [
+  ['sparkle', 'violet', 'Eigenes Hintergrundfoto', 'Unter Einstellungen > Design > Hintergrund kannst du ein eigenes Foto wählen, abdunkeln und weichzeichnen. Dazu sechs neue Farben, drei neue Stile, Symbole in fein oder kräftig und Überschriften im Farbverlauf.'],
   ['heart', 'pink', 'Neu: Tagebuch', 'Unter Mehr: jeden Tag mit einem Tipp deine Stimmung festhalten, Stichworte wie Sport oder Freunde antippen und ein paar Zeilen schreiben. Mit „Jahr in Pixeln“, Auswertung nach Wochentag und was deine Stimmung hebt.'],
   ['box', 'amber', 'Neu: Werkzeuge', 'Unter Mehr → Alltag: Rechner mit Verlauf, Umrechner (auch Euro/Dollar), Rechnung teilen mit Trinkgeld, Prozente und MwSt., Sparrechner mit Zinseszins, Datumsrechner mit KW und Werktagen, Würfel und Auslosen, Stoppuhr und Timer mit Alarm, Passwort-Generator und Zähler.'],
   ['grad', 'violet', '145 neue Quizfragen', 'Das Allgemeinwissen-Quiz hat jetzt 394 Fragen in allen 9 Kategorien und 62 Schätzfragen. Neue Fragen kommen zuerst dran, weil selten gestellte Vorrang haben.'],

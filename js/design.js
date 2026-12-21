@@ -14,16 +14,23 @@ export const THEMES = {
   mitternacht: { label: 'Mitternacht', c: ['#1e3a8a', '#6366f1'] },
   mint: { label: 'Mint', c: ['#059669', '#2dd4bf'] },
   abendrot: { label: 'Abendrot', c: ['#ea580c', '#db2777'] },
+  eis: { label: 'Eis', c: ['#0284c7', '#22d3ee'] },
+  pfirsich: { label: 'Pfirsich', c: ['#f97316', '#fb7185'] },
+  smaragd: { label: 'Smaragd', c: ['#047857', '#10b981'] },
+  pflaume: { label: 'Pflaume', c: ['#7e22ce', '#db2777'] },
+  schiefer: { label: 'Schiefer', c: ['#334155', '#0ea5e9'] },
+  sonne: { label: 'Sonne', c: ['#ca8a04', '#f97316'] },
 };
 export const FONTS = { inter: ['Modern', 'Inter, sans-serif'], system: ['System', '-apple-system, "Segoe UI", sans-serif'], rounded: ['Rund', 'ui-rounded, "SF Pro Rounded", Nunito, sans-serif'], serif: ['Klassisch', 'ui-serif, "New York", Georgia, serif'] };
 export const SIZES = { s: 'Klein', m: 'Normal', l: 'Groß', xl: 'Sehr groß' };
 export const RADII = { round: 'Rund', soft: 'Weich', sharp: 'Eckig' };
 export const PATTERNS = { none: 'Keins', map: 'Weltkarte', topo: 'Höhenlinien', dots: 'Punkte', grid: 'Raster', lines: 'Linien', waves: 'Wellen', hex: 'Waben' };
-export const BGS = { plain: 'Schlicht', tint: 'Getönt', gradient: 'Verlauf', aurora: 'Polarlicht', oled: 'Tiefschwarz' };
+export const BGS = { plain: 'Schlicht', tint: 'Getönt', gradient: 'Verlauf', aurora: 'Polarlicht', oled: 'Tiefschwarz', photo: 'Eigenes Foto' };
+export const ICONW = { thin: 'Fein', normal: 'Normal', bold: 'Kräftig' };
 export const DENSITY = { normal: 'Luftig', compact: 'Kompakt' };
 export const CARDS = { glass: 'Glas', solid: 'Matt', outline: 'Umriss', float: 'Schwebend' };
 export const TABSTYLE = { float: 'Schwebend', classic: 'Klassisch', icons: 'Nur Symbole' };
-export const HEADS = { large: 'Groß', compact: 'Kompakt' };
+export const HEADS = { large: 'Groß', compact: 'Kompakt', color: 'Farbverlauf' };
 
 // Schnellauswahl: fertige Stile
 export const PRESETS = {
@@ -38,9 +45,12 @@ export const PRESETS = {
   atlas: { label: 'Atlas', theme: 'graphit', font: 'serif', radius: 'soft', bg: 'plain', cards: 'solid', pattern: 'map', particles: false },
   gipfel: { label: 'Gipfel', theme: 'wald', font: 'inter', radius: 'soft', bg: 'tint', cards: 'outline', pattern: 'topo', particles: false },
   papier: { label: 'Papier', theme: 'standard', font: 'system', radius: 'sharp', bg: 'plain', cards: 'outline', pattern: 'grid', particles: false },
+  gletscher: { label: 'Gletscher', theme: 'eis', font: 'inter', radius: 'round', bg: 'aurora', cards: 'glass', iconW: 'thin' },
+  sommer: { label: 'Sommer', theme: 'sonne', font: 'rounded', radius: 'round', bg: 'gradient', cards: 'float', pattern: 'waves' },
+  studio: { label: 'Studio', theme: 'schiefer', font: 'system', radius: 'sharp', bg: 'oled', cards: 'outline', tabStyle: 'classic', iconW: 'bold', particles: false },
 };
 
-export const designDefaults = { theme: 'standard', font: 'inter', textSize: 'm', radius: 'round', bg: 'plain', pattern: 'none', density: 'normal', motion: true, particles: true, glass: true, cards: 'glass', tabStyle: 'float', head: 'large', glassT: 42, glassBlur: 22, glassGlow: 100, customColor: '#4f5bd5' };
+export const designDefaults = { theme: 'standard', font: 'inter', textSize: 'm', radius: 'round', bg: 'plain', pattern: 'none', density: 'normal', motion: true, particles: true, glass: true, cards: 'glass', tabStyle: 'float', head: 'large', iconW: 'normal', photoDim: 35, photoBlur: 0, glassT: 42, glassBlur: 22, glassGlow: 100, customColor: '#4f5bd5' };
 export const GLASS_DEFAULTS = { glassT: 42, glassBlur: 22, glassGlow: 100 };
 export const GLASS_STYLES = {
   standard: { label: 'Standard', ...GLASS_DEFAULTS },
@@ -73,6 +83,8 @@ export function applyDesign() {
   set('cards', cards, 'glass');
   set('tabs', d.tabStyle || 'float', 'float');
   set('head', d.head || 'large', 'large');
+  set('iconw', ICONW[d.iconW] ? d.iconW : 'normal', 'normal');
+  applyPhoto(d);
   // Glas-Regler: Durchsichtigkeit, Unschärfe, Farbschimmer
   const num = (v, lo, hi, def) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; };
   const op = 100 - num(d.glassT, 0, 85, 42);
@@ -113,3 +125,37 @@ export function customVars(hex) {
     '--hero': `hsl(${h} ${Math.min(40, S)}% 9%)`,
   };
 }
+
+// ---------- Eigenes Hintergrundfoto (liegt getrennt vom übrigen Speicher, damit das Speichern schnell bleibt) ----------
+export const PHOTO_KEY = 'hub.bgphoto';
+export const getPhoto = () => { try { return localStorage.getItem(PHOTO_KEY) || ''; } catch { return ''; } };
+let photoUrl = '';
+function applyPhoto(d) {
+  const r = document.documentElement, on = d.bg === 'photo' && !!getPhoto();
+  let el = document.getElementById('bg-photo');
+  if (!on) { el?.remove(); photoUrl = ''; if (d.bg === 'photo') delete r.dataset.bg; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'bg-photo'; el.setAttribute('aria-hidden', 'true'); document.body.prepend(el); }
+  const url = getPhoto();
+  if (url !== photoUrl) { el.style.backgroundImage = `url("${url}")`; photoUrl = url; }
+  const n = (v, lo, hi, def) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; };
+  el.style.setProperty('--ph-dim', String(n(d.photoDim, 0, 85, 35) / 100));
+  el.style.setProperty('--ph-blur', n(d.photoBlur, 0, 20, 0) + 'px');
+}
+// Bild verkleinern (lange Seite höchstens 1600 px) und als JPEG speichern
+export function storePhoto(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\//.test(file.type)) { reject(new Error('Bitte ein Bild wählen')); return; }
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(u);
+      const sc = Math.min(1, 1600 / Math.max(img.width, img.height)), w = Math.round(img.width * sc), h = Math.round(img.height * sc);
+      const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h);
+      let q = 0.8, data = c.toDataURL('image/jpeg', q);
+      while (data.length > 1_400_000 && q > 0.4) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
+      try { localStorage.setItem(PHOTO_KEY, data); resolve(data); } catch { reject(new Error('Bild zu groß für den Speicher')); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); reject(new Error('Bild konnte nicht gelesen werden')); };
+    img.src = u;
+  });
+}
+export function clearPhoto() { try { localStorage.removeItem(PHOTO_KEY); } catch { /* */ } }
