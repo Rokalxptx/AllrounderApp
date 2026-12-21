@@ -393,8 +393,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.21n';
+const APP_VERSION = '2026.12.21o';
 const WHATS_NEW = [
+  ['edit', 'green', 'Wortjagd nur mit echten Wörtern', 'Rateversuche müssen jetzt echte deutsche Wörter sein (rund 4.000 inklusive Formen wie „liebt“ oder „Bäume“). Buchstabensalat wird abgelehnt und kostet keinen Versuch.'],
   ['sparkle', 'violet', 'Aktien: „Für mich“', 'Neuer Bereich auf der Aktien-Startseite: die wichtigsten Meldungen nur zu deinem Depot, sortiert nach Aktualität, Depotanteil und Kursbewegung. „Alle“ öffnet sie gefiltert unter News.'],
   ['sparkle', 'violet', 'Neue Seite „Spiele“', 'Unter „Mehr“: Tagesrätsel, Quiz und Denkspiele an einem Ort, mit eigenem Spiele-Level und Tages-Serie.'],
   ['edit', 'green', 'Wortjagd & Zielzahl', 'Jeden Tag ein neues Wort mit 5 Buchstaben (6 Versuche, 2 Tipps) und ein Rechenrätsel: aus 6 Zahlen die Zielzahl bauen.'],

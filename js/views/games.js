@@ -304,6 +304,7 @@ function doneHtml() {
 let W = null; // { word, guesses, cur, done, win, daily, hint }
 const wordOfDay = (k = today()) => { const n = WORDS.length, i = dayIdx(k); const r = rngOf(hashStr('wortjagd' + Math.floor(i / n))); const order = WORDS.map((_, j) => j); for (let j = n - 1; j > 0; j--) { const x = Math.floor(r() * (j + 1)); [order[j], order[x]] = [order[x], order[j]]; } return WORDS[order[((i % n) + n) % n]]; };
 function wordStart(daily) {
+  loadAllowed();
   if (daily) {
     const d = S().daily.word;
     const same = d?.date === today();
@@ -322,10 +323,15 @@ function wordSave() {
   S().daily.word = { date: today(), guesses: W.guesses, done: W.done, win: W.win, hints: W.hints };
   save({ touch: false });
 }
-function wordSubmit() {
-  if (W.done) return;
+// Wörterbuch (ca. 4.000 echte Wörter mit 5 Buchstaben) erst beim Spielen laden
+let ALLOWED = null, allowedP = null;
+const loadAllowed = () => (allowedP ||= import('../data/allowed5.js').then(m => { ALLOWED = new Set(m.ALLOWED.split(' ')); WORDS.forEach(w => ALLOWED.add(w)); }).catch(() => { allowedP = null; }));
+async function wordSubmit() {
+  if (W.done || W.busy) return;
   if ([...W.cur].length !== 5) { shake('Das Wort braucht 5 Buchstaben'); return; }
   if (W.guesses.includes(W.cur)) { shake('Das Wort hattest du schon'); return; }
+  if (!ALLOWED) { W.busy = true; await loadAllowed(); W.busy = false; }
+  if (ALLOWED && !ALLOWED.has(W.cur)) { shake(`„${W.cur[0]}${W.cur.slice(1).toLowerCase()}“ steht nicht im Wörterbuch`); return; }
   W.guesses.push(W.cur); W.cur = ''; W.flip = W.guesses.length - 1;
   const last = W.guesses[W.guesses.length - 1];
   if (last === W.word) { W.done = true; W.win = true; }
@@ -386,7 +392,7 @@ function wordHtml() {
       ${W.daily && st2 ? `<p class="small muted" style="margin:8px 0 0">${st2.played} gespielt · ${Math.round(st2.won / st2.played * 100)}\u00a0% gelöst · morgen gibt es ein neues Wort</p>` : ''}
       <div class="row" style="gap:8px;justify-content:center;margin-top:10px"><button class="btn" data-wfree>${icon('shuffle', 16)} Freies Spiel</button><button class="btn plain" data-ghome>Zu den Spielen</button></div></div>` : '';
   return `<div class="gm-sub"><div class="page-head"><div><button class="btn plain sm fq-back" data-ghome>${icon('left', 16)} Spiele</button><h1>Wortjagd</h1>
-      <p class="sub">${W.daily ? 'Wort des Tages' : 'Freies Spiel'} · 5 Buchstaben, 6 Versuche</p></div>
+      <p class="sub">${W.daily ? 'Wort des Tages' : 'Freies Spiel'} · 5 Buchstaben, 6 Versuche, nur echte Wörter</p></div>
       ${W.done ? '' : `<button class="btn ghost sm" data-whint>${icon('eye', 15)} Tipp</button>`}</div>
     <div class="wj-grid">${rows.join('')}</div>${hintTxt}
     ${end || `<div class="wj-kb">${kb}</div><p class="small muted wj-legend"><i class="g"></i>richtig <i class="y"></i>kommt vor <i class="x"></i>nicht drin</p>`}</div>`;
