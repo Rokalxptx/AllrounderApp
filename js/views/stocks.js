@@ -216,8 +216,30 @@ function indexStrip() {
 }
 
 // Depot-Verlauf: heutige Stückzahlen × frühere Kurse (in Euro mit dem aktuellen Wechselkurs)
-const DEPOT_RANGES = [['1M', 30], ['6M', 182], ['1J', 365]];
+const DEPOT_RANGES = [['1T', 'day'], ['1W', 'week'], ['1M', 30], ['6M', 182], ['1J', 365]];
+// 1T/1W: aus den Minuten-/Stundenkursen der einzelnen Werte (Start 1T = Schlusskurs Vortag, wie „Heute“)
+const intraOf = (q, field) => {
+  const o = q?.[field]; if (!(o?.c?.length > 1)) return null;
+  return { t: o.t.map(m => (o.t0 + m * 60) * 1000), c: o.c, base: field === 'day' ? (q.prevClose ?? (q.price - (q.change || 0))) : o.c[0] };
+};
+function depotIntraday(field) {
+  const h = S().holdings || {}, Q = S().quotes, syms = Object.keys(h).filter(k => h[k].qty > 0);
+  if (!syms.length) return null;
+  const ser = syms.map(x => ({ x, d: intraOf(Q[x], field), f: toEur(1, quoteCur(x)) ?? 1, qty: h[x].qty, px: Q[x]?.price }));
+  if (!ser.some(z => z.d)) return null;
+  let times = [...new Set(ser.flatMap(z => z.d ? z.d.t : []))].sort((a, b) => a - b);
+  if (times.length > 140) { const st = times.length / 140; times = Array.from({ length: 140 }, (_, i) => times[Math.floor(i * st)]).concat(times[times.length - 1]); }
+  const valAt = tm => ser.reduce((sum, z) => {
+    if (!z.d) return sum + (z.px ?? 0) * z.qty * z.f;
+    let v = z.d.base; for (let i = 0; i < z.d.t.length && z.d.t[i] <= tm; i++) v = z.d.c[i];
+    return sum + v * z.qty * z.f;
+  }, 0);
+  const pts = [{ t: times[0] - 60e3, v: ser.reduce((sum, z) => sum + (z.d ? z.d.base : (z.px ?? 0)) * z.qty * z.f, 0) }, ...times.map(t => ({ t, v: valAt(t) }))];
+  pts[pts.length - 1].v = depot().total;
+  return pts.length > 2 ? pts : null;
+}
 function depotSeries(days) {
+  if (typeof days === 'string') return depotIntraday(days);
   const h = S().holdings || {}, syms = Object.keys(h).filter(k => h[k].qty > 0);
   if (!syms.length || syms.some(x => !historyNow(x)?.y1?.c?.length)) return null;
   const ser = syms.map(x => ({ x, t: historyNow(x).y1.t, c: historyNow(x).y1.c, f: toEur(1, quoteCur(x)) ?? 1 }));
@@ -233,7 +255,14 @@ function depotSeries(days) {
 }
 // Vergleich: MSCI World (iShares Core MSCI World, in Euro) auf denselben Startwert wie dein Depot gesetzt
 const BENCH = 'EUNL.DE';
-function benchSeries(ser) {
+function benchSeries(ser, field) {
+  if (field) {
+    const q = S().quotes[BENCH], d = intraOf(q, field); if (!d || !ser?.length) return null;
+    const at = tm => { let v = d.base; for (let i = 0; i < d.t.length && d.t[i] <= tm; i++) v = d.c[i]; return v; };
+    const out = ser.map((p, i) => (i === 0 ? d.base : at(p.t)) / d.base * ser[0].v);
+    if (q?.price) out[out.length - 1] = q.price / d.base * ser[0].v;
+    return out;
+  }
   const h = historyNow(BENCH)?.y1; if (!h?.t?.length || !ser?.length) return null;
   const at = ms => { const d = Math.floor(ms / 864e5); let v = null; for (let i = 0; i < h.t.length && h.t[i] <= d; i++) v = h.c[i]; return v ?? h.c[0]; };
   const b0 = at(ser[0].t); if (!b0) return null;
@@ -241,8 +270,8 @@ function benchSeries(ser) {
   const q = S().quotes[BENCH]; if (q?.price) out[out.length - 1] = q.price / b0 * ser[0].v;
   return out;
 }
-function depotChart(ser) {
-  const w = 320, h = 70, v = ser.map(p => p.v), b = benchSeries(ser);
+function depotChart(ser, field) {
+  const w = 320, h = 70, v = ser.map(p => p.v), b = benchSeries(ser, field);
   const all = b ? [...v, ...b] : v, min = Math.min(...all), max = Math.max(...all), r = max - min || 1;
   const pts = a => a.map((x, i) => `${(i / (a.length - 1) * w).toFixed(1)},${(h - 2 - (x - min) / r * (h - 4)).toFixed(1)}`).join(' ');
   const up = v[v.length - 1] >= v[0];
@@ -251,7 +280,7 @@ function depotChart(ser) {
     ${b ? `<polyline class="bench-line" points="${pts(b)}" fill="none" stroke-width="1.4" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>` : ''}
     <polyline points="${pts(v)}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>
     ${b ? `<div class="bench-leg small"><span><i class="lg-dep ${up ? 'up' : 'down'}"></i>Dein Depot <b class="${tone(dp)}">${signPct(dp)}</b></span><span><i class="lg-bench2"></i>MSCI World <b class="${tone(bp)}">${signPct(bp)}</b></span>
-      <span class="bench-verdict ${tone(dp - bp)}">${Math.abs(dp - bp) < 0.5 ? 'etwa gleich auf' : dp > bp ? `${fmtNum(dp - bp, 1)} Pkt. besser` : `${fmtNum(bp - dp, 1)} Pkt. schlechter`}</span></div>` : ''}`;
+      <span class="bench-verdict ${Math.abs(dp - bp) < 0.5 ? 'muted' : tone(dp - bp)}">${Math.abs(dp - bp) < 0.5 ? 'etwa gleich auf' : dp > bp ? `${fmtNum(dp - bp, 1)} Pkt. besser` : `${fmtNum(bp - dp, 1)} Pkt. schlechter`}</span></div>` : ''}`;
 }
 // Dividenden deines Depots (Zahlungen der letzten 12 Monate hochgerechnet)
 function dividendCard() {
@@ -337,7 +366,7 @@ function depotCard({ full = false } = {}) {
     <div class="depot-chart">
       <div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span class="small muted">Verlauf ${chg != null ? `<b class="${tone(chg)}">${signPct(chg)}</b>` : ''}</span>
         <div class="seg sm">${DEPOT_RANGES.map(([k]) => `<button data-depot="${k}" class="${dr[0] === k ? 'on' : ''}">${k}</button>`).join('')}</div></div>
-      ${ser ? depotChart(ser) : '<div class="skel" style="height:70px;width:100%;margin-top:6px;border-radius:10px"></div>'}
+      ${ser ? depotChart(ser, typeof dr[1] === 'string' ? dr[1] : null) : typeof dr[1] === 'string' ? `<p class="small muted" style="margin:10px 0 4px">Für ${dr[0] === '1T' ? 'heute' : 'diese Woche'} gibt es noch keinen Kursverlauf.</p>` : '<div class="skel" style="height:70px;width:100%;margin-top:6px;border-radius:10px"></div>'}
     </div>
     <div class="alloc">${d.pos.map(p => `<i style="width:${d.total ? p.value / d.total * 100 : 0}%;background:hsl(${hue(p.sym)} 55% 52%)" title="${esc(p.sym)}"></i>`).join('')}</div>
     ${full ? `<div class="pos-list">${d.pos.map(p => { const pl = p.cost ? (p.value - p.cost) / p.cost * 100 : null; return `<div class="pos" data-open="${esc(p.sym)}" role="link" tabindex="0">

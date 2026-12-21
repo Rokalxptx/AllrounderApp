@@ -387,8 +387,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.21a';
+const APP_VERSION = '2026.12.21b';
 const WHATS_NEW = [
+  ['chart', 'green', 'Depot-Verlauf für 1 Tag und 1 Woche', 'Im Depot gibt es beim Verlauf jetzt auch 1T und 1W, mit dem MSCI World zum Vergleich. 1T startet beim Schlusskurs vom Vortag und passt damit genau zu „Heute“.'],
   ['trend', 'green', 'Kurse öfter aktuell', 'Kurse und News werden jetzt alle 30 Minuten statt alle 2 Stunden geholt. GitHub lässt geplante Läufe manchmal ausfallen, deshalb kamen Updates teils nur alle 4 bis 7 Stunden. So kommt trotzdem mindestens etwa alle 1 bis 2 Stunden ein frischer Stand.'],
   ['check', 'green', 'Fehlerjagd', 'Die ganze App wurde auf Fehler durchsucht. Neu abgesichert: Ist der Speicher voll, räumt die App zwischengespeicherte News auf und sagt dir Bescheid, statt still nicht zu speichern. Eine falsche Datei beim Backup-Import wird abgelehnt, ohne deine Daten anzufassen. Nach Mitternacht springt die App beim Öffnen sofort auf den neuen Tag.'],
   ['sparkle', 'green', 'Feinschliff', 'Unten auf jeder Seite ist jetzt genug Platz, damit nichts mehr unter dem Plus-Knopf liegt. Die Winter-Deko liegt ohne Glas-Karten wieder hinter den Karten und mit Glas dezenter davor, so stört sie beim Lesen nicht. Die erste Anime-Kachel wird nicht mehr angeschnitten, und auf der Startseite steht jetzt „Alle News“.'],
