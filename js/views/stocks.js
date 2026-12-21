@@ -1476,7 +1476,7 @@ function bind(el) {
     if (byAmt) {
       // Betrag → Stückzahl über den Euro-Kurs je Stück an dem Tag
       const a = num(f.get('amt')), e = price ? perShare(price, sym, date) : null;
-      if (!a || price == null) { toast('Bitte Betrag und Kurs eintragen'); return; }
+      if (!a || !price) { toast('Bitte Betrag und Kurs eintragen'); return; }
       qty = lotKind === 'sell' && sellAll ? have : Math.round(a / e * 1e6) / 1e6;
     }
     if (!qty || price == null) { toast('Bitte Anzahl und Kurs eintragen'); return; }

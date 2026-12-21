@@ -391,8 +391,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.21g';
+const APP_VERSION = '2026.12.21h';
 const WHATS_NEW = [
+  ['check', 'green', 'Fehlersuche und Feinschliff', 'Ganze App durchgeprüft. Neu: Zum Jahreswechsel kannst du offene Ziele mit einem Tipp ins neue Jahr übernehmen. An Neujahr heißt es jetzt „Frohes neues Jahr“ statt „Guten Rutsch“. Kauf per Betrag ohne Kurs wird abgefangen.'],
   ['star', 'amber', 'Level-System im Quiz', 'Flaggen-Quiz und Allgemeinwissen haben jetzt je ein eigenes Level (bis Level 50) mit Titeln vom Tourist bis zur Weltlegende und vom Neuling bis zur Legende. Jede richtige Antwort gibt XP, mehr bei schweren Fragen und Serien, dazu Bonus für fehlerfreie Runden und neue Bestwerte.'],
   ['trend', 'green', 'Kurse kommen jetzt zuverlässig', 'GitHub hat die geplanten Kurs-Updates oft stundenlang ausgelassen. Jetzt läuft ein Dauer-Durchgang, der alle 30 Minuten frische Kurse und News holt und sich selbst neu startet. Die App schaut alle 10 Minuten nach neuen Daten.'],
   ['wallet', 'green', 'Kauf per Betrag', 'Bei einer Aktie kannst du Käufe und Verkäufe jetzt auch als Euro-Betrag eintragen, zum Beispiel „für 500 € gekauft“. Die App rechnet die Stückzahl selbst aus, über den Kurs an dem Tag (bei Dollar-Aktien mit dem Wechselkurs von damals).'],

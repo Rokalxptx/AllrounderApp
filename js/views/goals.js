@@ -6,6 +6,7 @@ import { icon, badge } from '../icons.js';
 import { G, yearProgress, pct, pace, addGoal, bump, toggleGoal, goalYears } from '../services/goals.js';
 
 let year = new Date().getFullYear();
+const nowYear = () => new Date().getFullYear();
 const n = v => fmtNum(v, Number.isInteger(v) ? 0 : 1);
 
 export function render(el) {
@@ -14,6 +15,7 @@ export function render(el) {
   const all = G().filter(g => g.year === year);
   const open = all.filter(g => !g.done), done = all.filter(g => g.done);
   const yp = yearProgress(year);
+  const carry = year >= nowYear() ? G().filter(g => g.year === year - 1 && !g.done) : [];
   const avg = all.length ? all.reduce((a, g) => a + pct(g), 0) / all.length : 0;
   const nowY = new Date().getFullYear();
   const yearChips = [...new Set([...years, ...(new Date().getMonth() >= 10 ? [nowY + 1] : [])])];
@@ -26,6 +28,9 @@ export function render(el) {
       <div class="card"><div class="meta">Fortschritt</div><div class="kpi">${Math.round(avg * 100)} %</div><span class="small muted">im Schnitt</span></div></div>` : ''}
     ${open.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('flag', 'green')}Offen</h2></div><ul class="list goal-list">${open.map(g => goalRow(g, yp)).join('')}</ul></section>` : ''}
     ${done.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('check', 'green')}Erreicht</h2></div><ul class="list goal-list">${done.map(g => goalRow(g, yp)).join('')}</ul></section>` : ''}
+    ${!all.length && carry.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('repeat', 'amber')}Aus ${year - 1} offen</h2></div>
+      <p class="small muted" style="margin:-4px 0 10px">${carry.map(g => esc(g.title)).join(' · ')}</p>
+      <button class="btn" data-gcarry>${icon('plus', 15)} ${carry.length === 1 ? 'Ziel' : `${carry.length} Ziele`} nach ${year} übernehmen</button></section>` : ''}
     ${!all.length ? `<section class="card"><div class="empty empty-cta">Noch keine Ziele für ${year}. Was möchtest du dieses Jahr schaffen?
       <div class="chips" style="margin:0">${['12 Bücher lesen', '100 Trainings', '500 km laufen', 'Führerschein machen', '1000 € sparen'].map(x => `<button class="chip" data-gidea="${esc(x)}">${icon('plus', 13)} ${esc(x)}</button>`).join('')}</div></div></section>` : ''}`;
   bind(el);
@@ -81,6 +86,11 @@ function bind(el) {
   if (el.dataset.bound) return;
   el.dataset.bound = '1';
   on(el, 'click', '[data-gnew]', () => editGoal(null));
+  on(el, 'click', '[data-gcarry]', () => {
+    const list = G().filter(g => g.year === year - 1 && !g.done && !G().some(x => x.year === year && x.title === g.title));
+    for (const g of list) addGoal({ title: g.title, year, target: g.target, unit: g.unit });
+    toast(`${list.length === 1 ? 'Ziel' : `${list.length} Ziele`} übernommen, Fortschritt startet bei 0`); refresh();
+  });
   on(el, 'click', '[data-gidea]', (e, t) => editGoal(null, parseIdea(t.dataset.gidea)));
   on(el, 'click', '[data-gyear]', (e, t) => { year = Number(t.dataset.gyear); refresh(); });
   on(el, 'click', '[data-gedit]', (e, t) => { const g = G().find(x => x.id === t.dataset.gedit); if (g) editGoal(g); });

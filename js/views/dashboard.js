@@ -26,7 +26,9 @@ import { upcomingExams, ST, weekTotal, fmtMin, plan } from '../services/study.js
 
 function greeting() {
   const h = new Date().getHours();
-  const season = SEASONS[currentSeason()];
+  const cs = currentSeason(), season = SEASONS[cs];
+  // „Guten Rutsch“ nur bis Silvester, ab Neujahr „Frohes neues Jahr“
+  if (cs === 'newyear' && new Date().getMonth() === 0) return 'Frohes neues Jahr';
   if (season.greet) return season.greet;
   if (h < 5) return 'Gute Nacht';
   if (h < 11) return 'Guten Morgen';
