@@ -84,6 +84,7 @@ export function applyDesign() {
   set('tabs', d.tabStyle || 'float', 'float');
   set('head', d.head || 'large', 'large');
   set('iconw', ICONW[d.iconW] ? d.iconW : 'normal', 'normal');
+  if (!document.getElementById('bg-fx') && document.body) { const fx = document.createElement('div'); fx.id = 'bg-fx'; fx.setAttribute('aria-hidden', 'true'); document.body.prepend(fx); }
   applyPhoto(d);
   // Glas-Regler: Durchsichtigkeit, Unschärfe, Farbschimmer
   const num = (v, lo, hi, def) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; };

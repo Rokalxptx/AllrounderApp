@@ -44,14 +44,13 @@ export function render(el) {
     quiz: ['grad', 'violet', 'Allgemeinwissen', (() => { const n = Object.keys(state.quiz?.seen || {}).length, x = state.quiz?.xp, d = state.quiz?.daily?.date === today(); return x ? `Level ${levelOf(x).level} · ${titleOf('quiz', levelOf(x).level)}${d ? '' : ' · Tagesquiz offen'}` : n ? `${n} Fragen beantwortet` : '394 Fragen + 62 Schätzfragen'; })()],
     games: ['sparkle', 'violet', 'Spiele', (() => { const g = state.games, x = g?.xp, open = dailyOpen(); return x ? `Level ${levelOf(x).level} · ${open ? `${open} Tagesrätsel offen` : 'Heute alles gelöst'}` : 'Wortjagd, Zielzahl, Denksport & mehr'; })()],
     journal: ['heart', 'pink', 'Tagebuch', (() => { const e = state.journal?.e || {}, n = Object.keys(e).length; return e[today()] ? 'Heute eingetragen' : n ? `${n} Einträge · heute noch offen` : 'Stimmung & ein paar Zeilen'; })()],
-    tools: ['box', 'amber', 'Werkzeuge', 'Rechner, Umrechner, Timer & mehr'],
     news: ['news', 'blue', 'News', 'Deutschland, Welt, Sport'],
     '': ['home', 'blue', 'Start', 'Deine Übersicht'],
     search: ['search', 'blue', 'Suche', 'Alles durchsuchen'],
     settings: ['settings', 'gray', 'Einstellungen', 'Design, Leiste, Backup'],
   };
   const GROUPS = [
-    ['Alltag', ['', 'calendar', 'todos', 'shopping', 'pantry', 'notes', 'birthdays', 'mail', 'tools']],
+    ['Alltag', ['', 'calendar', 'todos', 'shopping', 'pantry', 'notes', 'birthdays', 'mail']],
     ['Essen & Gesundheit', ['meals', 'fitness', 'habits', 'journal']],
     ['Lernen & Ziele', ['study', 'goals', 'focus', 'review']],
     ['Geld', ['money', 'stocks']],
