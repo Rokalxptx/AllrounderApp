@@ -52,7 +52,8 @@ const inRegion = (f, r) => r === 'all' || f[1] === r;
 let SHAPES = null, shapesP = null;
 function loadShapes() {
   if (SHAPES) return Promise.resolve(SHAPES);
-  return (shapesP ||= fetch('data/shapes.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  const get = u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+  return (shapesP ||= get('data/shapes.json').catch(() => get('https://rokalxptx.github.io/AllrounderApp/data/shapes.json'))
     .then(j => (SHAPES = j)).catch(e => { shapesP = null; throw e; }));
 }
 const shapeSvg = (c, cls = '') => `<svg class="gm-shape ${cls}" viewBox="0 0 100 100" aria-hidden="true"><path d="${SHAPES?.[c] || ''}"/></svg>`;

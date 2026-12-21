@@ -479,6 +479,45 @@ function allNews() {
     .sort((a, b) => b.datetime - a.datetime);
 }
 
+// „Für mich“: Meldungen zu deinen eigenen Aktien (Depot, sonst Watchlist), nach Wichtigkeit sortiert
+const escRe = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function forMeNews() {
+  const s = S(), per = stockNewsNow(), Q = s.quotes;
+  let syms = Object.keys(s.holdings || {}).filter(k => s.holdings[k]?.qty > 0);
+  const depotMode = syms.length > 0;
+  if (!depotMode) syms = s.watchlist.slice();
+  const val = sym => (depotMode ? toEur((Q[sym]?.price || 0) * s.holdings[sym].qty, quoteCur(sym)) || 0 : 1);
+  const tot = syms.reduce((a, x) => a + val(x), 0) || 1;
+  // allgemeine Börsen-News, in denen einer deiner Werte namentlich vorkommt
+  const names = syms.map(x => [x, shortName(x, Q[x])]).filter(([, n]) => n && n.length >= 4).map(([x, n]) => [x, new RegExp(`(^|[^\\p{L}])${escRe(n)}($|[^\\p{L}])`, 'iu')]);
+  const items = [];
+  for (const sym of syms) for (const n of per[sym] || []) items.push({ ...n, sym });
+  for (const n of s.news || []) {
+    if (n.sym) { if (syms.includes(n.sym)) items.push(n); continue; }
+    const hit = names.find(([, re]) => re.test(n.headline || ''));
+    if (hit) items.push({ ...n, sym: hit[0] });
+  }
+  const now = Date.now();
+  let list = dedupeNews(items.map(n => ({ ...n, title: n.headline }))).filter(n => n.datetime && now - n.datetime < 4 * 864e5);
+  if (prefs().nlang === 'de') list = list.filter(n => n.lang === 'de');
+  // Wichtigkeit: frisch, großer Depotanteil, starke Kursbewegung heute, deutsch bevorzugt
+  const w = n => (1 / (1 + (now - n.datetime) / 36e6)) * (0.4 + val(n.sym) / tot) * (Math.abs(Q[n.sym]?.pct || 0) >= 3 ? 1.6 : 1) * (n.lang === 'de' ? 1.15 : 1);
+  list.sort((a, b) => w(b) - w(a));
+  return { list, depotMode, syms };
+}
+function forMeCard() {
+  const s = S();
+  if (!s.watchlist.length && !Object.values(s.holdings || {}).some(h => h?.qty > 0)) return '';
+  const { list, depotMode } = forMeNews(), Q = s.quotes;
+  const fresh = list.filter(n => Date.now() - n.datetime < 864e5).length;
+  // je Aktie höchstens 2 Meldungen, damit nicht ein Wert alles füllt
+  const cnt = {}, top = list.filter(n => (cnt[n.sym] = (cnt[n.sym] || 0) + 1) <= 2).slice(0, 5);
+  const chip = x => shortName(x.sym, Q[x.sym]).replace(/\s*\(.*\)$/, '');
+  return `<section class="card fm-card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('sparkle', 'violet')}Für mich</h2>${list.length ? `<button class="btn ghost sm" data-forme>Alle ${list.length}</button>` : ''}</div>
+    <p class="small muted" style="margin:-4px 0 8px">${list.length ? `${fresh ? `${fresh} ${fresh === 1 ? 'neue Meldung' : 'neue Meldungen'} seit gestern` : 'Nichts Neues seit gestern'} zu ${depotMode ? 'deinem Depot' : 'deiner Watchlist'}, wichtigste zuerst` : `Zu ${depotMode ? 'deinen Aktien im Depot' : 'deiner Watchlist'} gibt es gerade keine aktuellen Meldungen.`}</p>
+    ${top.length ? newsGroups(top, { n: 5, chipFn: chip, teasers: 1 }) : ''}</section>`;
+}
+
 // ---------- Seiten ----------
 function head() {
   const s = S(), m = marketStatus();
@@ -562,6 +601,7 @@ function overview() {
     ${recentHtml()}
     ${sinceCard()}
     <div style="margin-bottom:14px">${briefingHtml()}</div>
+    ${forMeCard()}
     ${w.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('star', 'amber')}Deine Watchlist heute</h2><button class="btn ghost sm" data-tab="watch">Alle ${s.watchlist.length}</button></div>
       ${breadthHtml(s.watchlist, 'd')}
       ${top.length ? `<div class="group-label">Vorne</div><div class="slist">${top.map(x => row(x, 'd')).join('')}</div>` : ''}
@@ -660,11 +700,11 @@ function newsTab() {
   const s = S(), news = allNews();
   const withNews = s.watchlist.filter(x => news.some(n => n.sym === x));
   if (symFilter && !['*', 'depot'].includes(symFilter) && !withNews.includes(symFilter)) symFilter = '';
-  let shown = symFilter === '*' ? news.filter(n => s.watchlist.includes(n.sym)) : symFilter === 'depot' ? news.filter(n => s.holdings?.[n.sym]?.qty > 0) : symFilter ? news.filter(n => n.sym === symFilter) : news;
+  let shown = symFilter === '*' ? news.filter(n => s.watchlist.includes(n.sym)) : symFilter === 'depot' ? forMeNews().list.slice().sort((a, b) => b.datetime - a.datetime) : symFilter ? news.filter(n => n.sym === symFilter) : news;
   if (prefs().nlang === 'de') shown = shown.filter(n => n.lang === 'de');
   const hasDe = news.some(n => n.lang === 'de'), hasDepot = Object.values(s.holdings || {}).some(h => h?.qty > 0);
   return `<section class="card">
-      <div class="chips"><button class="chip ${!symFilter ? 'on' : ''}" data-nsym="">Alle</button>${hasDepot ? `<button class="chip ${symFilter === 'depot' ? 'on' : ''}" data-nsym="depot">Mein Depot</button>` : ''}<button class="chip ${symFilter === '*' ? 'on' : ''}" data-nsym="*">Meine Watchlist</button>${withNews.map(x => `<button class="chip ${symFilter === x ? 'on' : ''}" data-nsym="${esc(x)}">${esc(shortName(x, s.quotes[x]))}</button>`).join('')}</div>
+      <div class="chips"><button class="chip ${!symFilter ? 'on' : ''}" data-nsym="">Alle</button>${hasDepot ? `<button class="chip ${symFilter === 'depot' ? 'on' : ''}" data-nsym="depot">Für mich</button>` : ''}<button class="chip ${symFilter === '*' ? 'on' : ''}" data-nsym="*">Meine Watchlist</button>${withNews.map(x => `<button class="chip ${symFilter === x ? 'on' : ''}" data-nsym="${esc(x)}">${esc(shortName(x, s.quotes[x]))}</button>`).join('')}</div>
       ${hasDe ? `<div class="seg sm" style="margin:2px 0 6px"><button data-nlang="all" class="${prefs().nlang !== 'de' ? 'on' : ''}">Alle Sprachen</button><button data-nlang="de" class="${prefs().nlang === 'de' ? 'on' : ''}">Nur Deutsch</button></div>` : ''}
       ${newsList(shown, newsN) || `<div class="empty">${symFilter ? 'Dazu gibt es gerade keine Meldungen.' : 'News werden geladen …'}</div>`}
       ${shown.length > newsN ? `<div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost sm" data-morenews>Weitere ${Math.min(10, shown.length - newsN)} Meldungen</button></div>` : ''}
@@ -1429,6 +1469,7 @@ function bind(el) {
     if (!v) return;
     state.stocks.apiKey = v; save(); doRefresh();
   });
+  on(el, 'click', '[data-forme]', () => { symFilter = Object.values(S().holdings || {}).some(h => h?.qty > 0) ? 'depot' : '*'; newsN = 10; prefs().tab = 'news'; save({ touch: false }); refresh(); scrollTo({ top: 0 }); });
   on(el, 'click', '[data-nsym]', (e, t) => { symFilter = t.dataset.nsym; newsN = 10; refresh(); });
   on(el, 'click', '[data-morenews]', () => { newsN += 10; refresh(); });
   on(el, 'click', '[data-nlang]', (e, t) => { prefs().nlang = t.dataset.nlang; newsN = 10; save({ touch: false }); refresh(); });

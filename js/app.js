@@ -395,6 +395,7 @@ updateBadge();
 // Was ist neu (einmal nach einem Update)
 const APP_VERSION = '2026.12.21n';
 const WHATS_NEW = [
+  ['sparkle', 'violet', 'Aktien: „Für mich“', 'Neuer Bereich auf der Aktien-Startseite: die wichtigsten Meldungen nur zu deinem Depot, sortiert nach Aktualität, Depotanteil und Kursbewegung. „Alle“ öffnet sie gefiltert unter News.'],
   ['sparkle', 'violet', 'Neue Seite „Spiele“', 'Unter „Mehr“: Tagesrätsel, Quiz und Denkspiele an einem Ort, mit eigenem Spiele-Level und Tages-Serie.'],
   ['edit', 'green', 'Wortjagd & Zielzahl', 'Jeden Tag ein neues Wort mit 5 Buchstaben (6 Versuche, 2 Tipps) und ein Rechenrätsel: aus 6 Zahlen die Zielzahl bauen.'],
   ['pin', 'blue', 'Hauptstädte & Länderumrisse', 'Alle 197 Hauptstädte (auswählen oder eintippen) und 182 echte Länderumrisse erkennen, nach Kontinent.'],
