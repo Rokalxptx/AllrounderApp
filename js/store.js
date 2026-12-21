@@ -51,12 +51,25 @@ export const state = load();
 const listeners = new Set();
 let saveTimer = null;
 
+// Kurse aller ~300 Werte kommen bei jedem Start frisch aus markets.json. Gespeichert werden die
+// Verlaufsdaten (Mini-Charts, Tag, Woche) nur für eigene Werte, das macht das Speichern ~5× schneller.
+const HEAVY = ['spark', 'sparkY', 'day', 'week'];
+function slimState() {
+  const st = state.stocks; if (!st?.quotes) return state;
+  const keep = new Set([...(st.watchlist || []), ...Object.keys(st.holdings || {}), '^GDAXI', 'SPY', 'QQQ', 'BTC-USD', 'EURUSD=X']);
+  const quotes = {};
+  for (const [sym, q] of Object.entries(st.quotes)) {
+    if (keep.has(sym) || !q || typeof q !== 'object') { quotes[sym] = q; continue; }
+    const o = {}; for (const k in q) if (!HEAVY.includes(k)) o[k] = q[k]; quotes[sym] = o;
+  }
+  return { ...state, stocks: { ...st, quotes } };
+}
 // Schreiben, wenn der Browser gerade Luft hat (sonst ruckelt es bei schnellem Tippen), spätestens beim Verlassen der App
 let dirty = false;
 function writeNow() {
   clearTimeout(saveTimer); saveTimer = null;
   if (!dirty) return; dirty = false;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  try { localStorage.setItem(KEY, JSON.stringify(slimState())); }
   catch (e) {
     console.warn('Speichern fehlgeschlagen', e);
     // Meist ist der Speicher voll: zwischengespeicherte Kurse/News sind entbehrlich, dann nochmal versuchen

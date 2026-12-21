@@ -46,7 +46,10 @@ const routeSym = () => { const m = location.hash.match(/[?&]s=([^&]+)/); return 
 export const detailHref = sym => `#/stocks?s=${encodeURIComponent(sym)}`;
 
 // Universum nachladen und dann einmal neu zeichnen (Namen, Branchen, Vorschläge)
-getUniverse().then(() => setTimeout(() => { if (location.hash.startsWith('#/stocks')) refresh(); }, 0));
+// nachgeladene Daten (Verlauf, Termine, News, Werte-Liste) kommen oft kurz nacheinander: nur einmal neu zeichnen
+let soonT = null;
+const soonRefresh = () => { clearTimeout(soonT); soonT = setTimeout(() => { soonT = null; if (location.hash.startsWith('#/stocks')) refresh(); }, 120); };
+getUniverse().then(() => setTimeout(() => { if (location.hash.startsWith('#/stocks')) soonRefresh(); }, 0));
 
 // ---------- Formatierung ----------
 // Kurzer Anzeigename: "Apple Inc." → "Apple"
@@ -1130,9 +1133,9 @@ export function render(el) {
   bind(el);
   const held = Object.keys(S().holdings || {}).filter(k => S().holdings[k].qty > 0 && !historyNow(k));
   if (Object.keys(S().holdings || {}).length && !historyNow(BENCH) && !held.includes(BENCH)) held.push(BENCH);
-  if (held.length && ['overview', 'watch'].includes(pf.tab)) Promise.all(held.map(loadHistory)).then(() => { if (viewEl === el && el.isConnected && !routeSym() && held.some(k => historyNow(k))) refresh(); });
-  if (!earningsNow() || !Object.keys(earningsNow()).length) loadEarnings().then(d => { if (d && Object.keys(d.items || {}).length && viewEl === el && el.isConnected && !routeSym() && prefs().tab === 'overview' && myEarnings(45).length) refresh(); });
-  if (!Object.keys(stockNewsNow()).length) loadStockNews().then(d => { if (d && Object.keys(d.items || {}).length && viewEl === el && el.isConnected && !routeSym() && ['news', 'overview'].includes(prefs().tab)) refresh(); });
+  if (held.length && ['overview', 'watch'].includes(pf.tab)) Promise.all(held.map(loadHistory)).then(() => { if (viewEl === el && el.isConnected && !routeSym() && held.some(k => historyNow(k))) soonRefresh(); });
+  if (!earningsNow() || !Object.keys(earningsNow()).length) loadEarnings().then(d => { if (d && Object.keys(d.items || {}).length && viewEl === el && el.isConnected && !routeSym() && prefs().tab === 'overview' && myEarnings(45).length) soonRefresh(); });
+  if (!Object.keys(stockNewsNow()).length) loadStockNews().then(d => { if (d && Object.keys(d.items || {}).length && viewEl === el && el.isConnected && !routeSym() && ['news', 'overview'].includes(prefs().tab)) soonRefresh(); });
 }
 
 // ---------- Aktionen ----------

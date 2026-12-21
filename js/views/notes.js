@@ -9,20 +9,24 @@ let q = '';
 // Zeilen mit "- [ ]" bzw. "- [x]" werden zu abhakbaren Checklisten
 function bodyHtml(n) {
   const lines = (n.body || '').split('\n');
-  let shown = 0;
+  let shown = 0, chars = 0;
   return lines.map((l, i) => {
-    if (shown > 12) return '';
+    if (shown > 12 || chars > 600) return '';
     shown++;
+    if (l.length > 280) l = l.slice(0, 280) + ' …'; // Vorschau: lange Zeilen kürzen (die ganze Notiz steht im Editor)
+    chars += l.length;
     const m = l.match(/^\s*[-*]?\s*\[( |x|X)\]\s*(.*)$/);
     if (m) return `<label class="ncheck ${m[1] !== ' ' ? 'done' : ''}" data-ncheck="${n.id}:${i}"><input type="checkbox" ${m[1] !== ' ' ? 'checked' : ''}><span>${esc(m[2])}</span></label>`;
     return l.trim() ? `<div>${esc(l)}</div>` : '<div style="height:6px"></div>';
   }).join('');
 }
 
+let limit = 40;
 export function render(el) {
   const all = [...state.notes].sort((a, b) => (b.pinned - a.pinned) || b.updatedAt - a.updatedAt);
   const ql = q.trim().toLowerCase();
-  const notes = ql ? all.filter(n => (n.title + ' ' + n.body).toLowerCase().includes(ql)) : all;
+  const found = ql ? all.filter(n => (n.title + ' ' + n.body).toLowerCase().includes(ql)) : all;
+  const cut = Math.max(0, found.length - limit), notes = cut ? found.slice(0, limit) : found;
   el.innerHTML = `
     <div class="page-head"><div><h1>Notizen</h1><p class="sub">${all.length} Notiz${all.length === 1 ? '' : 'en'}</p></div>
       <div class="row nowrap"><button class="btn ghost" data-newlist aria-label="Neue Checkliste">${icon('check', 17)}<span class="hide-sm"> Liste</span></button><button class="btn" data-new>${icon('plus', 17)} Notiz</button></div></div>
@@ -32,12 +36,13 @@ export function render(el) {
         <h3>${n.pinned ? `<span style="color:var(--accent)">${icon('pinned', 15)}</span> ` : ''}${esc(n.title || 'Ohne Titel')}</h3>
         <div class="small nbody">${bodyHtml(n)}</div>
         <div class="small muted" style="margin-top:6px">${timeAgo(n.updatedAt)}</div>
-      </div>`).join('')}</div>` : `<section class="card"><div class="empty">${ql ? 'Nichts gefunden.' : 'Noch keine Notizen. Tipp: Mit „Liste“ legst du eine Checkliste an, z. B. zum Packen.'}</div></section>`}`;
+      </div>`).join('')}</div>${cut ? `<button class="btn ghost sm more-btn" data-more>${icon('arrowdown', 15)} ${cut} weitere Notizen</button>` : ''}` : `<section class="card"><div class="empty">${ql ? 'Nichts gefunden.' : 'Noch keine Notizen. Tipp: Mit „Liste“ legst du eine Checkliste an, z. B. zum Packen.'}</div></section>`}`;
   if (el.dataset.bound) return;
   el.dataset.bound = '1';
   on(el, 'click', '[data-new]', () => editNote(null));
+  on(el, 'click', '[data-more]', () => { limit += 100; refresh(); });
   on(el, 'click', '[data-newlist]', () => editNote(null, { body: '- [ ] \n- [ ] \n- [ ] ' }));
-  on(el, 'input', '#note-q', (e, t) => { q = t.value; refresh(); });
+  on(el, 'input', '#note-q', (e, t) => { q = t.value; limit = 40; refresh(); });
   on(el, 'click', '[data-ncheck]', (e, t) => {
     e.preventDefault(); e.stopPropagation();
     const [id, idx] = t.dataset.ncheck.split(':');

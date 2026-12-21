@@ -1516,3 +1516,4 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 /* mit Muster: Karten leicht durchscheinend, damit das Muster zart durchkommt */
 :root[data-pattern]:not([data-glass="on"]):not([data-cards="outline"]) .card, :root[data-pattern]:not([data-glass="on"]):not([data-cards="outline"]) .tile, :root[data-pattern]:not([data-glass="on"]):not([data-cards="outline"]) .quick-actions button { background: color-mix(in srgb, var(--card) 80%, transparent); }
 :root[data-pattern][data-mode="dark"]:not([data-glass="on"]):not([data-cards="outline"]) .card { background: color-mix(in srgb, var(--card) 82%, transparent); }
+.more-btn { display: flex; margin: 12px auto 0; }

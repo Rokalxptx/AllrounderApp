@@ -91,6 +91,7 @@ function visible() {
   return list;
 }
 
+let limit = 80;
 export function render(el) {
   const k = today();
   let items = visible();
@@ -98,6 +99,9 @@ export function render(el) {
   const cats = categories();
   // Gruppieren nach Fälligkeit
   const groups = {};
+  // sehr lange Listen: erst einen Teil zeigen, Rest auf Tipp (Seite bleibt flüssig)
+  const total = items.length, cut = total > limit ? items.length - limit : 0;
+  if (cut) items = items.slice(0, limit);
   for (const t of items) {
     const g = filter === 'done' ? 'Erledigt' : !t.due ? 'Ohne Datum' : t.due < k ? 'Überfällig' : relDay(t.due);
     (groups[g] ||= []).push(t);
@@ -117,6 +121,7 @@ export function render(el) {
       ${items.length ? gk.map(g => `<div class="group-label" style="${g === 'Überfällig' ? 'color:var(--bad)' : ''}">${esc(g)}</div>
         <ul class="list">${groups[g].map(itemHtml).join('')}</ul>`).join('')
         : filter === 'done' ? '<div class="empty">Noch nichts erledigt.</div>' : `<div class="empty empty-cta">${filter === 'today' ? 'Für heute ist nichts offen.' : 'Keine Aufgaben hier.'}<button class="btn ghost sm" data-new>${icon('plus', 15)} Aufgabe anlegen</button></div>`}
+      ${cut ? `<button class="btn ghost sm more-btn" data-more>${icon('arrowdown', 15)} ${cut} weitere anzeigen</button>` : ''}
     </section>
     ${filter === 'done' && items.length ? '<div class="row" style="margin-top:12px"><button class="btn danger sm" data-clear>Erledigte löschen</button></div>' : ''}`;
   bind(el);
@@ -158,8 +163,9 @@ function bind(el) {
     save(); refresh();
     el.querySelector('#todo-quick')?.focus();
   });
-  on(el, 'click', '[data-filter]', (e, t) => { filter = t.dataset.filter; refresh(); });
-  on(el, 'click', '[data-cat]', (e, t) => { cat = t.dataset.cat; refresh(); });
+  on(el, 'click', '[data-filter]', (e, t) => { filter = t.dataset.filter; limit = 80; refresh(); });
+  on(el, 'click', '[data-cat]', (e, t) => { cat = t.dataset.cat; limit = 80; refresh(); });
+  on(el, 'click', '[data-more]', () => { limit += 200; refresh(); });
   on(el, 'change', '[data-toggle]', (e, t) => { toggleTodo(t.dataset.toggle); setTimeout(refresh, 200); });
   on(el, 'change', '[data-sub]', (e, t) => {
     const [tid, sid] = t.dataset.sub.split(':');

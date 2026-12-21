@@ -391,8 +391,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.21k';
+const APP_VERSION = '2026.12.21l';
 const WHATS_NEW = [
+  ['sparkle', 'amber', 'Schneller', 'Leistung untersucht und verbessert: Speichern fast halb so groß (Kurse fremder Werte werden nicht mehr mitgespeichert, sie kommen eh frisch), Notizen und lange Aufgabenlisten öffnen deutlich schneller, die Aktien-Seite zeichnet beim Nachladen nur noch einmal neu.'],
   ['grid', 'blue', 'Muster im Hintergrund', 'Unter Einstellungen → Design gibt es jetzt „Muster“: eine Weltkarte aus Punkten, Höhenlinien wie auf einer Wanderkarte, Punkte, Raster, Linien, Wellen und Waben. Ganz zart, passt sich deiner Farbe und Hell/Dunkel an. Dazu drei neue fertige Stile: Atlas, Gipfel und Papier.'],
   ['calendar', 'violet', 'Tagesquiz', 'Im Allgemeinwissen-Quiz gibt es jetzt jeden Tag 5 neue Fragen (2 leicht, 2 mittel, 1 schwer). Für jeden Tag in Folge gibt es mehr Bonus-XP, die Serie siehst du an der Flamme. Unter Mehr steht jetzt dein Level bei den Quiz-Kacheln, und bei den Aktien wird ein veralteter Stand orange markiert.'],
   ['star', 'amber', 'Level-Farben', 'Die Level-Anzeige im Quiz wechselt jetzt alle 4 Level die Farbe: Stein, Bronze, Silber, Gold, Smaragd, Türkis, Saphir, Amethyst, Rubin, Feuer und ab Level 41 schimmernd in Regenbogenfarben (Legende).'],
