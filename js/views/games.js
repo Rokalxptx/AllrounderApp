@@ -2,6 +2,7 @@
 import { state, save } from '../store.js';
 import { esc, on, today, dkey, addDays } from '../util.js';
 import { toast } from '../ui.js';
+import { cameFrom } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { FLAGS } from '../data/flags.js';
 import { capitalOf, capitalAlts } from '../data/capitals.js';
@@ -192,6 +193,14 @@ const GEN = { cap: genCap, shape: genShape, math: genMath, think: genThink };
 
 // ---------- Ablauf ----------
 let G = null, viewEl = null, sub = 'home', cur = 'cap', timer = null, advT = null;
+// Unterseiten bekommen einen eigenen Verlaufseintrag: Zurück (Wischgeste, Zurück-Knopf) führt zur Spiele-Übersicht
+const inSub = () => location.hash.includes('?');
+const pushSub = () => { if (!inSub()) location.hash = '#/games?s=1'; };
+function goHome() {
+  stopTimers(); sub = 'home';
+  if (inSub()) { if (cameFrom() === '#/games') history.back(); else location.replace('#/games'); } else draw();
+  window.scrollTo(0, 0);
+}
 const stopTimers = () => { clearInterval(timer); timer = null; clearTimeout(advT); advT = null; };
 const draw = () => { if (viewEl?.isConnected) render(viewEl); };
 
@@ -200,6 +209,7 @@ async function start(game, mode) {
   const M = GAMES[game].modes[mode], o = opt();
   if (M.daily && S().daily.think?.date === today()) { toast('Den Denk-Test von heute hast du schon gemacht'); return; }
   if (game === 'shape') { try { await loadShapes(); } catch { toast('Umrisse konnten nicht geladen werden'); return; } }
+  pushSub();
   R = M.daily ? rngOf(hashStr('think' + today())) : Math.random;
   G = { game, mode, M, o: { ...o }, i: 0, score: 0, total: 0, lives: M.lives || 0, streak: 0, xp: 0, xp0: xpOf('games'), misses: [], pts: 0, max: 0, start: Date.now(), end: M.time ? Date.now() + M.time * 1000 : 0 };
   // Länder ohne direkte Wiederholung
@@ -304,7 +314,7 @@ function doneHtml() {
 let W = null; // { word, guesses, cur, done, win, daily, hint }
 const wordOfDay = (k = today()) => { const n = WORDS.length, i = dayIdx(k); const r = rngOf(hashStr('wortjagd' + Math.floor(i / n))); const order = WORDS.map((_, j) => j); for (let j = n - 1; j > 0; j--) { const x = Math.floor(r() * (j + 1)); [order[j], order[x]] = [order[x], order[j]]; } return WORDS[order[((i % n) + n) % n]]; };
 function wordStart(daily) {
-  loadAllowed();
+  loadAllowed(); pushSub();
   if (daily) {
     const d = S().daily.word;
     const same = d?.date === today();
@@ -424,14 +434,16 @@ function makeTarget(r) {
   return { target: 100, nums: [100, 1, 2, 3, 4, 5], sol: ['100 = 100'] };
 }
 function targetStart(daily) {
+  pushSub();
   const p = makeTarget(daily ? rngOf(hashStr('zielzahl' + today())) : Math.random);
   const d = S().daily.target, same = daily && d?.date === today();
-  Z = { ...p, nums: p.nums.map(v => ({ v, used: false })), hist: [], sel: null, op: null, done: same && d.done, win: same && d.win, gaveUp: same && d.gaveUp, daily, best: same ? d.best : null };
+  const okSaved = same && Array.isArray(d.nums) && d.nums.length === 6 && d.target === p.target;
+  Z = { ...p, nums: okSaved ? d.nums.map(x => ({ v: x.v, used: !!x.used })) : p.nums.map(v => ({ v, used: false })), hist: okSaved && Array.isArray(d.hist) ? d.hist : [], sel: null, op: null, done: same && d.done, win: same && d.win, gaveUp: same && d.gaveUp, daily, best: same ? d.best : null };
   sub = 'target'; draw();
 }
 function targetSave() {
   if (!Z.daily) return;
-  S().daily.target = { date: today(), done: Z.done, win: Z.win, gaveUp: Z.gaveUp, best: Z.best };
+  S().daily.target = { date: today(), target: Z.target, done: Z.done, win: Z.win, gaveUp: Z.gaveUp, best: Z.best, nums: Z.nums.map(x => ({ v: x.v, used: x.used })), hist: Z.hist.map(h => ({ txt: h.txt, nums: h.nums.map(x => ({ v: x.v, used: x.used })) })) };
   save({ touch: false });
 }
 function closest() { let b = null; Z.nums.forEach(n => { if (!n.used && (b == null || Math.abs(n.v - Z.target) < Math.abs(b - Z.target))) b = n.v; }); return b; }
@@ -518,11 +530,22 @@ function setupHtml() {
 
 export function render(el) {
   viewEl = el; S();
+  // per Zurück auf der Übersicht gelandet: laufendes Spiel beenden
+  if (sub !== 'home' && !inSub()) { stopTimers(); sub = 'home'; }
+  else if (sub === 'home' && inSub()) { location.replace('#/games'); return; }
   if (sub === 'play' && !G) sub = 'home';
   if (sub === 'word' && !W) sub = 'home';
   if (sub === 'target' && !Z) sub = 'home';
   document.documentElement.classList.toggle('fq-playing', sub === 'play' || sub === 'word' || sub === 'target');
-  el.innerHTML = sub === 'play' ? playHtml() : sub === 'done' ? doneHtml() : sub === 'setup' ? setupHtml() : sub === 'word' ? wordHtml() : sub === 'target' ? targetHtml() : homeHtml();
+  try {
+    el.innerHTML = sub === 'play' ? playHtml() : sub === 'done' ? doneHtml() : sub === 'setup' ? setupHtml() : sub === 'word' ? wordHtml() : sub === 'target' ? targetHtml() : homeHtml();
+  } catch (e) {
+    // Notfall: nie eine leere Seite zeigen, beschädigten Spielstand von heute verwerfen
+    console.error(e); stopTimers(); G = W = Z = null;
+    if (sub !== 'home') { sub = 'home'; try { el.innerHTML = homeHtml(); } catch { S().daily = {}; el.innerHTML = homeHtml(); } }
+    else { S().daily = {}; el.innerHTML = homeHtml(); }
+    save({ touch: false });
+  }
   bind(el);
   if (sub === 'play' && G?.q.type === 'text') el.querySelector('#gm-in')?.focus({ preventScroll: true });
 }
@@ -542,13 +565,13 @@ function bind(el) {
   if (el.dataset.bound) return;
   el.dataset.bound = '1';
   const setOpt = p => { S().opt = { ...opt(), ...p }; save({ touch: false }); draw(); };
-  on(el, 'click', '[data-ghome]', () => { stopTimers(); sub = 'home'; draw(); window.scrollTo(0, 0); });
-  on(el, 'click', '[data-gopen]', (e, t) => { cur = t.dataset.gopen; sub = 'setup'; draw(); window.scrollTo(0, 0); if (cur === 'shape') loadShapes().catch(() => {}); });
+  on(el, 'click', '[data-ghome]', () => goHome());
+  on(el, 'click', '[data-gopen]', (e, t) => { cur = t.dataset.gopen; pushSub(); sub = 'setup'; draw(); window.scrollTo(0, 0); if (cur === 'shape') loadShapes().catch(() => {}); });
   on(el, 'click', '[data-ghref]', (e, t) => { location.hash = t.dataset.ghref; });
   on(el, 'click', '[data-greg]', (e, t) => setOpt({ region: t.dataset.greg }));
   on(el, 'click', '[data-glvl]', (e, t) => setOpt({ level: Number(t.dataset.glvl) }));
   on(el, 'click', '[data-gmode]', (e, t) => { start(cur, t.dataset.gmode); window.scrollTo(0, 0); });
-  on(el, 'click', '[data-gday]', (e, t) => { const k = t.dataset.gday; window.scrollTo(0, 0); if (k === 'word') wordStart(true); else if (k === 'target') targetStart(true); else { cur = 'think'; if (S().daily.think?.date === today()) { sub = 'setup'; draw(); } else start('think', 'daily'); } });
+  on(el, 'click', '[data-gday]', (e, t) => { const k = t.dataset.gday; window.scrollTo(0, 0); if (k === 'word') wordStart(true); else if (k === 'target') targetStart(true); else { cur = 'think'; if (S().daily.think?.date === today()) { pushSub(); sub = 'setup'; draw(); } else start('think', 'daily'); } });
   on(el, 'click', '[data-ga]', (e, t) => { if (G && !G.answered) answer(t.dataset.ga === G.q.ans, t.dataset.ga, t.textContent.trim()); });
   on(el, 'click', '[data-gk]', (e, t) => typeNum(t.dataset.gk));
   on(el, 'click', '[data-gskip]', () => { if (!G || G.answered) return; answer(false, G.typed || el.querySelector('#gm-in')?.value.trim() || ''); });
@@ -569,8 +592,8 @@ function bind(el) {
   // Zielzahl
   on(el, 'click', '[data-zn]', (e, t) => targetTap(Number(t.dataset.zn)));
   on(el, 'click', '[data-zop]', (e, t) => { if (Z.sel == null) return; Z.op = Z.op === t.dataset.zop ? null : t.dataset.zop; drawZ(); });
-  on(el, 'click', '[data-zundo]', () => { const h = Z.hist.pop(); if (!h) return; Z.nums = h.nums; Z.sel = null; Z.op = null; drawZ(); });
-  on(el, 'click', '[data-zreset]', () => { if (!Z.hist.length) return; Z.nums = Z.hist[0].nums; Z.hist = []; Z.sel = null; Z.op = null; drawZ(); });
+  on(el, 'click', '[data-zundo]', () => { const h = Z.hist.pop(); if (!h) return; Z.nums = h.nums; Z.sel = null; Z.op = null; targetSave(); drawZ(); });
+  on(el, 'click', '[data-zreset]', () => { if (!Z.hist.length) return; Z.nums = Z.hist[0].nums; Z.hist = []; Z.sel = null; Z.op = null; targetSave(); drawZ(); });
   on(el, 'click', '[data-zgive]', () => { Z.done = true; Z.gaveUp = true; Z.xp0 = xpOf('games'); Z.gain = Z.best != null && Math.abs(Z.best - Z.target) <= 10 ? 15 : 5; addXp('games', Z.gain); if (Z.daily) markDay('target'); targetSave(); draw(); });
   on(el, 'click', '[data-zfree]', () => { targetStart(false); window.scrollTo(0, 0); });
 }
