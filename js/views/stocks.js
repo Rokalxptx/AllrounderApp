@@ -857,7 +857,18 @@ function statsHtml(sym) {
     ${rs ? '<p class="small muted" style="margin:10px 0 0">Schwankung: wie stark der Kurs im letzten Jahr typischerweise hoch und runter ging (pro Jahr hochgerechnet). Größter Rückgang: tiefster Fall von einem Hoch aus.</p>' : ''}`;
 }
 
-let lotKind = 'buy', planEdit = null, fixBuy = null;
+let lotKind = 'buy', planEdit = null, fixBuy = null, sellAll = false;
+// Kauf/Verkauf per Stückzahl oder per Euro-Betrag („für 500 € gekauft“)
+const lotBy = () => S().lotBy === 'amt' ? 'amt' : 'qty';
+const amtCur = sym => (eurAt(1, sym, null) != null ? '€' : unit(sym));
+// Euro-Kurs je Stück zum Kurs und Datum (bei Kursen in anderen Währungen: der Kurs selbst)
+const perShare = (price, sym, date) => eurAt(price, sym, date || null) ?? price;
+function lotHint(sym, form) {
+  const box = form?.querySelector('[data-lothint]'); if (!box) return;
+  const f = new FormData(form), a = num(f.get('amt')), p = num(f.get('price'));
+  const e = p ? perShare(p, sym, String(f.get('date') || '')) : null;
+  box.textContent = a && e ? `≈ ${fmtQty(Math.round(a / e * 1e6) / 1e6)} Stück` : '';
+}
 // Ø Kaufkurs in Euro auf den Wert vom Broker setzen: alle Käufe werden im gleichen Verhältnis angepasst
 function setAvgEur(sym, target) {
   const h = S().holdings?.[sym]; if (!h?.qty) return false;
@@ -918,7 +929,7 @@ function holdForm(sym) {
   const gp = g != null && base ? g / base * 100 : null;
   const dayE = hold.qty && q ? (toEur(q.change * hold.qty, qc) ?? q.change * hold.qty) : null;
   const avgE = costE != null && hold.qty ? costE / hold.qty : null;
-  const fq = fmtQty;
+  const fq = fmtQty, by = lotBy(), ac = amtCur(sym);
   // Beträge ausgeblendet: nur Prozente, keine Stückzahlen, Käufe oder Eingabefelder
   if (privacyOn()) return `${hold.qty && q ? `<div class="hold-sum"><div><span class="meta">Wert</span><b>${amt('')}</b></div>
         <div><span class="meta">Seit Kauf</span><b class="${tone(gp)}">${signPct(gp)}</b></div>
@@ -941,9 +952,11 @@ function holdForm(sym) {
       <form data-lot-form>
         <div class="seg sm" style="margin-bottom:8px"><button type="button" data-lotkind="buy" class="${lotKind === 'buy' ? 'on' : ''}">Kauf</button><button type="button" data-lotkind="sell" class="${lotKind === 'sell' ? 'on' : ''}" ${hold.qty ? '' : 'disabled'}>Verkauf</button></div>
         ${lotKind === 'sell' && hold.qty ? `<div class="chips sell-chips">${[25, 50, 75, 100].map(p => `<button type="button" class="chip" data-sellpct="${p}">${p === 100 ? 'Alles' : p + '\u00a0%'}</button>`).join('')}</div>` : ''}
-        <div class="frow three"><label class="field"><span>Anzahl</span><input name="qty" type="number" step="any" min="0" inputmode="decimal" value="${val('qty', '')}" placeholder="${lotKind === 'sell' && hold.qty ? fq(hold.qty) : '0'}"></label>
+        <div class="seg sm lot-by" style="margin-bottom:8px"><button type="button" data-lotby="qty" class="${by === 'qty' ? 'on' : ''}">Stückzahl</button><button type="button" data-lotby="amt" class="${by === 'amt' ? 'on' : ''}">Betrag in ${ac}</button></div>
+        <div class="frow three">${by === 'amt' ? `<label class="field"><span>Betrag (${ac})</span><input name="amt" type="number" step="any" min="0" inputmode="decimal" value="${val('amt', '')}" placeholder="${lotKind === 'sell' && hold.qty && q ? fmtNum(perShare(q.price, sym) * hold.qty, 0) : '500'}"></label>` : `<label class="field"><span>Anzahl</span><input name="qty" type="number" step="any" min="0" inputmode="decimal" value="${val('qty', '')}" placeholder="${lotKind === 'sell' && hold.qty ? fq(hold.qty) : '0'}"></label>`}
           <label class="field"><span>Kurs (${cur})</span><input name="price" type="number" step="any" min="0" inputmode="decimal" value="${val('price', q ? Math.round(q.price * 100) / 100 : '')}"></label>
           <label class="field"><span>Datum</span><input name="date" type="date" value="${val('date', dkey())}" max="${dkey()}"></label></div>
+        ${by === 'amt' ? `<p class="small muted lot-hint" data-lothint aria-live="polite">${(() => { const a = num(d.amt), px = num(d.price ?? (q ? Math.round(q.price * 100) / 100 : null)); return a && px ? `≈ ${fq(Math.round(a / perShare(px, sym, d.date) * 1e6) / 1e6)} Stück` : ''; })()}</p>` : ''}
         <div class="actions"><span class="spacer"></span><button class="btn">${lotKind === 'sell' ? 'Verkauf eintragen' : 'Kauf eintragen'}</button></div>
       </form>`;
 }
@@ -1444,33 +1457,43 @@ function bind(el) {
     const sym = routeSym(), have = S().holdings?.[sym]?.qty || 0; if (!have) return;
     const p = Number(t.dataset.sellpct);
     const v = p === 100 ? have : Math.round(have * p / 100 * 1e4) / 1e4;
-    const inp = el.querySelector('[data-lot-form] input[name=qty]'); inp.value = v;
-    (drafts[sym] ||= {}).qty = String(v);
+    const form = el.querySelector('[data-lot-form]'), inp = form.querySelector('input[name=qty], input[name=amt]');
+    if (inp.name === 'amt') { const fd = new FormData(form), px = num(fd.get('price')) ?? S().quotes[sym]?.price ?? 0; const a = Math.round(perShare(px, sym, String(fd.get('date') || '')) * v * 100) / 100; inp.value = a; (drafts[sym] ||= {}).amt = String(a); sellAll = p === 100; lotHint(sym, form); }
+    else { inp.value = v; (drafts[sym] ||= {}).qty = String(v); }
     el.querySelectorAll('[data-sellpct]').forEach(b => b.classList.toggle('on', b === t));
     inp.classList.add('flash'); setTimeout(() => inp.classList.remove('flash'), 600);
   });
-  on(el, 'click', '[data-lotkind]', (e, t) => { lotKind = t.dataset.lotkind; refresh(); });
+  on(el, 'click', '[data-lotkind]', (e, t) => { lotKind = t.dataset.lotkind; sellAll = false; refresh(); });
+  on(el, 'click', '[data-lotby]', (e, t) => { S().lotBy = t.dataset.lotby; sellAll = false; save({ touch: false }); refresh(); el.querySelector('[data-lot-form] input[name=qty], [data-lot-form] input[name=amt]')?.focus(); });
+  on(el, 'input', '[data-lot-form] input', (e, t) => { if (t.name === 'amt') sellAll = false; const sym = routeSym(); if (sym && lotBy() === 'amt') lotHint(sym, t.form); });
   on(el, 'submit', '[data-lot-form]', e => {
     e.preventDefault();
     const sym = routeSym(); if (!sym) return;
     const s = S(), f = new FormData(e.target);
-    let qty = num(f.get('qty')); const price = num(f.get('price')), date = String(f.get('date') || '');
-    if (!qty || price == null) { toast('Bitte Anzahl und Kurs eintragen'); return; }
+    const price = num(f.get('price')), date = String(f.get('date') || ''), byAmt = lotBy() === 'amt';
     const have = s.holdings?.[sym]?.qty || 0;
+    let qty = num(f.get('qty'));
+    if (byAmt) {
+      // Betrag → Stückzahl über den Euro-Kurs je Stück an dem Tag
+      const a = num(f.get('amt')), e = price ? perShare(price, sym, date) : null;
+      if (!a || price == null) { toast('Bitte Betrag und Kurs eintragen'); return; }
+      qty = lotKind === 'sell' && sellAll ? have : Math.round(a / e * 1e6) / 1e6;
+    }
+    if (!qty || price == null) { toast('Bitte Anzahl und Kurs eintragen'); return; }
     if (lotKind === 'sell') {
       // leicht über dem Bestand (Rundung) oder winziger Rest danach → komplett verkaufen
-      if (qty > have * 1.005 + 1e-9) { toast(`Du hast nur ${fmtQty(have)} Stück`); return; }
+      if (qty > have * 1.005 + 1e-9) { toast(byAmt ? `Du hast nur ${fmtQty(have)} Stück (≈ ${fmtNum(perShare(price, sym, date) * have)} ${amtCur(sym)})` : `Du hast nur ${fmtQty(have)} Stück`); return; }
       if (qty >= have || isDust(have - qty, have, price)) qty = have;
       qty = -qty;
     }
     const prev = s.holdings?.[sym] ? structuredClone(s.holdings[sym]) : null;
     setLots(sym, [...lotsOf(sym), { id: Math.random().toString(36).slice(2, 9), qty, price, date, ...(eurAt(price, sym, date) ? { eur: eurAt(price, sym, date) } : {}) }]);
     if (!s.watchlist.includes(sym)) s.watchlist.push(sym);
-    for (const k of ['qty', 'price', 'date']) delete drafts[sym]?.[k];
-    lotKind = 'buy';
+    for (const k of ['qty', 'amt', 'price', 'date']) delete drafts[sym]?.[k];
+    lotKind = 'buy'; sellAll = false;
     const gone = qty < 0 && !(s.holdings?.[sym]?.qty > 0);
     save(); refresh(); navigator.vibrate?.(8);
-    toast(qty > 0 ? 'Kauf eingetragen' : gone ? 'Alles verkauft – Position ist aus dem Depot raus' : 'Verkauf eingetragen', { action: 'Rückgängig', onAction: () => {
+    toast(qty > 0 ? (byAmt ? `Kauf eingetragen: ${fmtQty(qty)} Stück` : 'Kauf eingetragen') : gone ? 'Alles verkauft – Position ist aus dem Depot raus' : 'Verkauf eingetragen', { action: 'Rückgängig', onAction: () => {
       const H = S().holdings; if (prev) H[sym] = prev; else delete H[sym]; save(); refresh(); } });
   });
   on(el, 'click', '[data-fixbuy]', () => { fixBuy = routeSym(); refresh(); el.querySelector('[data-fixbuy-form] input')?.focus(); });

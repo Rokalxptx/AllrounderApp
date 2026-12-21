@@ -391,8 +391,10 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.21e';
+const APP_VERSION = '2026.12.21f';
 const WHATS_NEW = [
+  ['trend', 'green', 'Kurse kommen jetzt zuverlässig', 'GitHub hat die geplanten Kurs-Updates oft stundenlang ausgelassen. Jetzt läuft ein Dauer-Durchgang, der alle 30 Minuten frische Kurse und News holt und sich selbst neu startet. Die App schaut alle 10 Minuten nach neuen Daten.'],
+  ['wallet', 'green', 'Kauf per Betrag', 'Bei einer Aktie kannst du Käufe und Verkäufe jetzt auch als Euro-Betrag eintragen, zum Beispiel „für 500 € gekauft“. Die App rechnet die Stückzahl selbst aus, über den Kurs an dem Tag (bei Dollar-Aktien mit dem Wechselkurs von damals).'],
   ['grad', 'violet', 'Allgemeinwissen-Quiz', 'Neu unter Mehr → Freizeit: 249 Fragen plus 50 Schätzfragen in 9 Kategorien (Geografie, Geschichte, Wissenschaft, Natur, Sport, Kunst, Musik & Film, Technik, Sprache) und 3 Schwierigkeiten. Spielmodi Klassisch, Zeitrennen, Überleben, Schätzfragen (je näher, desto mehr Punkte) und Fehler üben. Selten gestellte Fragen kommen zuerst.'],
   ['flag', 'blue', 'Flaggen-Quiz verbessert', 'Nach einer falschen Antwort einfach antippen, dann geht es sofort weiter. Die nächste Flagge wird schon vorher geladen, die Suche im Lexikon ist flüssiger, und bei „Fehler üben“ verschwindet eine Flagge erst nach zweimal richtig.'],
   ['flag', 'blue', 'Flaggen-Quiz', 'Neu unter Mehr → Freizeit: alle 197 Länder der Welt (auf Wunsch plus Gebiete wie Grönland oder Hongkong). Sechs Spielmodi: Klassisch, Umgekehrt, Eintippen, Zeitrennen, Überleben und Fehler üben. Dazu Kontinente, ein schwerer Modus mit ähnlichen Flaggen, Bestwerte, Fortschritt und ein Lexikon mit allen Flaggen.'],

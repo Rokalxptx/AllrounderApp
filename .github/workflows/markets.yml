@@ -1,31 +1,45 @@
 name: Aktien & News aktualisieren
+# GitHub lässt geplante Läufe (cron) oft stundenlang ausfallen. Deshalb läuft ein Durchgang
+# ca. 5 Std. lang und aktualisiert dabei alle 30 Min.; am Ende startet er sich selbst neu.
+# Der cron unten ist nur das Sicherheitsnetz, falls die Kette doch einmal abreißt.
 on:
   schedule:
-    # alle 30 Min. – GitHub lässt geplante Läufe bei Last oft ausfallen, so kommt trotzdem mind. alle 1–2 Std. ein Update
-    - cron: '13,43 * * * *'
+    - cron: '13 */2 * * *'
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: markets
   cancel-in-progress: false
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scripts/update-markets.mjs
-      - run: node scripts/update-news.mjs
-        continue-on-error: true
-      - name: Änderungen speichern
+      - name: Alle 30 Min. aktualisieren
         run: |
           git config user.name "hub-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/markets.json data/news.json data/stocknews.json data/marketcaps.json data/earnings.json data/history 2>/dev/null || git add data/markets.json
-          git diff --cached --quiet && exit 0
-          git commit -m "Aktien & News aktualisiert"
-          for i in 1 2 3; do git pull --rebase -X theirs origin main && git push && exit 0; sleep 5; done
-          exit 1
+          end=$(( $(date +%s) + 300 * 60 ))
+          while :; do
+            git pull -q --rebase -X theirs origin main || git rebase --abort 2>/dev/null || true
+            node scripts/update-markets.mjs || echo "::warning::Kurse fehlgeschlagen"
+            node scripts/update-news.mjs || echo "::warning::News fehlgeschlagen"
+            git add data/markets.json data/news.json data/stocknews.json data/marketcaps.json data/earnings.json data/history 2>/dev/null || git add data/markets.json
+            if ! git diff --cached --quiet; then
+              git commit -q -m "Aktien & News aktualisiert"
+              for i in 1 2 3; do git pull -q --rebase -X theirs origin main && git push -q && break; sleep 5; done
+            fi
+            [ $(( $(date +%s) + 30 * 60 )) -gt $end ] && break
+            sleep 1800
+          done
+      - name: Nächsten Durchgang starten
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST repos/${{ github.repository }}/actions/workflows/markets.yml/dispatches -f ref=main

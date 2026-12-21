@@ -118,7 +118,7 @@ export function startStockScheduler(onUpdate) {
   let lastFeed = 0;
   const tick = async () => {
     const s = state.stocks;
-    if (Date.now() - lastFeed > 20 * 60 * 1000) {
+    if (Date.now() - lastFeed > 10 * 60 * 1000) {
       try { await Promise.all([loadFeed(), loadEarnings()]); lastFeed = Date.now(); onUpdate?.(); } catch (e) { console.warn('Marktdaten nicht geladen', e); }
     }
     if (!s.apiKey) return;

@@ -1466,3 +1466,4 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .qz-gpts { font-size: 40px; font-weight: 800; line-height: 1; }
 .qz-gbar { height: 10px; border-radius: 99px; background: var(--bg-2); overflow: hidden; margin-top: 12px; }
 .qz-gbar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ef4444, #f59e0b, #22c55e); background-size: 300px 100%; }
+.lot-hint { margin: -2px 0 8px; min-height: 1.2em; }
