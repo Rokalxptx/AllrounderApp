@@ -221,8 +221,7 @@ const relevant = (n, sym) => { const h = n.headline.toLowerCase(); return nameWo
 async function newsFor(sym) {
   let list = (await searchNews(sym, 8)).map(n => ({ ...n, lang: 'en' }));
   if (list.length < 3 && !/[\^=]/.test(sym)) list = [...list, ...(await rss(`https://feeds.finance.yahoo.com/rss/2.0/headline?s=${encodeURIComponent(sym)}&region=US&lang=en-US`, sym, 6)).map(n => ({ ...n, lang: 'en' }))];
-  const rel = list.filter(n => relevant(n, sym));
-  list = rel.length >= 2 ? rel : list.slice(0, 4);
+  const en = list; list = list.filter(n => relevant(n, sym));
   // deutsche Meldungen zur Firma (bei ETFs, Devisen und Indizes nicht sinnvoll)
   const kind = META[sym]?.kind;
   if (!['ETF', 'FX', 'IDX'].includes(kind) && META[sym]?.name) {
@@ -231,6 +230,8 @@ async function newsFor(sym) {
     list = [...de.filter(n => relevant(n, sym)), ...list];
     await sleep(250);
   }
+  // zu wenig Passendes gefunden: dann doch die allgemeinen Meldungen zeigen statt gar nichts
+  if (list.length < 2) list = [...list, ...en.slice(0, 4)];
   return dedupe(list.sort((a, b) => b.datetime - a.datetime)).slice(0, 10);
 }
 
