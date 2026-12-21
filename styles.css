@@ -1370,3 +1370,71 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .md-scroll { scroll-padding-left: 4px; }
 /* Platz unten, damit das Letzte auf der Seite nicht unter dem Plus-Knopf liegt */
 @media (max-width: 899px) { .view { padding-bottom: calc(160px + var(--safe-b)); } }
+
+/* ---------- Flaggen-Quiz ---------- */
+.flg { display: block; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 2px 8px rgba(0,0,0,.08); background: var(--bg-2); }
+.flg.big { width: min(100%, 340px); margin: 0 auto; border-radius: 12px; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 12px 32px rgba(0,0,0,.18); }
+.flg.sm { width: 44px; flex: none; border-radius: 5px; }
+.fq-regions { margin: 4px 0 12px; }
+.fq-opts { padding: 12px 14px; }
+.fq-tg { display: flex; gap: 10px; align-items: center; margin-top: 10px; cursor: pointer; }
+.fq-tg > span { display: flex; flex-direction: column; }
+.fq-tg input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.fq-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+@media (min-width: 700px) { .fq-modes { grid-template-columns: repeat(3, 1fr); } }
+.fq-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 14px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; cursor: pointer; box-shadow: var(--shadow); transition: transform .12s; }
+.fq-mode:active { transform: scale(.97); }
+.fq-mode b { font-size: 15.5px; margin-top: 6px; }
+.fq-mode.dis { opacity: .5; }
+.fq-best { margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+:root[data-glass="on"] .fq-mode { background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-edge); }
+.fq-prow { display: grid; grid-template-columns: 96px 1fr 52px; align-items: center; gap: 10px; margin: 8px 0; font-size: 14px; }
+.fq-prow .bar { height: 8px; border-radius: 99px; background: var(--bg-2); overflow: hidden; }
+.fq-prow .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 99px; }
+.fq-prow .small { text-align: right; font-variant-numeric: tabular-nums; }
+.fq-play { max-width: 560px; margin: 0 auto; }
+.fq-top { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.fq-prog, .fq-time { height: 8px; border-radius: 99px; background: var(--bg-2); overflow: hidden; }
+.fq-prog i, .fq-time i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .25s linear; }
+.fq-time i { background: linear-gradient(90deg, #ef4444, #f59e0b, #22c55e); }
+.fq-lives { display: flex; gap: 4px; color: var(--muted); }
+.fq-lives .on { color: #ef4444; }
+.fq-lives .on svg { fill: currentColor; }
+.fq-score { display: flex; align-items: center; gap: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fq-score b { font-size: 17px; }
+.fq-flagbox { padding: 6px 0 20px; }
+.fq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fq-opt { min-height: 64px; padding: 10px 12px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 15.5px; font-weight: 600; line-height: 1.25; cursor: pointer; transition: transform .1s, background .15s, border-color .15s; -webkit-tap-highlight-color: transparent; }
+.fq-opt:active { transform: scale(.97); }
+.fq-opt.right { background: rgba(34,197,94,.16); border-color: #22c55e; color: inherit; }
+.fq-opt.wrong { background: rgba(239,68,68,.14); border-color: #ef4444; animation: fq-shake .35s; }
+.fq-opt.dim { opacity: .45; }
+.fq-fopt { padding: 8px; }
+.fq-fopt .flg { width: 100%; }
+.fq-q { text-align: center; margin: 6px 0 18px; }
+.fq-name { font-size: 26px; margin: 4px 0 0; }
+.fq-fb { min-height: 24px; text-align: center; margin: 14px 0 4px; font-size: 15px; }
+.fq-mode-l { text-align: center; margin-top: 10px; }
+.fq-type { display: flex; flex-direction: column; gap: 10px; }
+.fq-type input { width: 100%; box-sizing: border-box; font-size: 18px; padding: 14px 16px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); color: var(--text); text-align: center; }
+.fq-type input.right { border-color: #22c55e; background: rgba(34,197,94,.12); }
+.fq-type input.wrong { border-color: #ef4444; background: rgba(239,68,68,.1); }
+@keyframes fq-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.fq-done { text-align: center; padding: 26px 18px; }
+.fq-done h1 { margin: 10px 0 0; font-size: 34px; }
+.fq-trophy { width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto; background: var(--accent-soft); color: var(--accent); }
+.fq-trophy.best { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #fff; box-shadow: 0 8px 24px rgba(245,158,11,.4); }
+.fq-trophy.best svg { fill: currentColor; }
+.fq-verdict { font-weight: 700; margin: 10px 0 0; }
+.fq-miss { list-style: none; padding: 0; margin: 0; }
+.fq-miss li { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.fq-miss li:first-child { border-top: 0; }
+.fq-miss .grow { display: flex; flex-direction: column; }
+.fq-lex { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; margin-top: 14px; }
+@media (min-width: 640px) { .fq-lex { grid-template-columns: repeat(6, 1fr); } }
+.fq-lexi { display: flex; flex-direction: column; gap: 6px; background: none; border: 0; padding: 0; color: inherit; font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 110px; }
+.fq-lexi .flg { width: 100%; }
+.fq-ok { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #22c55e; color: #fff; vertical-align: -3px; }
+.fq-info { text-align: center; }
+.fq-back { margin: 0 0 6px -8px; }
+.fq-playing #season-layer, .fq-playing .fab { display: none !important; }

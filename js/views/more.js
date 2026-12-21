@@ -38,6 +38,7 @@ export function render(el) {
     focus: ['clock', 'amber', 'Fokus-Timer', (state.focus?.sessions?.[today()] || 0) ? `${state.focus.sessions[today()]} Runden heute` : 'Konzentriert arbeiten'],
     review: ['chart', 'green', 'Rückblick', 'Deine Woche in Zahlen'],
     media: ['tv', 'violet', 'Anime & Serien', (() => { const n = Object.keys(state.media?.seen || {}).length; return n ? `${n} bewertet · Tipps für dich` : 'Empfehlungen für dich'; })()],
+    flags: ['flag', 'blue', 'Flaggen-Quiz', (() => { const n = Object.keys(state.flags?.st || {}).length; return n ? `${n} Flaggen geübt` : '197 Länder, 6 Spielmodi'; })()],
     news: ['news', 'blue', 'News', 'Deutschland, Welt, Sport'],
     '': ['home', 'blue', 'Start', 'Deine Übersicht'],
     search: ['search', 'blue', 'Suche', 'Alles durchsuchen'],
@@ -48,7 +49,7 @@ export function render(el) {
     ['Essen & Gesundheit', ['meals', 'fitness', 'habits']],
     ['Lernen & Ziele', ['study', 'goals', 'focus', 'review']],
     ['Geld', ['money', 'stocks']],
-    ['Freizeit', ['media']],
+    ['Freizeit', ['media', 'flags']],
     ['Info & Einstellungen', ['news', 'search', 'settings']],
   ];
   const inBar = new Set(tabList());

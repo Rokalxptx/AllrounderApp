@@ -27,6 +27,7 @@ const PAGES = [
   ['Mitteilungen', 'mitteilung benachrichtigung erinnerung push', '#/settings', 'bell'],
   ['Proteinziel und Kalorien', 'protein kalorien ziel ernährung portionen', '#/settings', 'dumbbell'],
   ['Fitness und Training', 'fitness training sport gym trainingsplan workout übung gewicht körper maße abnehmen muskel', '#/fitness', 'dumbbell'],
+  ['Flaggen-Quiz', 'flaggen flagge quiz länder land spiel lernen geografie erdkunde', '#/flags', 'flag'],
   ['News', 'nachrichten news tagesschau schlagzeilen sport politik welt', '#/news', 'news'],
   ['Studium und Klausur-Arena', 'studium uni hochschule klausur klausuren prüfung arena lernen noten ects modul fach semester', '#/study', 'grad'],
   ['Finanzen und Budget', 'geld ausgaben budget finanzen kosten konto sparen euro', '#/money', 'wallet'],

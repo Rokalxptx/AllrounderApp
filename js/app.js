@@ -35,6 +35,7 @@ import { loadNews } from './services/news.js';
 import * as search from './views/search.js';
 import * as focus from './views/focus.js';
 import * as media from './views/media.js';
+import * as flags from './views/flags.js';
 import { startStockScheduler, setAlertHook, checkAlerts, setPlanHook } from './services/stocks.js';
 import { startReminders, notify } from './services/reminders.js';
 import { startSync, isSetup as syncOn, syncNow } from './services/sync.js';
@@ -65,6 +66,7 @@ const ROUTES = {
   pantry: { mod: pantry, label: 'Vorrat', ico: 'pantry' },
   focus: { mod: focus, label: 'Fokus', ico: 'clock' },
   media: { mod: media, label: 'Anime', ico: 'tv' },
+  flags: { mod: flags, label: 'Flaggen', ico: 'flag' },
   review: { mod: review, label: 'Rückblick', ico: 'chart' },
   search: { mod: search, label: 'Suche', ico: 'search' },
   settings: { mod: settings, label: 'Einstellungen', ico: 'settings' },
@@ -387,8 +389,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.21b';
+const APP_VERSION = '2026.12.21c';
 const WHATS_NEW = [
+  ['flag', 'blue', 'Flaggen-Quiz', 'Neu unter Mehr → Freizeit: alle 197 Länder der Welt (auf Wunsch plus Gebiete wie Grönland oder Hongkong). Sechs Spielmodi: Klassisch, Umgekehrt, Eintippen, Zeitrennen, Überleben und Fehler üben. Dazu Kontinente, ein schwerer Modus mit ähnlichen Flaggen, Bestwerte, Fortschritt und ein Lexikon mit allen Flaggen.'],
   ['chart', 'green', 'Depot-Verlauf für 1 Tag und 1 Woche', 'Im Depot gibt es beim Verlauf jetzt auch 1T und 1W, mit dem MSCI World zum Vergleich. 1T startet beim Schlusskurs vom Vortag und passt damit genau zu „Heute“.'],
   ['trend', 'green', 'Kurse öfter aktuell', 'Kurse und News werden jetzt alle 30 Minuten statt alle 2 Stunden geholt. GitHub lässt geplante Läufe manchmal ausfallen, deshalb kamen Updates teils nur alle 4 bis 7 Stunden. So kommt trotzdem mindestens etwa alle 1 bis 2 Stunden ein frischer Stand.'],
   ['check', 'green', 'Fehlerjagd', 'Die ganze App wurde auf Fehler durchsucht. Neu abgesichert: Ist der Speicher voll, räumt die App zwischengespeicherte News auf und sagt dir Bescheid, statt still nicht zu speichern. Eine falsche Datei beim Backup-Import wird abgelehnt, ohne deine Daten anzufassen. Nach Mitternacht springt die App beim Öffnen sofort auf den neuen Tag.'],
