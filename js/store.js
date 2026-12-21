@@ -19,7 +19,8 @@ const defaults = () => ({
   study: { links: [{ id: 'arena', name: 'Klausur-Arena TWIE25B', url: 'https://claude.ai/artifact/81oacFeMRwJjh7Ja6o8Wv4' }], subjects: [], log: {} }, // subjects: {id, name, examDate, examTime, room, ects, grade}
   media: { seen: {}, list: [], hidden: [], kind: 'a', tab: 'for' }, // seen: {'a123': {r: 1–10, st: done|watching|dropped, d}}
   pantry: [],        // {id, name, qty, min, unit, category, expiry}
-  flags: { best: {}, st: {}, wrong: [], opt: {} }, // Flaggen-Quiz: Bestwerte, Statistik je Land [richtig, falsch], Fehlerliste
+  flags: { best: {}, st: {}, wrong: [], opt: {} },
+  quiz: { best: {}, seen: {}, wrong: [], wr: {}, opt: {} }, // Allgemeinwissen-Quiz // Flaggen-Quiz: Bestwerte, Statistik je Land [richtig, falsch], Fehlerliste
   settings: { mode: 'auto', seasonal: true, seasonOverride: 'auto', city: '', lat: null, lon: null, name: 'Robin', notifications: false },
 });
 

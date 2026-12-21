@@ -39,6 +39,7 @@ export function render(el) {
     review: ['chart', 'green', 'Rückblick', 'Deine Woche in Zahlen'],
     media: ['tv', 'violet', 'Anime & Serien', (() => { const n = Object.keys(state.media?.seen || {}).length; return n ? `${n} bewertet · Tipps für dich` : 'Empfehlungen für dich'; })()],
     flags: ['flag', 'blue', 'Flaggen-Quiz', (() => { const n = Object.keys(state.flags?.st || {}).length; return n ? `${n} Flaggen geübt` : '197 Länder, 6 Spielmodi'; })()],
+    quiz: ['grad', 'violet', 'Allgemeinwissen', (() => { const n = Object.keys(state.quiz?.seen || {}).length; return n ? `${n} Fragen beantwortet` : '249 Fragen + 50 Schätzfragen'; })()],
     news: ['news', 'blue', 'News', 'Deutschland, Welt, Sport'],
     '': ['home', 'blue', 'Start', 'Deine Übersicht'],
     search: ['search', 'blue', 'Suche', 'Alles durchsuchen'],
@@ -49,7 +50,7 @@ export function render(el) {
     ['Essen & Gesundheit', ['meals', 'fitness', 'habits']],
     ['Lernen & Ziele', ['study', 'goals', 'focus', 'review']],
     ['Geld', ['money', 'stocks']],
-    ['Freizeit', ['media', 'flags']],
+    ['Freizeit', ['media', 'flags', 'quiz']],
     ['Info & Einstellungen', ['news', 'search', 'settings']],
   ];
   const inBar = new Set(tabList());

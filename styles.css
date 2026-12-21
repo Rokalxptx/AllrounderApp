@@ -1438,3 +1438,31 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .fq-info { text-align: center; }
 .fq-back { margin: 0 0 6px -8px; }
 .fq-playing #season-layer, .fq-playing .fab { display: none !important; }
+.fq-tap { margin-top: 4px; }
+/* Allgemeinwissen */
+.qz-cats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 4px 0 12px; }
+@media (min-width: 700px) { .qz-cats { grid-template-columns: repeat(5, 1fr); } }
+.qz-cat { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; cursor: pointer; }
+.qz-cat.on { border-color: var(--accent); background: var(--accent-soft); }
+.qz-cat .ib { flex: none; }
+.qz-q { padding: 18px; margin-bottom: 14px; }
+.qz-q h2 { font-size: 21px; line-height: 1.3; margin: 8px 0 0; }
+.qz-tag { color: var(--muted); }
+.qz-ans { display: grid; gap: 10px; }
+.qz-opt { display: flex; align-items: center; gap: 12px; text-align: left; min-height: 56px; }
+.qz-l { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--bg-2); font-size: 13px; color: var(--muted); }
+.qz-opt.right .qz-l { background: #22c55e; color: #fff; }
+.qz-opt.wrong .qz-l { background: #ef4444; color: #fff; }
+.qz-miss { list-style: none; padding: 0; margin: 0; }
+.qz-miss li { display: flex; flex-direction: column; gap: 3px; padding: 10px 0; border-top: 1px solid var(--line); }
+.qz-miss li:first-child { border-top: 0; }
+.fq-lexi[hidden] { display: none; }
+/* Schätzfragen */
+.qz-gin { display: flex; align-items: center; gap: 10px; padding: 6px 16px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); margin-bottom: 10px; }
+.qz-gin:focus-within { border-color: var(--accent); }
+.qz-gin input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font-size: 26px; font-weight: 700; padding: 10px 0; outline: none; font-variant-numeric: tabular-nums; }
+.qz-gin span { color: var(--muted); font-weight: 600; }
+.qz-gres { text-align: center; padding: 18px; }
+.qz-gpts { font-size: 40px; font-weight: 800; line-height: 1; }
+.qz-gbar { height: 10px; border-radius: 99px; background: var(--bg-2); overflow: hidden; margin-top: 12px; }
+.qz-gbar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ef4444, #f59e0b, #22c55e); background-size: 300px 100%; }

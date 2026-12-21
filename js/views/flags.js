@@ -92,24 +92,32 @@ function start(mode) {
 }
 function next(first) {
   if (!first) G.i++;
-  if (G.mode === 'time' || G.mode === 'survive') { if (G.i >= G.list.length) { G.list = G.list.concat(shuffle(G.list.slice())); } }
+  if (G.mode === 'time' || G.mode === 'survive') {
+    // Liste endlos verlängern, ohne dass dieselbe Flagge direkt wieder kommt
+    if (G.i + 1 >= G.list.length) { const more = shuffle(G.list.slice(0, G.list.length)); if (more[0] === G.list[G.list.length - 1]) more.push(more.shift()); G.list = G.list.concat(more); }
+  }
   else if (G.i >= G.list.length) { finish(); return; }
   const f = G.list[G.i];
-  G.q = { f, opts: shuffle([f, ...distractors(f, G.o)]) };
+  G.q = G.nq?.f === f ? G.nq : makeQ(f);
   G.answered = false;
   draw();
-  const nf = G.list[G.i + 1]; if (nf) preload(G.mode === 'reverse' ? [nf[0]] : [nf[0]]);
-  if (G.mode === 'reverse') preload(G.q.opts.map(x => x[0]));
+  // nächste Frage schon vorbereiten und ihre Bilder laden, damit nichts nachruckelt
+  const nf = G.list[G.i + 1];
+  G.nq = nf ? makeQ(nf) : null;
+  if (G.nq) preload(G.mode === 'reverse' ? G.nq.opts.map(x => x[0]) : [nf[0]]);
 }
+const makeQ = f => ({ f, opts: shuffle([f, ...distractors(f, G.o)]) });
 function record(code, ok) {
   const st = F().st, s = (st[code] ||= [0, 0]); s[ok ? 0 : 1]++;
   const w = F().wrong;
   if (!ok && !w.includes(code)) w.push(code);
-  if (ok && G.mode === 'review') F().wrong = w.filter(c => c !== code);
+  const wr = (F().wr ||= {});
+  if (!ok) wr[code] = 0;
+  else if (w.includes(code)) { wr[code] = (wr[code] || 0) + 1; if (wr[code] >= 2) { F().wrong = w.filter(c => c !== code); delete wr[code]; } }
 }
 function answer(ok, chosen) {
   if (G.answered || sub !== 'play') return;
-  G.answered = true; G.total++;
+  G.answered = true; G.at = Date.now(); G.total++;
   const f = G.q.f;
   record(f[0], ok);
   if (ok) G.score++; else { G.misses.push({ code: f[0], chosen }); if (G.mode === 'survive') G.lives--; }
@@ -126,7 +134,9 @@ function answer(ok, chosen) {
   if (G.mode === 'survive') { const h = el.querySelector('.fq-lives'); if (h) h.innerHTML = livesHtml(); }
   if ('vibrate' in navigator && !ok) try { navigator.vibrate(30); } catch { /* */ }
   const over = G.mode === 'survive' && G.lives <= 0;
-  advanceT = setTimeout(() => { if (sub !== 'play' || !viewEl?.isConnected) return; if (over) finish(); else next(); }, ok ? (G.mode === 'time' ? 350 : 750) : (G.mode === 'time' ? 900 : 1700));
+  G.go = () => { clearTimeout(advanceT); advanceT = null; G.go = null; if (sub !== 'play' || !viewEl?.isConnected) return; if (over) finish(); else next(); };
+  if (!ok && fb) fb.insertAdjacentHTML('beforeend', `<div class="small muted fq-tap">Tippen zum Weitermachen</div>`);
+  advanceT = setTimeout(() => G?.go?.(), ok ? (G.mode === 'time' ? 350 : 700) : (G.mode === 'time' ? 1100 : 2600));
 }
 function finish() {
   stopTimers();
@@ -154,6 +164,7 @@ export function render(el) {
   el.innerHTML = sub === 'play' ? playHtml() : sub === 'done' ? doneHtml() : sub === 'lex' ? lexHtml() : homeHtml();
   bind(el);
   if (sub === 'play' && G?.mode === 'type') el.querySelector('#fq-in')?.focus({ preventScroll: true });
+  if (sub === 'lex' && lexQ) filterLex(el);
 }
 const draw = () => { if (viewEl?.isConnected) render(viewEl); };
 
@@ -168,7 +179,7 @@ function homeHtml() {
     return `<div class="fq-prow"><span>${l}</span><div class="bar"><i style="width:${m / all.length * 100}%"></i></div><span class="small muted">${m}/${all.length}</span></div>`;
   }).join('');
   return `<div class="page-head"><div><h1>Flaggen-Quiz</h1><p class="sub">${states.length} Länder · ${mAll} gemeistert</p></div>
-      <button class="btn ghost sm" data-flex>${icon('grid', 15)} Alle Flaggen</button></div>
+      <div class="row" style="gap:6px"><button class="btn ghost sm" data-flex>${icon('grid', 15)} Alle Flaggen</button><a class="btn ghost sm" href="#/quiz">${icon('grad', 15)} Allgemeinwissen</a></div></div>
     <div class="md-chips fq-regions">${Object.entries(REGIONS).map(([k, l]) => chip(k, l)).join('')}</div>
     <div class="fq-opts card">
       <div class="row nowrap" style="justify-content:space-between;align-items:center;gap:10px"><span class="small muted">Fragen pro Runde</span>
@@ -225,8 +236,7 @@ function doneHtml() {
 
 function lexHtml() {
   const o = opt();
-  const q = norm(lexQ);
-  const list = FLAGS.filter(f => (o.terr || !f[2]) && (lexR === 'all' || f[1] === lexR) && (!q || norm(nameOf(f[0])).includes(q) || (ALIAS[f[0]] || []).some(a => a.includes(q))))
+  const list = FLAGS.filter(f => (o.terr || !f[2]) && (lexR === 'all' || f[1] === lexR))
     .sort((a, b) => nameOf(a[0]).localeCompare(nameOf(b[0]), 'de'));
   return `<div class="page-head"><div><button class="btn plain sm fq-back" data-fhome>${icon('left', 16)} Quiz</button><h1>Alle Flaggen</h1><p class="sub">${list.length} Flaggen</p></div></div>
     <label class="md-search">${icon('search', 18)}<input id="fq-lq" type="search" placeholder="Land suchen …" value="${esc(lexQ)}" autocomplete="off"></label>
@@ -234,6 +244,12 @@ function lexHtml() {
     <div class="fq-lex">${list.map(f => `<button type="button" class="fq-lexi" data-finfo="${f[0]}">${flagImg(f[0])}<span>${esc(nameOf(f[0]))}${mastered(f[0]) ? ` <i class="fq-ok">${icon('check', 12)}</i>` : ''}</span></button>`).join('') || '<p class="muted">Nichts gefunden.</p>'}</div>`;
 }
 
+// Lexikon filtern, ohne alle Bilder neu zu bauen (flüssig beim Tippen)
+function filterLex(el) {
+  const q = norm(lexQ); let n = 0;
+  el.querySelectorAll('.fq-lexi').forEach(b => { const c = b.dataset.finfo, hit = !q || norm(nameOf(c)).includes(q) || (ALIAS[c] || []).some(a => a.includes(q)); b.hidden = !hit; if (hit) n++; });
+  const sb = el.querySelector('.page-head .sub'); if (sb) sb.textContent = `${n} Flaggen`;
+}
 function infoSheet(code) {
   const f = byCode.get(code); if (!f) return;
   const s = F().st[code] || [0, 0];
@@ -252,16 +268,15 @@ function bind(el) {
   on(el, 'change', '[data-fopt]', (e, t) => setOpt({ [t.dataset.fopt]: t.checked }));
   on(el, 'click', '[data-fmode]', (e, t) => { if (t.classList.contains('dis')) { toast('Noch keine Fehler zum Üben'); return; } start(t.dataset.fmode); window.scrollTo(0, 0); });
   on(el, 'click', '[data-fa]', (e, t) => { if (!G || G.answered) return; answer(t.dataset.fa === G.q.f[0], t.dataset.fa); });
+  // Nach einer Antwort: irgendwo hintippen geht sofort weiter
+  el.addEventListener('click', e => { if (sub === 'play' && G?.answered && G.go && !e.target.closest('[data-fquit]') && Date.now() - (G.at || 0) > 250) G.go(); });
   on(el, 'click', '[data-fquit]', () => { if (G && G.total && sub === 'play') finish(); else { stopTimers(); sub = 'home'; draw(); } });
   on(el, 'click', '[data-fagain]', () => start(G.mode));
   on(el, 'click', '[data-fhome]', () => { stopTimers(); sub = 'home'; draw(); window.scrollTo(0, 0); });
   on(el, 'click', '[data-flex]', () => { sub = 'lex'; lexR = opt().region; draw(); window.scrollTo(0, 0); });
   on(el, 'click', '[data-flr]', (e, t) => { lexR = t.dataset.flr; draw(); });
   on(el, 'click', '[data-finfo]', (e, t) => infoSheet(t.dataset.finfo));
-  on(el, 'input', '#fq-lq', (e, t) => {
-    lexQ = t.value; const pos = t.selectionStart; draw();
-    const n = el.querySelector('#fq-lq'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch { /* */ } }
-  });
+  on(el, 'input', '#fq-lq', (e, t) => { lexQ = t.value; filterLex(el); });
   on(el, 'click', '[data-fskip]', () => { if (!G || G.answered) return; const inp = el.querySelector('#fq-in'); answer(false, inp?.value.trim() || ''); });
   on(el, 'click', '[data-fhint]', () => {
     if (!G || G.answered) return; const n = nameOf(G.q.f[0]), fb = el.querySelector('.fq-fb');
@@ -279,7 +294,9 @@ function bind(el) {
 
 // Tastatur: 1–4 wählt eine Antwort
 addEventListener('keydown', e => {
-  if (sub !== 'play' || !G || G.answered || !viewEl?.isConnected || e.target.closest?.('input, textarea')) return;
+  if (sub !== 'play' || !G || !viewEl?.isConnected) return;
+  if (G.answered) { if ((e.key === 'Enter' || e.key === ' ') && G.go) { e.preventDefault(); G.go(); } return; }
+  if (e.target.closest?.('input, textarea')) return;
   const n = Number(e.key); if (n >= 1 && n <= 4) viewEl.querySelectorAll('[data-fa]')[n - 1]?.click();
 });
 // Seite verlassen: Zeit-Timer anhalten
