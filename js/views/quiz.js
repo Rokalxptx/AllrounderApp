@@ -1,6 +1,6 @@
 // Allgemeinwissen-Quiz: Kategorien, Schwierigkeit, Spielmodi, Bestwerte, Fehler üben
 import { state, save } from '../store.js';
-import { esc, on } from '../util.js';
+import { esc, on, dkey } from '../util.js';
 import { toast } from '../ui.js';
 import { icon, badge } from '../icons.js';
 import { addXp, answerXp, levelCard, levelGain, xpOf } from '../services/quizlevel.js';
@@ -13,8 +13,19 @@ const MODES = {
   time: { t: 'Zeitrennen', d: '60 Sekunden, so viele wie geht', ico: 'clock', tone: 'pink' },
   survive: { t: 'Überleben', d: '3 Leben, wie weit kommst du?', ico: 'heart', tone: 'green' },
   guess: { t: 'Schätzfragen', d: 'Zahl schätzen, je näher desto mehr Punkte', ico: 'target', tone: 'amber' },
+  daily: { t: 'Tagesquiz', d: '5 Fragen, jeden Tag neu', ico: 'calendar', tone: 'violet' },
   review: { t: 'Fehler üben', d: 'Nur Fragen, die du falsch hattest', ico: 'repeat', tone: 'gray' },
 };
+// Tagesquiz: jeden Tag dieselben 5 Fragen (2 leicht, 2 mittel, 1 schwer), aus dem Datum ausgewürfelt
+const seeded = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
+const hashStr = t => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+export function dailyList(day = dkey()) {
+  const rnd = seeded(hashStr(day)), order = QUIZ.map((q, i) => [rnd(), i]).sort((a, b) => a[0] - b[0]).map(x => QUIZ[x[1]]);
+  const pick = (d, n) => order.filter(q => q[1] === d).slice(0, n);
+  return [...pick(1, 2), ...pick(2, 2), ...pick(3, 1)];
+}
+const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return dkey(d); };
+const dailyStreak = () => { const d = Z().daily; return d && (d.date === dkey() || d.date === yesterday()) ? d.streak || 1 : 0; };
 const DIFF = ['Alle', 'Leicht', 'Mittel', 'Schwer'];
 const idOf = q => QUIZ.indexOf(q);
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -29,7 +40,8 @@ function start(mode) {
   stop();
   const o = opt();
   if (mode === 'guess') return startGuess();
-  let list = mode === 'review' ? shuffle(Z().wrong.map(i => QUIZ[i]).filter(Boolean)) : fresh(pool(o));
+  if (mode === 'daily' && Z().daily?.date === dkey()) { toast('Das Tagesquiz hast du heute schon gespielt. Morgen gibt es neue Fragen!'); return; }
+  let list = mode === 'daily' ? dailyList() : mode === 'review' ? shuffle(Z().wrong.map(i => QUIZ[i]).filter(Boolean)) : fresh(pool(o));
   if (!list.length) { toast(mode === 'review' ? 'Keine Fehler zum Üben. Stark!' : 'Keine Fragen in dieser Auswahl'); return; }
   if (mode === 'classic' && o.len !== 'all') list = list.slice(0, o.len);
   G = { mode, o: { ...o }, list, i: -1, score: 0, total: 0, lives: 3, misses: [], streak: 0, bestStreak: 0, xp: 0, xp0: xpOf('quiz'), end: mode === 'time' ? Date.now() + 60_000 : null };
@@ -76,8 +88,8 @@ function answer(choice) {
   G.go = () => { clearTimeout(advT); advT = null; G.go = null; if (sub !== 'play' || !viewEl?.isConnected) return; if (over) finish(); else next(); };
   advT = setTimeout(() => G?.go?.(), ok ? (G.mode === 'time' ? 400 : 900) : (G.mode === 'time' ? 1300 : 3200));
 }
-const key = (mode, o) => mode === 'guess' ? 'guess' : `${mode}:${mode === 'review' ? 'x' : o.cat}:${o.diff}${mode === 'classic' ? ':' + o.len : ''}`;
-const val = g => (g.mode === 'classic' || g.mode === 'review' ? (g.total ? Math.round(g.score / g.total * 1000) / 10 : 0) : g.score);
+const key = (mode, o) => mode === 'guess' || mode === 'daily' ? mode : `${mode}:${mode === 'review' ? 'x' : o.cat}:${o.diff}${mode === 'classic' ? ':' + o.len : ''}`;
+const val = g => (['classic', 'review', 'daily'].includes(g.mode) ? (g.total ? Math.round(g.score / g.total * 1000) / 10 : 0) : g.score);
 function finish() {
   stop();
   const b = Z().best, k = key(G.mode, G.o), old = b[k], v = val(G);
@@ -88,6 +100,12 @@ function finish() {
   const bonus = (perfect ? 50 : 0) + (G.newBest && G.total >= 5 && G.score > 0 ? 20 : 0);
   if (bonus) { G.xp += bonus; addXp('quiz', bonus); }
   G.bonus = bonus;
+  if (G.mode === 'daily' && G.total >= G.list.length) {
+    const z = Z(), streak = (z.daily?.date === yesterday() ? z.daily.streak || 1 : 0) + 1;
+    z.daily = { date: dkey(), s: G.score, n: G.total, streak, days: (z.daily?.days || 0) + 1 };
+    G.dailyBonus = 20 + 10 * Math.min(streak, 7) + (G.score === G.total ? 20 : 0);
+    G.xp += G.dailyBonus; addXp('quiz', G.dailyBonus);
+  }
   sub = 'done'; save({ touch: false }); draw();
 }
 const bestTxt = (mode, o) => { const b = Z().best[key(mode, o)]; return b ? (mode === 'classic' ? `Bestwert ${b.s}/${b.n}` : mode === 'guess' ? `Bestwert ${b.v} Punkte` : `Bestwert ${b.v}`) : ''; };
@@ -109,6 +127,7 @@ function homeHtml() {
   return `<div class="page-head"><div><h1>Allgemeinwissen</h1><p class="sub">${QUIZ.length} Fragen · ${seenN ? `${right}\u00a0% schon gesehen` : '9 Kategorien'}</p></div>
       <a class="btn ghost sm" href="#/flags">${icon('flag', 15)} Flaggen-Quiz</a></div>
     ${levelCard('quiz')}
+    ${dailyCard()}
     <div class="qz-cats">${[['all', ['Alles gemischt', 'shuffle', 'blue']], ...Object.entries(CATS)].map(([k, [l, ic, tone]]) => `<button type="button" class="qz-cat ${o.cat === k ? 'on' : ''}" data-qcat="${k}">${badge(ic, tone)}<span>${l}</span></button>`).join('')}</div>
     <div class="fq-opts card">
       <div class="row nowrap" style="justify-content:space-between;align-items:center;gap:10px"><span class="small muted">Schwierigkeit</span>
@@ -117,17 +136,23 @@ function homeHtml() {
         <div class="seg sm">${[10, 20, 'all'].map(v => `<button data-qlen="${v}" class="${String(o.len) === String(v) ? 'on' : ''}">${v === 'all' ? 'Alle' : v}</button>`).join('')}</div></div>
       <p class="small muted" style="margin:8px 0 0">${n} Fragen in dieser Auswahl</p>
     </div>
-    <div class="fq-modes">${Object.entries(MODES).map(([k, m]) => {
+    <div class="fq-modes">${Object.entries(MODES).filter(([k]) => k !== 'daily').map(([k, m]) => {
       const dis = k === 'review' && !z.wrong.length;
       const extra = k === 'review' ? (z.wrong.length ? `${z.wrong.length} offen` : 'Keine Fehler') : bestTxt(k, o);
       return `<button type="button" class="fq-mode ${dis ? 'dis' : ''}" data-qmode="${k}">${badge(m.ico, m.tone)}<b>${m.t}</b><span class="small muted">${m.d}</span>${extra ? `<span class="fq-best small">${extra}</span>` : ''}</button>`;
     }).join('')}</div>`;
 }
+function dailyCard() {
+  const d = Z().daily, done = d?.date === dkey(), st = dailyStreak();
+  return `<button type="button" class="card qz-daily ${done ? 'done' : ''}" data-qmode="daily">${badge(done ? 'check' : 'calendar', done ? 'green' : 'violet')}
+    <span class="grow"><b>Tagesquiz</b><span class="small muted">${done ? `Heute ${d.s} von ${d.n} richtig · morgen gibt es neue Fragen` : '5 Fragen, jeden Tag neu · Bonus-XP für jeden Tag in Folge'}</span></span>
+    ${st ? `<span class="qz-streak">${icon('flame', 15)} ${st}</span>` : ''}</button>`;
+}
 function playHtml() {
   const q = G.q.q, [cl] = CATS[q[0]];
   const head = `<div class="fq-top"><button class="icon-btn" data-qquit aria-label="Beenden">${icon('x', 20)}</button>
     <div class="grow">${G.mode === 'time' ? `<div class="fq-time"><i style="width:${Math.max(0, G.end - Date.now()) / 600}%"></i></div>` : G.mode === 'survive' ? `<div class="fq-lives">${lives()}</div>` : `<div class="fq-prog"><i style="width:${G.i / G.list.length * 100}%"></i></div>`}</div>
-    <span class="fq-score small">${G.mode === 'time' ? `<span class="fq-time-t">${Math.ceil(Math.max(0, G.end - Date.now()) / 1000)} s</span> · ` : G.mode === 'classic' || G.mode === 'review' ? `${G.i + 1}/${G.list.length} · ` : ''}<b>${G.score}</b> ${icon('check', 14)}</span></div>`;
+    <span class="fq-score small">${G.mode === 'time' ? `<span class="fq-time-t">${Math.ceil(Math.max(0, G.end - Date.now()) / 1000)} s</span> · ` : ['classic', 'review', 'daily'].includes(G.mode) ? `${G.i + 1}/${G.list.length} · ` : ''}<b>${G.score}</b> ${icon('check', 14)}</span></div>`;
   return `<div class="fq-play">${head}
     <div class="qz-q card"><span class="qz-tag small">${esc(cl)} · ${['', 'leicht', 'mittel', 'schwer'][q[1]]}</span><h2>${esc(q[2])}</h2></div>
     <div class="qz-ans">${G.q.opts.map((a, i) => `<button type="button" class="fq-opt qz-opt" data-qa="${esc(a)}"><span class="qz-l">${'ABCD'[i]}</span>${esc(a)}</button>`).join('')}</div>
@@ -141,11 +166,12 @@ function doneHtml() {
   return `<div class="fq-done card">
       <div class="fq-trophy ${G.newBest ? 'best' : ''}">${icon(G.newBest ? 'star' : 'grad', 30)}</div>
       <h1>${timed ? `${G.score} richtig` : `${G.score} von ${G.total}`}</h1>
-      <p class="muted" style="margin:4px 0 0">${m.t} · ${G.o.cat === 'all' ? 'Alles gemischt' : CATS[G.o.cat][0]}${G.total ? ` · ${pct}\u00a0% richtig` : ''}${G.bestStreak >= 3 ? ` · ${G.bestStreak} in Folge` : ''}</p>
+      <p class="muted" style="margin:4px 0 0">${m.t}${G.mode === 'daily' ? '' : ` · ${G.o.cat === 'all' ? 'Alles gemischt' : CATS[G.o.cat][0]}`}${G.total ? ` · ${pct}\u00a0% richtig` : ''}${G.bestStreak >= 3 ? ` · ${G.bestStreak} in Folge` : ''}</p>
       ${verdict ? `<p class="fq-verdict ${G.newBest ? 'up' : ''}">${G.newBest && !timed && G.prevBest ? 'Neuer Bestwert! ' : ''}${verdict}</p>` : ''}
+      ${G.dailyBonus ? `<p class="small" style="margin:10px 0 0">${icon('flame', 14)} <b>${Z().daily.streak} ${Z().daily.streak === 1 ? 'Tag' : 'Tage'} in Folge</b> · Tagesbonus +${G.dailyBonus} XP</p>` : ''}
       ${levelGain('quiz', G.xp, G.xp0)}
       <div class="row" style="gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap">
-        <button class="btn" data-qagain>${icon('refresh', 16)} Nochmal</button>
+        ${G.mode === 'daily' ? '' : `<button class="btn" data-qagain>${icon('refresh', 16)} Nochmal</button>`}
         ${Z().wrong.length ? `<button class="btn ghost" data-qmode="review">${icon('repeat', 16)} Fehler üben (${Z().wrong.length})</button>` : ''}
         <button class="btn plain" data-qhome>Zur Übersicht</button></div>
     </div>

@@ -458,10 +458,12 @@ function allNews() {
 // ---------- Seiten ----------
 function head() {
   const s = S(), m = marketStatus();
+  // während die Börse offen ist: Stand älter als 75 Min. = veraltet (sonst kommt alle 30 Min. ein Update)
+  const stale = (m.xetra || m.us) && s.lastUpdate && Date.now() - new Date(s.lastUpdate).getTime() > 75 * 60e3;
   const st = m.weekend ? '<span class="mkt"></span>Wochenende, Börsen zu'
     : `<span class="mkt ${m.xetra ? 'on' : ''}"></span>Xetra ${m.xetra ? 'offen' : 'zu'} · <span class="mkt ${m.us ? 'on' : ''}"></span>USA ${m.us ? 'offen' : 'zu'}`;
   return `<div class="page-head stk"><div><h1>Aktien</h1>
-      <p class="sub">${st}${s.lastUpdate ? `<span class="sub-upd">Stand ${timeAgo(s.lastUpdate)}</span>` : ''}</p></div>
+      <p class="sub">${st}${s.lastUpdate ? `<span class="sub-upd ${stale ? 'stale' : ''}" ${stale ? 'title="Die Kurse werden etwa alle 30 Minuten geholt. Tippe auf Aktualisieren, um nach neuen zu schauen."' : ''}>${stale ? icon('clock', 12) + ' ' : ''}Stand ${timeAgo(s.lastUpdate)}</span>` : ''}</p></div>
       <button class="icon-btn lg" data-refresh ${loading ? 'disabled' : ''} aria-label="Aktualisieren">${loading ? '<span class="spin"></span>' : icon('refresh', 20)}</button></div>`;
 }
 

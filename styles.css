@@ -1488,3 +1488,8 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .lv-gain.up { background: color-mix(in srgb, #f59e0b 16%, transparent); }
 .lv-gain.up > .small { color: inherit; font-weight: 600; }
 .lv-plus { color: var(--accent); font-weight: 600; }
+.qz-daily { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: 0 0 12px; font: inherit; color: inherit; cursor: pointer; border: 1px solid color-mix(in srgb, #8b5cf6 35%, transparent); background: linear-gradient(120deg, color-mix(in srgb, #8b5cf6 12%, var(--card, transparent)), color-mix(in srgb, #ec4899 8%, var(--card, transparent))); }
+.qz-daily .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.qz-daily.done { background: var(--card, transparent); border-color: color-mix(in srgb, #22c55e 35%, transparent); }
+.qz-streak { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; color: #f97316; flex: none; }
+.sub-upd.stale { color: #d97706; font-weight: 600; }
