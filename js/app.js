@@ -393,8 +393,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.21p';
+const APP_VERSION = '2026.12.21q';
 const WHATS_NEW = [
+  ['grad', 'violet', '145 neue Quizfragen', 'Das Allgemeinwissen-Quiz hat jetzt 394 Fragen in allen 9 Kategorien und 62 Schätzfragen. Neue Fragen kommen zuerst dran, weil selten gestellte Vorrang haben.'],
   ['sparkle', 'violet', 'Spiele: Zurück klappt überall', 'Aus jedem Spiel kommst du per Zurück-Knopf oder Wischgeste zur Spiele-Übersicht. Die Seite bleibt nicht mehr in der Zielzahl hängen.'],
   ['edit', 'green', 'Wortjagd nur mit echten Wörtern', 'Rateversuche müssen jetzt echte deutsche Wörter sein (rund 4.000 inklusive Formen wie „liebt“ oder „Bäume“). Buchstabensalat wird abgelehnt und kostet keinen Versuch.'],
   ['sparkle', 'violet', 'Aktien: „Für mich“', 'Neuer Bereich auf der Aktien-Startseite: die wichtigsten Meldungen nur zu deinem Depot, sortiert nach Aktualität, Depotanteil und Kursbewegung. „Alle“ öffnet sie gefiltert unter News.'],

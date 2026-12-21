@@ -41,7 +41,7 @@ export function render(el) {
     review: ['chart', 'green', 'Rückblick', 'Deine Woche in Zahlen'],
     media: ['tv', 'violet', 'Anime & Serien', (() => { const n = Object.keys(state.media?.seen || {}).length; return n ? `${n} bewertet · Tipps für dich` : 'Empfehlungen für dich'; })()],
     flags: ['flag', 'blue', 'Flaggen-Quiz', (() => { const n = Object.keys(state.flags?.st || {}).length, x = state.flags?.xp; return x ? `Level ${levelOf(x).level} · ${titleOf('flags', levelOf(x).level)}` : n ? `${n} Flaggen geübt` : '197 Länder, 6 Spielmodi'; })()],
-    quiz: ['grad', 'violet', 'Allgemeinwissen', (() => { const n = Object.keys(state.quiz?.seen || {}).length, x = state.quiz?.xp, d = state.quiz?.daily?.date === today(); return x ? `Level ${levelOf(x).level} · ${titleOf('quiz', levelOf(x).level)}${d ? '' : ' · Tagesquiz offen'}` : n ? `${n} Fragen beantwortet` : '249 Fragen + 50 Schätzfragen'; })()],
+    quiz: ['grad', 'violet', 'Allgemeinwissen', (() => { const n = Object.keys(state.quiz?.seen || {}).length, x = state.quiz?.xp, d = state.quiz?.daily?.date === today(); return x ? `Level ${levelOf(x).level} · ${titleOf('quiz', levelOf(x).level)}${d ? '' : ' · Tagesquiz offen'}` : n ? `${n} Fragen beantwortet` : '394 Fragen + 62 Schätzfragen'; })()],
     games: ['sparkle', 'violet', 'Spiele', (() => { const g = state.games, x = g?.xp, open = dailyOpen(); return x ? `Level ${levelOf(x).level} · ${open ? `${open} Tagesrätsel offen` : 'Heute alles gelöst'}` : 'Wortjagd, Zielzahl, Denksport & mehr'; })()],
     news: ['news', 'blue', 'News', 'Deutschland, Welt, Sport'],
     '': ['home', 'blue', 'Start', 'Deine Übersicht'],
