@@ -391,8 +391,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.21f';
+const APP_VERSION = '2026.12.21g';
 const WHATS_NEW = [
+  ['star', 'amber', 'Level-System im Quiz', 'Flaggen-Quiz und Allgemeinwissen haben jetzt je ein eigenes Level (bis Level 50) mit Titeln vom Tourist bis zur Weltlegende und vom Neuling bis zur Legende. Jede richtige Antwort gibt XP, mehr bei schweren Fragen und Serien, dazu Bonus für fehlerfreie Runden und neue Bestwerte.'],
   ['trend', 'green', 'Kurse kommen jetzt zuverlässig', 'GitHub hat die geplanten Kurs-Updates oft stundenlang ausgelassen. Jetzt läuft ein Dauer-Durchgang, der alle 30 Minuten frische Kurse und News holt und sich selbst neu startet. Die App schaut alle 10 Minuten nach neuen Daten.'],
   ['wallet', 'green', 'Kauf per Betrag', 'Bei einer Aktie kannst du Käufe und Verkäufe jetzt auch als Euro-Betrag eintragen, zum Beispiel „für 500 € gekauft“. Die App rechnet die Stückzahl selbst aus, über den Kurs an dem Tag (bei Dollar-Aktien mit dem Wechselkurs von damals).'],
   ['grad', 'violet', 'Allgemeinwissen-Quiz', 'Neu unter Mehr → Freizeit: 249 Fragen plus 50 Schätzfragen in 9 Kategorien (Geografie, Geschichte, Wissenschaft, Natur, Sport, Kunst, Musik & Film, Technik, Sprache) und 3 Schwierigkeiten. Spielmodi Klassisch, Zeitrennen, Überleben, Schätzfragen (je näher, desto mehr Punkte) und Fehler üben. Selten gestellte Fragen kommen zuerst.'],

@@ -3,6 +3,7 @@ import { state, save } from '../store.js';
 import { esc, on } from '../util.js';
 import { toast } from '../ui.js';
 import { icon, badge } from '../icons.js';
+import { addXp, answerXp, levelCard, levelGain, xpOf } from '../services/quizlevel.js';
 import { QUIZ, CATS, ESTIMATE } from '../data/quiz.js';
 
 const Z = () => (state.quiz ||= { best: {}, seen: {}, wrong: [], wr: {}, opt: {} });
@@ -31,7 +32,7 @@ function start(mode) {
   let list = mode === 'review' ? shuffle(Z().wrong.map(i => QUIZ[i]).filter(Boolean)) : fresh(pool(o));
   if (!list.length) { toast(mode === 'review' ? 'Keine Fehler zum Üben. Stark!' : 'Keine Fragen in dieser Auswahl'); return; }
   if (mode === 'classic' && o.len !== 'all') list = list.slice(0, o.len);
-  G = { mode, o: { ...o }, list, i: -1, score: 0, total: 0, lives: 3, misses: [], streak: 0, bestStreak: 0, end: mode === 'time' ? Date.now() + 60_000 : null };
+  G = { mode, o: { ...o }, list, i: -1, score: 0, total: 0, lives: 3, misses: [], streak: 0, bestStreak: 0, xp: 0, xp0: xpOf('quiz'), end: mode === 'time' ? Date.now() + 60_000 : null };
   sub = 'play'; next();
   if (mode === 'time') timer = setInterval(() => {
     if (!viewEl?.isConnected || sub !== 'play') { stop(); return; }
@@ -56,6 +57,7 @@ function answer(choice) {
   z.seen[id] = (z.seen[id] || 0) + 1;
   if (ok) {
     G.score++; G.streak++; G.bestStreak = Math.max(G.bestStreak, G.streak);
+    G.lx = answerXp((q[1] - 1) * 5, G.streak); G.xp += G.lx; addXp('quiz', G.lx);
     if (z.wrong.includes(id)) { z.wr[id] = (z.wr[id] || 0) + 1; if (z.wr[id] >= 2) { z.wrong = z.wrong.filter(x => x !== id); delete z.wr[id]; } }
   } else {
     G.streak = 0; G.misses.push({ id, choice }); if (G.mode === 'survive') G.lives--;
@@ -67,7 +69,7 @@ function answer(choice) {
     b.classList.add(c === q[3] ? 'right' : c === choice ? 'wrong' : 'dim');
   });
   const fb = viewEl.querySelector('.fq-fb');
-  if (fb) fb.innerHTML = ok ? `<b class="up">Richtig!</b>${G.streak >= 3 ? ` ${G.streak} in Folge` : ''}` : `<b class="down">Leider falsch.</b> Richtig ist <b>${esc(q[3])}</b>.<div class="small muted fq-tap">Tippen zum Weitermachen</div>`;
+  if (fb) fb.innerHTML = ok ? `<b class="up">Richtig!</b> <span class="lv-plus">+${G.lx} XP</span>${G.streak >= 3 ? ` · ${G.streak} in Folge` : ''}` : `<b class="down">Leider falsch.</b> Richtig ist <b>${esc(q[3])}</b>.<div class="small muted fq-tap">Tippen zum Weitermachen</div>`;
   const sc = viewEl.querySelector('.fq-score b'); if (sc) sc.textContent = G.score;
   if (G.mode === 'survive') { const h = viewEl.querySelector('.fq-lives'); if (h) h.innerHTML = lives(); }
   const over = G.mode === 'survive' && G.lives <= 0;
@@ -81,6 +83,11 @@ function finish() {
   const b = Z().best, k = key(G.mode, G.o), old = b[k], v = val(G);
   G.prevBest = old; G.newBest = G.total > 0 && (!old || v > old.v);
   if (G.newBest) b[k] = { v, s: G.score, n: G.total, d: Date.now() };
+  // Bonus-XP: fehlerfreie Runde ab 10 Fragen, neuer Bestwert
+  const perfect = ['classic', 'review'].includes(G.mode) && G.total >= 10 && G.score === G.total;
+  const bonus = (perfect ? 50 : 0) + (G.newBest && G.total >= 5 && G.score > 0 ? 20 : 0);
+  if (bonus) { G.xp += bonus; addXp('quiz', bonus); }
+  G.bonus = bonus;
   sub = 'done'; save({ touch: false }); draw();
 }
 const bestTxt = (mode, o) => { const b = Z().best[key(mode, o)]; return b ? (mode === 'classic' ? `Bestwert ${b.s}/${b.n}` : mode === 'guess' ? `Bestwert ${b.v} Punkte` : `Bestwert ${b.v}`) : ''; };
@@ -101,6 +108,7 @@ function homeHtml() {
   const right = QUIZ.length ? Math.round((seenN / QUIZ.length) * 100) : 0;
   return `<div class="page-head"><div><h1>Allgemeinwissen</h1><p class="sub">${QUIZ.length} Fragen · ${seenN ? `${right}\u00a0% schon gesehen` : '9 Kategorien'}</p></div>
       <a class="btn ghost sm" href="#/flags">${icon('flag', 15)} Flaggen-Quiz</a></div>
+    ${levelCard('quiz')}
     <div class="qz-cats">${[['all', ['Alles gemischt', 'shuffle', 'blue']], ...Object.entries(CATS)].map(([k, [l, ic, tone]]) => `<button type="button" class="qz-cat ${o.cat === k ? 'on' : ''}" data-qcat="${k}">${badge(ic, tone)}<span>${l}</span></button>`).join('')}</div>
     <div class="fq-opts card">
       <div class="row nowrap" style="justify-content:space-between;align-items:center;gap:10px"><span class="small muted">Schwierigkeit</span>
@@ -135,6 +143,7 @@ function doneHtml() {
       <h1>${timed ? `${G.score} richtig` : `${G.score} von ${G.total}`}</h1>
       <p class="muted" style="margin:4px 0 0">${m.t} · ${G.o.cat === 'all' ? 'Alles gemischt' : CATS[G.o.cat][0]}${G.total ? ` · ${pct}\u00a0% richtig` : ''}${G.bestStreak >= 3 ? ` · ${G.bestStreak} in Folge` : ''}</p>
       ${verdict ? `<p class="fq-verdict ${G.newBest ? 'up' : ''}">${G.newBest && !timed && G.prevBest ? 'Neuer Bestwert! ' : ''}${verdict}</p>` : ''}
+      ${levelGain('quiz', G.xp, G.xp0)}
       <div class="row" style="gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap">
         <button class="btn" data-qagain>${icon('refresh', 16)} Nochmal</button>
         ${Z().wrong.length ? `<button class="btn ghost" data-qmode="review">${icon('repeat', 16)} Fehler üben (${Z().wrong.length})</button>` : ''}
@@ -194,7 +203,7 @@ const fmtN = v => v.toLocaleString('de-DE', { maximumFractionDigits: 2 });
 function startGuess() {
   const s = Z().seen;
   const list = shuffle(ESTIMATE.slice()).sort((a, b) => (s[eid(a)] || 0) - (s[eid(b)] || 0)).slice(0, 10);
-  G = { mode: 'guess', o: { ...opt() }, list, i: -1, score: 0, total: 0, res: [] };
+  G = { mode: 'guess', o: { ...opt() }, list, i: -1, score: 0, total: 0, res: [], xp: 0, xp0: xpOf('quiz') };
   sub = 'play'; nextGuess();
 }
 function nextGuess() {
@@ -207,6 +216,7 @@ function guessAnswer(v) {
   const q = G.q.q, pts = guessPoints(q, v);
   G.answered = true; G.at = Date.now(); G.total++; G.score += pts; G.last = { v, pts };
   G.res.push({ q, v, pts });
+  const gx = Math.round(pts / 5); if (gx) { G.xp += gx; addXp('quiz', gx); }
   Z().seen[eid(q)] = (Z().seen[eid(q)] || 0) + 1; save({ touch: false });
   G.go = () => { G.go = null; if (sub !== 'play' || !viewEl?.isConnected) return; nextGuess(); };
   draw();
@@ -233,6 +243,7 @@ function guessDoneHtml() {
       <div class="fq-trophy ${G.newBest ? 'best' : ''}">${icon(G.newBest ? 'star' : 'target', 30)}</div>
       <h1>${G.score} Punkte</h1><p class="muted" style="margin:4px 0 0">von ${max} möglichen${G.prevBest && !G.newBest ? ` · Bestwert ${G.prevBest.v}` : ''}</p>
       <p class="fq-verdict ${G.newBest ? 'up' : ''}">${verdict}</p>
+      ${levelGain('quiz', G.xp, G.xp0)}
       <div class="row" style="gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap"><button class="btn" data-qagain>${icon('refresh', 16)} Nochmal</button><button class="btn plain" data-qhome>Zur Übersicht</button></div></div>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('target', 'amber')}Deine Schätzungen</h2></div>
       <ul class="qz-miss">${G.res.map(r => `<li><b>${esc(r.q[0])}</b><span class="small">Richtig: <b>${fmtN(r.q[1])}${r.q[2] ? '\u00a0' + esc(r.q[2]) : ''}</b> · dein Tipp: ${fmtN(r.v)} · <span class="${r.pts >= 80 ? 'up' : r.pts >= 40 ? '' : 'down'}">${r.pts} Pkt.</span></span></li>`).join('')}</ul></section>`;

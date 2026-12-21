@@ -4,6 +4,7 @@ import { esc, on } from '../util.js';
 import { openSheet, toast } from '../ui.js';
 import { icon, badge } from '../icons.js';
 import { FLAGS } from '../data/flags.js';
+import { addXp, answerXp, levelCard, levelGain, xpOf } from '../services/quizlevel.js';
 
 const F = () => (state.flags ||= { best: {}, st: {}, wrong: [], opt: {} });
 const opt = () => ({ region: 'all', len: 20, hard: false, terr: false, ...(F().opt || {}) });
@@ -81,7 +82,7 @@ function start(mode) {
   else list = shuffle(pool(o).slice());
   if (!list.length) { toast(mode === 'review' ? 'Keine Fehler zum Üben. Stark!' : 'Keine Flaggen in dieser Auswahl'); return; }
   if (['classic', 'reverse', 'type'].includes(mode) && o.len !== 'all') list = list.slice(0, o.len);
-  G = { mode, o: { ...o }, list, i: 0, score: 0, total: 0, lives: 3, misses: [], answered: false, end: mode === 'time' ? Date.now() + 60_000 : null, started: Date.now() };
+  G = { mode, o: { ...o }, list, i: 0, score: 0, total: 0, lives: 3, misses: [], answered: false, streak: 0, xp: 0, xp0: xpOf('flags'), end: mode === 'time' ? Date.now() + 60_000 : null, started: Date.now() };
   sub = 'play'; next(true);
   if (mode === 'time') timer = setInterval(() => {
     if (!viewEl?.isConnected || sub !== 'play') { stopTimers(); return; }
@@ -120,7 +121,8 @@ function answer(ok, chosen) {
   G.answered = true; G.at = Date.now(); G.total++;
   const f = G.q.f;
   record(f[0], ok);
-  if (ok) G.score++; else { G.misses.push({ code: f[0], chosen }); if (G.mode === 'survive') G.lives--; }
+  if (ok) { G.score++; G.streak = (G.streak || 0) + 1; G.lx = answerXp((G.o.hard ? 5 : 0) + (G.mode === 'type' ? 5 : 0), G.streak); G.xp = (G.xp || 0) + G.lx; addXp('flags', G.lx); } else {
+    G.streak = 0; G.misses.push({ code: f[0], chosen }); if (G.mode === 'survive') G.lives--; }
   save({ touch: false });
   // Rückmeldung zeigen
   const el = viewEl;
@@ -129,7 +131,7 @@ function answer(ok, chosen) {
     if (c === f[0]) b.classList.add('right'); else if (c === chosen) b.classList.add('wrong'); else b.classList.add('dim');
   });
   const fb = el.querySelector('.fq-fb');
-  if (fb) fb.innerHTML = ok ? `<b class="up">Richtig!</b>` : `<b class="down">Leider falsch.</b> Das ist <b>${esc(nameOf(f[0]))}</b>.`;
+  if (fb) fb.innerHTML = ok ? `<b class="up">Richtig!</b> <span class="lv-plus">+${G.lx} XP</span>${G.streak >= 3 ? ` · ${G.streak} in Folge` : ''}` : `<b class="down">Leider falsch.</b> Das ist <b>${esc(nameOf(f[0]))}</b>.`;
   el.querySelector('.fq-score b') && (el.querySelector('.fq-score b').textContent = G.score);
   if (G.mode === 'survive') { const h = el.querySelector('.fq-lives'); if (h) h.innerHTML = livesHtml(); }
   if ('vibrate' in navigator && !ok) try { navigator.vibrate(30); } catch { /* */ }
@@ -145,6 +147,9 @@ function finish() {
   G.newBest = !old || val > old.v;
   if (G.newBest) b[key] = { v: val, s: G.score, n: G.total, d: Date.now() };
   G.prevBest = old;
+  const perfect = ['classic', 'reverse', 'type', 'review'].includes(G.mode) && G.total >= 10 && G.score === G.total;
+  const bonus = (perfect ? 50 : 0) + (G.newBest && G.total >= 5 && G.score > 0 ? 20 : 0);
+  if (bonus) { G.xp = (G.xp || 0) + bonus; addXp('flags', bonus); }
   sub = 'done'; save({ touch: false }); draw();
 }
 const bestKey = (mode, o) => `${mode}:${mode === 'review' ? 'x' : o.region}:${o.terr ? 1 : 0}${o.hard ? 'h' : ''}${['classic', 'reverse', 'type'].includes(mode) ? ':' + o.len : ''}`;
@@ -180,6 +185,7 @@ function homeHtml() {
   }).join('');
   return `<div class="page-head"><div><h1>Flaggen-Quiz</h1><p class="sub">${states.length} Länder · ${mAll} gemeistert</p></div>
       <div class="row" style="gap:6px"><button class="btn ghost sm" data-flex>${icon('grid', 15)} Alle Flaggen</button><a class="btn ghost sm" href="#/quiz">${icon('grad', 15)} Allgemeinwissen</a></div></div>
+    ${levelCard('flags')}
     <div class="md-chips fq-regions">${Object.entries(REGIONS).map(([k, l]) => chip(k, l)).join('')}</div>
     <div class="fq-opts card">
       <div class="row nowrap" style="justify-content:space-between;align-items:center;gap:10px"><span class="small muted">Fragen pro Runde</span>
@@ -225,6 +231,7 @@ function doneHtml() {
       <h1>${headline}</h1>
       <p class="muted" style="margin:4px 0 0">${m.t} · ${REGIONS[G.o.region]}${G.total ? ` · ${pct}\u00a0% richtig` : ''}</p>
       ${verdict ? `<p class="fq-verdict ${G.newBest ? 'up' : ''}">${G.newBest && !['time', 'survive'].includes(G.mode) && G.prevBest ? 'Neuer Bestwert! ' : ''}${verdict}</p>` : ''}
+      ${levelGain('flags', G.xp || 0, G.xp0 ?? xpOf('flags'))}
       <div class="row" style="gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap">
         <button class="btn" data-fagain>${icon('refresh', 16)} Nochmal</button>
         ${F().wrong.length ? `<button class="btn ghost" data-fmode="review">${icon('repeat', 16)} Fehler üben (${F().wrong.length})</button>` : ''}

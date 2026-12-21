@@ -1467,3 +1467,17 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .qz-gbar { height: 10px; border-radius: 99px; background: var(--bg-2); overflow: hidden; margin-top: 12px; }
 .qz-gbar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ef4444, #f59e0b, #22c55e); background-size: 300px 100%; }
 .lot-hint { margin: -2px 0 8px; min-height: 1.2em; }
+/* Level-System Quiz */
+.lv-card { display: flex; align-items: center; gap: 14px; margin: 0 0 12px; }
+.lv-badge { flex: none; width: 58px; height: 58px; border-radius: 18px; display: grid; place-content: center; text-align: center; line-height: 1; color: #fff; background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #a855f7)); box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 35%, transparent); }
+.lv-badge .small { font-size: 10px; opacity: .85; text-transform: uppercase; letter-spacing: .06em; }
+.lv-badge b { font-size: 24px; margin-top: 2px; }
+.lv-t { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.lv-bar { height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; margin: 6px 0 4px; }
+.lv-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 50%, #a855f7)); transition: width .6s ease; }
+.lv-gain { margin: 14px auto 0; max-width: 320px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, transparent); display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 4px 8px; text-align: left; }
+.lv-gain > .small { justify-self: end; color: var(--muted); }
+.lv-gain .lv-bar { grid-column: 1 / -1; margin: 4px 0 0; }
+.lv-gain.up { background: color-mix(in srgb, #f59e0b 16%, transparent); }
+.lv-gain.up > .small { color: inherit; font-weight: 600; }
+.lv-plus { color: var(--accent); font-weight: 600; }
