@@ -48,8 +48,8 @@ function start(mode) {
   sub = 'play'; next();
   if (mode === 'time') timer = setInterval(() => {
     if (!viewEl?.isConnected || sub !== 'play') { stop(); return; }
-    const left = Math.max(0, G.end - Date.now()), bar = viewEl.querySelector('.fq-time i'), t = viewEl.querySelector('.fq-time-t');
-    if (bar) bar.style.width = `${left / 600}%`; if (t) t.textContent = `${Math.ceil(left / 1000)} s`;
+    const left = Math.max(0, G.end - Date.now()), t = viewEl.querySelector('.fq-time-t');
+    if (t) t.textContent = `${Math.ceil(left / 1000)} s`;
     if (!left) finish();
   }, 200);
 }
@@ -86,7 +86,7 @@ function answer(choice) {
   if (G.mode === 'survive') { const h = viewEl.querySelector('.fq-lives'); if (h) h.innerHTML = lives(); }
   const over = G.mode === 'survive' && G.lives <= 0;
   G.go = () => { clearTimeout(advT); advT = null; G.go = null; if (sub !== 'play' || !viewEl?.isConnected) return; if (over) finish(); else next(); };
-  advT = setTimeout(() => G?.go?.(), ok ? (G.mode === 'time' ? 400 : 900) : (G.mode === 'time' ? 1300 : 3200));
+  advT = setTimeout(() => G?.go?.(), ok ? (G.mode === 'time' ? 380 : 750) : (G.mode === 'time' ? 1300 : 3200));
 }
 const key = (mode, o) => mode === 'guess' || mode === 'daily' ? mode : `${mode}:${mode === 'review' ? 'x' : o.cat}:${o.diff}${mode === 'classic' ? ':' + o.len : ''}`;
 const val = g => (['classic', 'review', 'daily'].includes(g.mode) ? (g.total ? Math.round(g.score / g.total * 1000) / 10 : 0) : g.score);
@@ -111,6 +111,8 @@ function finish() {
 const bestTxt = (mode, o) => { const b = Z().best[key(mode, o)]; return b ? (mode === 'classic' ? `Bestwert ${b.s}/${b.n}` : mode === 'guess' ? `Bestwert ${b.v} Punkte` : `Bestwert ${b.v}`) : ''; };
 const lives = () => [0, 1, 2].map(i => `<span class="${i < G.lives ? 'on' : ''}">${icon('heart', 18)}</span>`).join('');
 
+// Zeitbalken läuft per CSS-Animation (gleichmäßig, ohne Ruckeln), bei jeder Frage mit der Restzeit neu gestartet
+const timeBar = () => { const left = Math.max(0, G.end - Date.now()); return `<div class="fq-time"><i class="drain" style="--from:${left / 60000};animation-duration:${left}ms"></i></div>`; };
 export function render(el) {
   viewEl = el;
   if (sub !== 'home' && !G) sub = 'home';
@@ -151,9 +153,9 @@ function dailyCard() {
 function playHtml() {
   const q = G.q.q, [cl] = CATS[q[0]];
   const head = `<div class="fq-top"><button class="icon-btn" data-qquit aria-label="Beenden">${icon('x', 20)}</button>
-    <div class="grow">${G.mode === 'time' ? `<div class="fq-time"><i style="width:${Math.max(0, G.end - Date.now()) / 600}%"></i></div>` : G.mode === 'survive' ? `<div class="fq-lives">${lives()}</div>` : `<div class="fq-prog"><i style="width:${G.i / G.list.length * 100}%"></i></div>`}</div>
+    <div class="grow">${G.mode === 'time' ? timeBar() : G.mode === 'survive' ? `<div class="fq-lives">${lives()}</div>` : `<div class="fq-prog"><i style="width:${G.i / G.list.length * 100}%"></i></div>`}</div>
     <span class="fq-score small">${G.mode === 'time' ? `<span class="fq-time-t">${Math.ceil(Math.max(0, G.end - Date.now()) / 1000)} s</span> · ` : ['classic', 'review', 'daily'].includes(G.mode) ? `${G.i + 1}/${G.list.length} · ` : ''}<b>${G.score}</b> ${icon('check', 14)}</span></div>`;
-  return `<div class="fq-play">${head}
+  return `<div class="fq-play ${G.answered ? '' : 'q-new'}">${head}
     <div class="qz-q card"><span class="qz-tag small">${esc(cl)} · ${['', 'leicht', 'mittel', 'schwer'][q[1]]}</span><h2>${esc(q[2])}</h2></div>
     <div class="qz-ans">${G.q.opts.map((a, i) => `<button type="button" class="fq-opt qz-opt" data-qa="${esc(a)}"><span class="qz-l">${'ABCD'[i]}</span>${esc(a)}</button>`).join('')}</div>
     <div class="fq-fb small" aria-live="polite"></div><p class="small muted fq-mode-l">${MODES[G.mode].t}</p></div>`;
@@ -260,7 +262,7 @@ function guessHtml() {
       <button class="btn" style="width:100%;margin-top:12px" data-qnext>${G.i + 1 < G.list.length ? 'Nächste Frage' : 'Ergebnis ansehen'}</button></div>`
     : `<form class="qz-gform" data-qguess><div class="qz-gin"><input id="qz-g" inputmode="decimal" autocomplete="off" placeholder="${q[3] === 'y' ? 'Jahr' : 'Deine Schätzung'}" enterkeyhint="done">${q[2] ? `<span>${esc(q[2])}</span>` : ''}</div>
       <button class="btn" style="width:100%">Schätzen</button></form>`;
-  return `<div class="fq-play">${head}<div class="qz-q card"><span class="qz-tag small">Schätzfrage · ${esc(cl)}</span><h2>${esc(q[0])}</h2></div>${res}</div>`;
+  return `<div class="fq-play ${G.answered ? '' : 'q-new'}">${head}<div class="qz-q card"><span class="qz-tag small">Schätzfrage · ${esc(cl)}</span><h2>${esc(q[0])}</h2></div>${res}</div>`;
 }
 function guessDoneHtml() {
   const max = G.total * 100, pct = max ? Math.round(G.score / max * 100) : 0;

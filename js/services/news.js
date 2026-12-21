@@ -6,7 +6,7 @@ const listeners = new Set();
 
 export const newsFeed = () => feed;
 export const onNews = fn => { listeners.add(fn); return () => listeners.delete(fn); };
-export const NEWS_LABELS = { top: 'Top-Themen', inland: 'Deutschland', ausland: 'Welt', wirtschaft: 'Wirtschaft', tech: 'Tech', sport: 'Sport' };
+export const NEWS_LABELS = { top: 'Top-Themen', inland: 'Deutschland', ausland: 'Welt', wirtschaft: 'Wirtschaft', tech: 'Tech', sport: 'Sport', wissen: 'Wissen' };
 
 let last = 0;
 export async function loadNews(force = false) {
@@ -39,9 +39,18 @@ export function topNews(n = 5) {
   return out;
 }
 
-// Gelesene Meldungen merken (nur Links, max. 300)
+// Gelesene Meldungen merken (nur Links, max. 400), im Speicher als Set für schnelles Nachschlagen
 const RK = 'hub.newsRead';
-export const isRead = url => { try { return (JSON.parse(localStorage.getItem(RK)) || []).includes(url); } catch { return false; } };
+let readSet = null;
+const rs = () => { if (!readSet) { try { readSet = new Set(JSON.parse(localStorage.getItem(RK)) || []); } catch { readSet = new Set(); } } return readSet; };
+export const isRead = url => rs().has(url);
 export function markRead(url) {
-  try { const a = (JSON.parse(localStorage.getItem(RK)) || []).filter(x => x !== url); a.push(url); localStorage.setItem(RK, JSON.stringify(a.slice(-300))); } catch { /* */ }
+  const r = rs(); r.delete(url); r.add(url);
+  try { localStorage.setItem(RK, JSON.stringify([...r].slice(-400))); } catch { /* */ }
+}
+// gleiche Meldung von verschiedenen Seiten (leicht anderer Titel) nur einmal
+export const normTitle = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(w => w.length > 3).slice(0, 6).join(' ');
+export function dedupeNews(list) {
+  const u = new Set(), t = new Set();
+  return list.filter(n => { const k = normTitle(n.title || n.headline); if (!n?.url || u.has(n.url) || (k && t.has(k))) return false; u.add(n.url); if (k) t.add(k); return true; });
 }

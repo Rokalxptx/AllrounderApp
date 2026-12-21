@@ -1,4 +1,6 @@
 // Aktien: Überblick · Watchlist · Entdecken · News, dazu eine eigene Seite je Wert (#/stocks?s=SYMBOL)
+import { newsGroups } from './newsui.js';
+import { markRead, dedupeNews } from '../services/news.js';
 import { state, save } from '../store.js';
 import { esc, fmtNum, timeAgo, on, dkey, relDay, fmtDate } from '../util.js';
 import { toast, tip, longPress, actionMenu, openSheet } from '../ui.js';
@@ -443,19 +445,15 @@ function heatmap(list, r) {
   }).join('')}</div>`;
 }
 
-function newsList(items, n) {
-  return items.length ? items.slice(0, n).map(x => `
-    <a class="news-item" href="${esc(x.url)}" target="_blank" rel="noopener">
-      ${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
-      <div style="min-width:0"><div class="h">${esc(x.headline)}</div>
-      <div class="small muted">${x.sym ? `<span class="chip" style="padding:1px 7px">${esc(shortName(x.sym, S().quotes[x.sym]))}</span> ` : ''}${esc(x.source || '')} · ${timeAgo(x.datetime)}</div></div>
-    </a>`).join('') : '';
+function newsList(items, n, chip = true) {
+  return items.length ? newsGroups(items.map(x => ({ ...x, title: x.headline })), { n, chipFn: chip ? (x => (x.sym ? shortName(x.sym, S().quotes[x.sym]) : '')) : null }) : '';
 }
 // alle Schlagzeilen: allgemeine + je Wert der Watchlist
 function allNews() {
-  const s = S(), per = stockNewsNow(), seen = new Set();
-  return [...(s.news || []), ...s.watchlist.flatMap(sym => per[sym] || [])]
-    .filter(n => n?.url && !seen.has(n.url) && seen.add(n.url)).sort((a, b) => b.datetime - a.datetime);
+  const s = S(), per = stockNewsNow();
+  const mine = [...new Set([...Object.keys(s.holdings || {}).filter(k => s.holdings[k]?.qty > 0), ...s.watchlist])];
+  return dedupeNews([...mine.flatMap(sym => (per[sym] || []).map(n => ({ ...n, sym }))), ...(s.news || [])].map(n => ({ ...n, title: n.headline })))
+    .sort((a, b) => b.datetime - a.datetime);
 }
 
 // ---------- Seiten ----------
@@ -638,10 +636,13 @@ function discoverTab() {
 function newsTab() {
   const s = S(), news = allNews();
   const withNews = s.watchlist.filter(x => news.some(n => n.sym === x));
-  if (symFilter && symFilter !== '*' && !withNews.includes(symFilter)) symFilter = '';
-  const shown = symFilter === '*' ? news.filter(n => s.watchlist.includes(n.sym)) : symFilter ? news.filter(n => n.sym === symFilter) : news;
+  if (symFilter && !['*', 'depot'].includes(symFilter) && !withNews.includes(symFilter)) symFilter = '';
+  let shown = symFilter === '*' ? news.filter(n => s.watchlist.includes(n.sym)) : symFilter === 'depot' ? news.filter(n => s.holdings?.[n.sym]?.qty > 0) : symFilter ? news.filter(n => n.sym === symFilter) : news;
+  if (prefs().nlang === 'de') shown = shown.filter(n => n.lang === 'de');
+  const hasDe = news.some(n => n.lang === 'de'), hasDepot = Object.values(s.holdings || {}).some(h => h?.qty > 0);
   return `<section class="card">
-      <div class="chips"><button class="chip ${!symFilter ? 'on' : ''}" data-nsym="">Alle</button><button class="chip ${symFilter === '*' ? 'on' : ''}" data-nsym="*">Meine Watchlist</button>${withNews.map(x => `<button class="chip ${symFilter === x ? 'on' : ''}" data-nsym="${esc(x)}">${esc(shortName(x, s.quotes[x]))}</button>`).join('')}</div>
+      <div class="chips"><button class="chip ${!symFilter ? 'on' : ''}" data-nsym="">Alle</button>${hasDepot ? `<button class="chip ${symFilter === 'depot' ? 'on' : ''}" data-nsym="depot">Mein Depot</button>` : ''}<button class="chip ${symFilter === '*' ? 'on' : ''}" data-nsym="*">Meine Watchlist</button>${withNews.map(x => `<button class="chip ${symFilter === x ? 'on' : ''}" data-nsym="${esc(x)}">${esc(shortName(x, s.quotes[x]))}</button>`).join('')}</div>
+      ${hasDe ? `<div class="seg sm" style="margin:2px 0 6px"><button data-nlang="all" class="${prefs().nlang !== 'de' ? 'on' : ''}">Alle Sprachen</button><button data-nlang="de" class="${prefs().nlang === 'de' ? 'on' : ''}">Nur Deutsch</button></div>` : ''}
       ${newsList(shown, newsN) || `<div class="empty">${symFilter ? 'Dazu gibt es gerade keine Meldungen.' : 'News werden geladen …'}</div>`}
       ${shown.length > newsN ? `<div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost sm" data-morenews>Weitere ${Math.min(10, shown.length - newsN)} Meldungen</button></div>` : ''}
     </section>
@@ -1025,7 +1026,7 @@ function detail(sym) {
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('note', 'pink')}Meine Notiz</h2><span class="muted small" id="sd-note-st"></span></div>
       <textarea id="sd-note" rows="3" placeholder="Warum beobachtest du die Aktie? Dein Plan, z. B. „Nachkaufen unter 300 €“ …">${esc(drafts[sym]?.note ?? s.notes?.[sym] ?? '')}</textarea></section>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('note', 'blue')}News zu ${esc(shortName(sym, q))}</h2></div>
-      <div id="sd-news">${newsList(news, 6) || `<div class="empty">${stockNewsNow() && Object.keys(stockNewsNow()).length ? 'Gerade keine aktuellen Meldungen.' : 'News werden geladen …'}</div>`}</div></section>
+      <div id="sd-news">${newsList(news, 6, false) || `<div class="empty">${stockNewsNow() && Object.keys(stockNewsNow()).length ? 'Gerade keine aktuellen Meldungen.' : 'News werden geladen …'}</div>`}</div></section>
     ${sim.length ? `<section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('compass', 'amber')}Ähnliche Werte</h2><span class="muted small">${esc(sectorOf(sym))}</span></div>
       <div class="slist">${sim.map(x => row(x, 'd', { add: true })).join('')}</div></section>` : ''}`;
 }
@@ -1109,7 +1110,7 @@ function loadDetailData(sym) {
   loadStockNews().then(() => {
     if (!stillHere()) return;
     const n = el.querySelector('#sd-news');
-    if (n) n.innerHTML = newsList(newsForSym(sym), 6) || '<div class="empty">Gerade keine aktuellen Meldungen.</div>';
+    if (n) n.innerHTML = newsList(newsForSym(sym), 6, false) || '<div class="empty">Gerade keine aktuellen Meldungen.</div>';
   });
 }
 
@@ -1407,6 +1408,8 @@ function bind(el) {
   });
   on(el, 'click', '[data-nsym]', (e, t) => { symFilter = t.dataset.nsym; newsN = 10; refresh(); });
   on(el, 'click', '[data-morenews]', () => { newsN += 10; refresh(); });
+  on(el, 'click', '[data-nlang]', (e, t) => { prefs().nlang = t.dataset.nlang; newsN = 10; save({ touch: false }); refresh(); });
+  on(el, 'click', '[data-read]', (e, t) => { markRead(t.dataset.read); setTimeout(() => t.classList.add('read'), 300); });
   on(el, 'click', '[data-cat]', (e, t) => { prefs().cat = t.dataset.cat; save({ touch: false }); refresh(); });
 
   // Detailseite

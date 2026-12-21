@@ -1,4 +1,5 @@
 // Aktienkurse & News über Finnhub (kostenloser API-Schlüssel nötig: finnhub.io)
+import { dedupeNews } from './news.js';
 import { state, save } from '../store.js';
 import { dkey, addDays } from '../util.js';
 
@@ -182,9 +183,8 @@ export function loadStockNews() {
 }
 // alle News zu einem Wert, neueste zuerst, ohne Doppelte
 export function newsForSym(sym) {
-  const seen = new Set();
-  return [...(stockNewsNow()[sym] || []), ...(state.stocks.news || []).filter(n => n.sym === sym)]
-    .filter(n => n?.url && !seen.has(n.url) && seen.add(n.url)).sort((a, b) => b.datetime - a.datetime);
+  return dedupeNews([...(stockNewsNow()[sym] || []), ...(state.stocks.news || []).filter(n => n.sym === sym)])
+    .sort((a, b) => b.datetime - a.datetime);
 }
 
 export const curSym = c => ({ USD: '$', EUR: '€', GBp: 'p', GBP: '£', CHF: 'CHF' }[c] || c || '$');

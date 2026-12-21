@@ -55,7 +55,7 @@ export function nameMatches(code, input) {
 // ---------- Auswahl ----------
 // Fällt auf die GitHub-Seite zurück, falls die Flaggen am aktuellen Ort fehlen
 const FB = `if(!this.dataset.f){this.dataset.f=1;this.src='https://rokalxptx.github.io/AllrounderApp/'+this.getAttribute('src')}`;
-const flagImg = (code, cls = '') => `<img class="flg ${cls}" src="flags/${code.toLowerCase()}.svg" alt="" decoding="async" draggable="false" onerror="${FB}">`;
+const flagImg = (code, cls = '', sync = false) => `<img class="flg ${cls}" src="flags/${code.toLowerCase()}.svg" alt="" decoding="${sync ? 'sync' : 'async'}" draggable="false" onerror="${FB}">`;
 const pool = o => FLAGS.filter(f => (o.terr || !f[2]) && (o.region === 'all' || f[1] === o.region));
 const byCode = new Map(FLAGS.map(f => [f[0], f]));
 const pop = m => { let n = 0; while (m) { n += m & 1; m >>= 1; } return n; };
@@ -86,8 +86,8 @@ function start(mode) {
   sub = 'play'; next(true);
   if (mode === 'time') timer = setInterval(() => {
     if (!viewEl?.isConnected || sub !== 'play') { stopTimers(); return; }
-    const left = Math.max(0, G.end - Date.now()), bar = viewEl.querySelector('.fq-time i'), txt = viewEl.querySelector('.fq-time-t');
-    if (bar) bar.style.width = `${left / 600}%`; if (txt) txt.textContent = `${Math.ceil(left / 1000)} s`;
+    const left = Math.max(0, G.end - Date.now()), txt = viewEl.querySelector('.fq-time-t');
+    if (txt) txt.textContent = `${Math.ceil(left / 1000)} s`;
     if (!left) finish();
   }, 200);
 }
@@ -138,7 +138,7 @@ function answer(ok, chosen) {
   const over = G.mode === 'survive' && G.lives <= 0;
   G.go = () => { clearTimeout(advanceT); advanceT = null; G.go = null; if (sub !== 'play' || !viewEl?.isConnected) return; if (over) finish(); else next(); };
   if (!ok && fb) fb.insertAdjacentHTML('beforeend', `<div class="small muted fq-tap">Tippen zum Weitermachen</div>`);
-  advanceT = setTimeout(() => G?.go?.(), ok ? (G.mode === 'time' ? 350 : 700) : (G.mode === 'time' ? 1100 : 2600));
+  advanceT = setTimeout(() => G?.go?.(), ok ? (G.mode === 'time' ? 330 : 600) : (G.mode === 'time' ? 1100 : 2600));
 }
 function finish() {
   stopTimers();
@@ -161,6 +161,8 @@ const bestTxt = (mode, o) => {
 const livesHtml = () => [0, 1, 2].map(i => `<span class="${i < G.lives ? 'on' : ''}">${icon('heart', 18)}</span>`).join('');
 
 // ---------- Ansichten ----------
+// Zeitbalken läuft per CSS-Animation (gleichmäßig, ohne Ruckeln), bei jeder Frage mit der Restzeit neu gestartet
+const timeBar = () => { const left = Math.max(0, G.end - Date.now()); return `<div class="fq-time"><i class="drain" style="--from:${left / 60000};animation-duration:${left}ms"></i></div>`; };
 export function render(el) {
   viewEl = el;
   if (sub === 'play' && !G) sub = 'home';
@@ -206,19 +208,19 @@ function homeHtml() {
 function playHtml() {
   const f = G.q.f, m = MODES[G.mode];
   const head = `<div class="fq-top"><button class="icon-btn" data-fquit aria-label="Beenden">${icon('x', 20)}</button>
-    <div class="grow">${G.mode === 'time' ? `<div class="fq-time"><i style="width:${Math.max(0, G.end - Date.now()) / 600}%"></i></div>` : G.mode === 'survive' ? `<div class="fq-lives">${livesHtml()}</div>` : `<div class="fq-prog"><i style="width:${G.i / G.list.length * 100}%"></i></div>`}</div>
+    <div class="grow">${G.mode === 'time' ? timeBar() : G.mode === 'survive' ? `<div class="fq-lives">${livesHtml()}</div>` : `<div class="fq-prog"><i style="width:${G.i / G.list.length * 100}%"></i></div>`}</div>
     <span class="fq-score small">${G.mode === 'time' ? `<span class="fq-time-t">${Math.ceil(Math.max(0, G.end - Date.now()) / 1000)} s</span> · ` : ['classic', 'reverse', 'type', 'review'].includes(G.mode) ? `${G.i + 1}/${G.list.length} · ` : ''}<b>${G.score}</b> ${icon('check', 14)}</span></div>`;
   let body;
   if (G.mode === 'reverse') {
     body = `<div class="fq-q"><span class="small muted">Welche Flagge gehört zu</span><h2 class="fq-name">${esc(nameOf(f[0]))}</h2></div>
       <div class="fq-grid fq-flags">${G.q.opts.map(x => `<button type="button" class="fq-opt fq-fopt" data-fa="${x[0]}" aria-label="Flagge">${flagImg(x[0])}</button>`).join('')}</div>`;
   } else {
-    body = `<div class="fq-flagbox">${flagImg(f[0], 'big')}</div>
+    body = `<div class="fq-flagbox">${flagImg(f[0], 'big', true)}</div>
       ${G.mode === 'type' ? `<form class="fq-type" data-ftype><input id="fq-in" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Welches Land ist das?">
           <div class="row nowrap" style="gap:8px"><button type="button" class="btn plain" data-fskip>Weiß nicht</button><button type="button" class="btn plain" data-fhint>Tipp</button><button class="btn" style="flex:1">Prüfen</button></div></form>`
         : `<div class="fq-grid">${G.q.opts.map(x => `<button type="button" class="fq-opt" data-fa="${x[0]}">${esc(nameOf(x[0]))}</button>`).join('')}</div>`}`;
   }
-  return `<div class="fq-play">${head}${body}<div class="fq-fb small" aria-live="polite"></div><p class="small muted fq-mode-l">${m.t} · ${REGIONS[G.o.region]}${G.o.hard ? ' · schwer' : ''}</p></div>`;
+  return `<div class="fq-play ${G.answered ? '' : 'q-new'}">${head}${body}<div class="fq-fb small" aria-live="polite"></div><p class="small muted fq-mode-l">${m.t} · ${REGIONS[G.o.region]}${G.o.hard ? ' · schwer' : ''}</p></div>`;
 }
 
 function doneHtml() {

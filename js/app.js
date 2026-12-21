@@ -391,8 +391,10 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.21l';
+const APP_VERSION = '2026.12.21m';
 const WHATS_NEW = [
+  ['news', 'blue', 'News neu gemacht', 'Alle Nachrichten an einem Ort: neue Rubriken „Börse“, „Meine Aktien“ (Meldungen zu Depot und Watchlist) und „Wissen“, Suche über alle News, kurze Anreißer, Gruppen nach Heute/Gestern und „Gelesene ausblenden“. Aktien-News kommen jetzt auch auf Deutsch, unpassende allgemeine Marktberichte und doppelte Meldungen werden aussortiert.'],
+  ['flag', 'violet', 'Quiz flüssiger', 'In allen Spielmodi gleiten neue Fragen weich herein, der Zeitbalken läuft gleichmäßig statt in Sprüngen, die Flagge flackert beim Wechsel nicht mehr und nach einer richtigen Antwort geht es schneller weiter.'],
   ['sparkle', 'amber', 'Schneller', 'Leistung untersucht und verbessert: Speichern fast halb so groß (Kurse fremder Werte werden nicht mehr mitgespeichert, sie kommen eh frisch), Notizen und lange Aufgabenlisten öffnen deutlich schneller, die Aktien-Seite zeichnet beim Nachladen nur noch einmal neu.'],
   ['grid', 'blue', 'Muster im Hintergrund', 'Unter Einstellungen → Design gibt es jetzt „Muster“: eine Weltkarte aus Punkten, Höhenlinien wie auf einer Wanderkarte, Punkte, Raster, Linien, Wellen und Waben. Ganz zart, passt sich deiner Farbe und Hell/Dunkel an. Dazu drei neue fertige Stile: Atlas, Gipfel und Papier.'],
   ['calendar', 'violet', 'Tagesquiz', 'Im Allgemeinwissen-Quiz gibt es jetzt jeden Tag 5 neue Fragen (2 leicht, 2 mittel, 1 schwer). Für jeden Tag in Folge gibt es mehr Bonus-XP, die Serie siehst du an der Flamme. Unter Mehr steht jetzt dein Level bei den Quiz-Kacheln, und bei den Aktien wird ein veralteter Stand orange markiert.'],

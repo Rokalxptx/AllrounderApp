@@ -196,11 +196,42 @@ async function searchNews(sym, max = 6) {
     }));
   } catch { return []; }
 }
+// Deutsche Schlagzeilen über Google News (RSS, ohne Schlüssel). Titel enden mit „ - Quelle“.
+async function googleNews(query, sym, max = 8) {
+  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=de&gl=DE&ceid=DE:de`;
+  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36' } }).catch(() => null);
+  if (!r?.ok) return [];
+  const xml = await r.text();
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, max * 2).map(([, it]) => {
+    const g = tag => decode(it.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`))?.[1] || '');
+    let title = g('title'); const src = g('source');
+    if (src && title.endsWith(' - ' + src)) title = title.slice(0, -(src.length + 3));
+    return { id: g('link'), headline: title.trim(), url: g('link'), source: src || 'Google News', datetime: Date.parse(g('pubDate')) || Date.now(), sym, lang: 'de' };
+  }).filter(n => n.headline && n.url.startsWith('http') && Date.now() - n.datetime < 14 * 864e5).slice(0, max);
+}
+// gleiche Meldung von mehreren Seiten (leicht anderer Titel) nur einmal
+const normT = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(w => w.length > 3).slice(0, 6).join(' ');
+function dedupe(list) {
+  const seenU = new Set(), seenT = new Set();
+  return list.filter(n => { const t = normT(n.headline); if (seenU.has(n.url) || (t && seenT.has(t))) return false; seenU.add(n.url); seenT.add(t); return true; });
+}
+// passt die Meldung wirklich zu dem Wert? (Yahoo liefert sonst oft allgemeine Marktberichte)
+const nameWords = sym => { const n = (META[sym]?.name || '').replace(/\(.*?\)|\b(Inc|Corp|AG|SE|plc|Co|Ltd|Group|Holding|Holdings|N\.V\.)\b\.?/gi, '').trim(); return [sym.replace(/\..*$/, ''), ...n.split(/[\s-]+/).filter(w => w.length >= 3).slice(0, 2)].map(w => w.toLowerCase()); };
+const relevant = (n, sym) => { const h = n.headline.toLowerCase(); return nameWords(sym).some(w => w.length >= 2 && new RegExp(`(^|[^a-z])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`).test(h)); };
 async function newsFor(sym) {
-  let list = await searchNews(sym);
-  if (list.length < 3 && !/[\^=]/.test(sym)) list = [...list, ...await rss(`https://feeds.finance.yahoo.com/rss/2.0/headline?s=${encodeURIComponent(sym)}&region=US&lang=en-US`, sym, 6)];
-  const seen = new Set();
-  return list.filter(n => !seen.has(n.url) && seen.add(n.url)).sort((a, b) => b.datetime - a.datetime).slice(0, 6);
+  let list = (await searchNews(sym, 8)).map(n => ({ ...n, lang: 'en' }));
+  if (list.length < 3 && !/[\^=]/.test(sym)) list = [...list, ...(await rss(`https://feeds.finance.yahoo.com/rss/2.0/headline?s=${encodeURIComponent(sym)}&region=US&lang=en-US`, sym, 6)).map(n => ({ ...n, lang: 'en' }))];
+  const rel = list.filter(n => relevant(n, sym));
+  list = rel.length >= 2 ? rel : list.slice(0, 4);
+  // deutsche Meldungen zur Firma (bei ETFs, Devisen und Indizes nicht sinnvoll)
+  const kind = META[sym]?.kind;
+  if (!['ETF', 'FX', 'IDX'].includes(kind) && META[sym]?.name) {
+    const name = META[sym].name.replace(/\(.*?\)/g, '').trim();
+    const de = await googleNews(kind === 'CRYPTO' ? `${name} Kurs` : `"${name}" Aktie`, sym, 6);
+    list = [...de.filter(n => relevant(n, sym)), ...list];
+    await sleep(250);
+  }
+  return dedupe(list.sort((a, b) => b.datetime - a.datetime)).slice(0, 10);
 }
 
 // gleichzeitig, aber höflich (max. n Anfragen parallel)
@@ -226,12 +257,15 @@ await pool(symbols, 6, async s => {
 for (const k of Object.keys(quotes)) if (!symbols.includes(k)) delete quotes[k];
 
 const general = await Promise.all([
+  // deutsch: Börse & Märkte
+  googleNews('Börse DAX Aktien', null, 20),
+  rss('https://www.tagesschau.de/wirtschaft/finanzen/index~rss2.xml', null, 12).then(l => l.map(n => ({ ...n, source: 'tagesschau', lang: 'de' }))),
   rss('https://finance.yahoo.com/news/rssindex', null, 15),
   ...['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA', 'SAP.DE', 'SIE.DE', 'ALV.DE', 'RHM.DE', 'BTC-USD']
     .map(s => rss(`https://feeds.finance.yahoo.com/rss/2.0/headline?s=${s}&region=US&lang=en-US`, s, 5)),
 ]);
 const seen = new Set();
-const news = general.flat().filter(n => !seen.has(n.url) && seen.add(n.url)).sort((a, b) => b.datetime - a.datetime).slice(0, 60);
+const news = dedupe(general.flat().map(n => ({ lang: 'en', ...n })).filter(n => !seen.has(n.url) && seen.add(n.url)).sort((a, b) => b.datetime - a.datetime)).slice(0, 80);
 
 await writeFile('data/markets.json', JSON.stringify({ updated: Date.now(), source: 'yahoo', quotes, news: news.length ? news : prev.news || [] }));
 
