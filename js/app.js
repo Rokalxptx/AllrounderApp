@@ -37,6 +37,7 @@ import * as focus from './views/focus.js';
 import * as media from './views/media.js';
 import * as flags from './views/flags.js';
 import * as quiz from './views/quiz.js';
+import * as games from './views/games.js';
 import { startStockScheduler, setAlertHook, checkAlerts, setPlanHook } from './services/stocks.js';
 import { startReminders, notify } from './services/reminders.js';
 import { startSync, isSetup as syncOn, syncNow } from './services/sync.js';
@@ -67,6 +68,7 @@ const ROUTES = {
   pantry: { mod: pantry, label: 'Vorrat', ico: 'pantry' },
   focus: { mod: focus, label: 'Fokus', ico: 'clock' },
   media: { mod: media, label: 'Anime', ico: 'tv' },
+  games: { mod: games, label: 'Spiele', ico: 'sparkle' },
   flags: { mod: flags, label: 'Flaggen', ico: 'flag' },
   quiz: { mod: quiz, label: 'Quiz', ico: 'grad' },
   review: { mod: review, label: 'Rückblick', ico: 'chart' },
@@ -391,8 +393,13 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.21m';
+const APP_VERSION = '2026.12.21n';
 const WHATS_NEW = [
+  ['sparkle', 'violet', 'Neue Seite „Spiele“', 'Unter „Mehr“: Tagesrätsel, Quiz und Denkspiele an einem Ort, mit eigenem Spiele-Level und Tages-Serie.'],
+  ['edit', 'green', 'Wortjagd & Zielzahl', 'Jeden Tag ein neues Wort mit 5 Buchstaben (6 Versuche, 2 Tipps) und ein Rechenrätsel: aus 6 Zahlen die Zielzahl bauen.'],
+  ['pin', 'blue', 'Hauptstädte & Länderumrisse', 'Alle 197 Hauptstädte (auswählen oder eintippen) und 182 echte Länderumrisse erkennen, nach Kontinent.'],
+  ['plus', 'amber', 'Kopfrechnen & Denksport', 'Mathe in 3 Stufen mit Zahlenfeld, dazu Reihen, Regeln und „Was passt nicht?“ wie im IQ-Test, plus täglicher Denk-Test.'],
+  ['wallet', 'green', 'Dividenden-Kalender', 'Im Depot: welche Ausschüttungen in den nächsten 12 Monaten kommen, Monat antippen für Details.'],
   ['news', 'blue', 'News neu gemacht', 'Alle Nachrichten an einem Ort: neue Rubriken „Börse“, „Meine Aktien“ (Meldungen zu Depot und Watchlist) und „Wissen“, Suche über alle News, kurze Anreißer, Gruppen nach Heute/Gestern und „Gelesene ausblenden“. Aktien-News kommen jetzt auch auf Deutsch, unpassende allgemeine Marktberichte und doppelte Meldungen werden aussortiert.'],
   ['flag', 'violet', 'Quiz flüssiger', 'In allen Spielmodi gleiten neue Fragen weich herein, der Zeitbalken läuft gleichmäßig statt in Sprüngen, die Flagge flackert beim Wechsel nicht mehr und nach einer richtigen Antwort geht es schneller weiter.'],
   ['sparkle', 'amber', 'Schneller', 'Leistung untersucht und verbessert: Speichern fast halb so groß (Kurse fremder Werte werden nicht mehr mitgespeichert, sie kommen eh frisch), Notizen und lange Aufgabenlisten öffnen deutlich schneller, die Aktien-Seite zeichnet beim Nachladen nur noch einmal neu.'],

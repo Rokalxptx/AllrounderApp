@@ -15,6 +15,7 @@ export function levelOf(xp = 0) {
 }
 const TITLES = {
   flags: ['Tourist', 'Reisender', 'Weltenbummler', 'Kartograf', 'Globetrotter', 'Flaggen-Kenner', 'Diplomat', 'Botschafter', 'Flaggen-Meister', 'Vexillologe', 'Weltlegende'],
+  games: ['Anfänger', 'Tüftler', 'Knobler', 'Rätselfreund', 'Denker', 'Stratege', 'Rätselprofi', 'Kopfakrobat', 'Meisterdenker', 'Großmeister', 'Legende'],
   quiz: ['Neuling', 'Wissbegierig', 'Schlaumeier', 'Bücherwurm', 'Gelehrter', 'Experte', 'Professor', 'Genie', 'Universalgelehrter', 'Quizkönig', 'Legende'],
 };
 // alle 4 Level ein neuer Titel, ab Level 41 der letzte

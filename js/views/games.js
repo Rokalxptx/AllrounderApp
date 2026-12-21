@@ -1,0 +1,586 @@
+// Spiele: Tagesrätsel (Wortjagd, Zielzahl, Denk-Test) und Quiz-Spiele (Hauptstädte, Länderumrisse, Kopfrechnen, Denksport)
+import { state, save } from '../store.js';
+import { esc, on, today, dkey, addDays } from '../util.js';
+import { toast } from '../ui.js';
+import { icon, badge } from '../icons.js';
+import { FLAGS } from '../data/flags.js';
+import { capitalOf, capitalAlts } from '../data/capitals.js';
+import { WORDS } from '../data/words.js';
+import { nameOf, REGIONS, norm, lev } from './flags.js';
+import { addXp, answerXp, levelCard, levelGain, xpOf } from '../services/quizlevel.js';
+
+const S = () => {
+  const g = (state.games ||= {});
+  g.xp ||= 0; g.best ||= {}; g.daily ||= {}; g.opt ||= {}; g.days ||= {};
+  return g;
+};
+const opt = () => ({ region: 'all', level: 1, ...(S().opt || {}) });
+
+// ---------- Zufall: für Tagesrätsel fest pro Tag ----------
+const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+function rngOf(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+let R = Math.random;
+const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
+const pick = a => a[Math.floor(R() * a.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const dayIdx = (k = today()) => Math.round((new Date(k + 'T12:00:00') - new Date('2026-01-01T12:00:00')) / 864e5);
+const fmt = n => Number(n).toLocaleString('de-DE');
+
+// Tagesrätsel erledigt → Serie
+function markDay(kind) {
+  const d = S().days, k = today();
+  (d[k] ||= {})[kind] = 1;
+  const keys = Object.keys(d).sort(); if (keys.length > 120) keys.slice(0, keys.length - 120).forEach(x => delete d[x]);
+}
+export function dayStreak() {
+  const d = S().days; let n = 0, x = new Date();
+  if (!d[dkey(x)]) x = addDays(x, -1);
+  while (d[dkey(x)]) { n++; x = addDays(x, -1); }
+  return n;
+}
+export function dailyOpen() {
+  const k = today(), dl = S().daily;
+  return ['word', 'target', 'think'].filter(x => dl[x]?.date !== k || !dl[x]?.done).length;
+}
+
+// ---------- Länder ----------
+const STATES = FLAGS.filter(f => !f[2]);
+const inRegion = (f, r) => r === 'all' || f[1] === r;
+let SHAPES = null, shapesP = null;
+function loadShapes() {
+  if (SHAPES) return Promise.resolve(SHAPES);
+  return (shapesP ||= fetch('data/shapes.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(j => (SHAPES = j)).catch(e => { shapesP = null; throw e; }));
+}
+const shapeSvg = (c, cls = '') => `<svg class="gm-shape ${cls}" viewBox="0 0 100 100" aria-hidden="true"><path d="${SHAPES?.[c] || ''}"/></svg>`;
+function others(f, list, n = 3, near = true) {
+  let cand = list.filter(x => x[0] !== f[0]);
+  if (near) { const same = cand.filter(x => x[1] === f[1]); if (same.length >= 6) cand = same; }
+  return shuffle(cand.slice()).slice(0, n);
+}
+
+// ---------- Spiele mit Fragen ----------
+const GAMES = {
+  cap: {
+    t: 'Hauptstädte', d: '197 Länder', ico: 'pin', tone: 'blue', region: true,
+    modes: {
+      classic: { t: 'Land → Stadt', d: '10 Fragen, 4 Antworten', n: 10 },
+      reverse: { t: 'Stadt → Land', d: 'Zu welchem Land gehört sie?', n: 10 },
+      type: { t: 'Eintippen', d: 'Hauptstadt selbst schreiben', n: 10 },
+      time: { t: 'Zeitrennen', d: '60 Sekunden', time: 60 },
+    },
+  },
+  shape: {
+    t: 'Länderumrisse', d: '182 Länder', ico: 'compass', tone: 'green', region: true,
+    modes: {
+      classic: { t: 'Klassisch', d: '10 Umrisse erkennen', n: 10 },
+      time: { t: 'Zeitrennen', d: '60 Sekunden', time: 60 },
+      survive: { t: 'Überleben', d: '3 Leben', lives: 3 },
+    },
+  },
+  math: {
+    t: 'Kopfrechnen', d: '3 Stufen', ico: 'plus', tone: 'amber', levels: ['Leicht', 'Mittel', 'Schwer'],
+    modes: {
+      classic: { t: '10 Aufgaben', d: 'Ruhig rechnen', n: 10 },
+      time: { t: 'Zeitrennen', d: '60 Sekunden', time: 60 },
+      survive: { t: 'Überleben', d: '3 Leben, wird schwerer', lives: 3 },
+    },
+  },
+  think: {
+    t: 'Denksport', d: 'Reihen & Logik', ico: 'sparkle', tone: 'violet',
+    modes: {
+      classic: { t: 'Training', d: '10 gemischte Aufgaben', n: 10 },
+      survive: { t: 'Überleben', d: '3 Leben, wird schwerer', lives: 3 },
+      daily: { t: 'Denk-Test', d: 'Täglich 10 Aufgaben', n: 10, daily: true },
+    },
+  },
+};
+
+// Hauptstädte
+function genCap(G) {
+  const pool = STATES.filter(f => inRegion(f, G.o.region));
+  const f = G.next ? G.next() : pick(pool);
+  if (G.mode === 'reverse') {
+    const opts = shuffle([f, ...others(f, pool)]);
+    return { diff: 0, html: `<div class="fq-q"><span class="small muted">Welches Land hat die Hauptstadt</span><h2 class="fq-name">${esc(capitalOf(f[0]))}</h2></div>`,
+      opts: opts.map(x => ({ k: x[0], l: esc(nameOf(x[0])) })), ans: f[0], sol: nameOf(f[0]), id: f[0] };
+  }
+  const q = { diff: G.mode === 'type' ? 6 : 0, html: `<div class="fq-q"><span class="small muted">Was ist die Hauptstadt von</span><h2 class="fq-name">${esc(nameOf(f[0]))}</h2></div>`, ans: f[0], sol: capitalOf(f[0]), id: f[0] };
+  if (G.mode === 'type') { q.type = 'text'; q.check = v => { const x = norm(v); return !!x && capitalAlts(f[0]).some(c => { const n = norm(c); return n === x || (n.length >= 5 && lev(n, x) <= (n.length > 9 ? 2 : 1)); }); }; return q; }
+  q.opts = shuffle([f, ...others(f, pool)]).map(x => ({ k: x[0], l: esc(capitalOf(x[0])) }));
+  return q;
+}
+// Länderumrisse
+function genShape(G) {
+  const pool = STATES.filter(f => SHAPES?.[f[0]] && inRegion(f, G.o.region));
+  const f = G.next ? G.next() : pick(pool);
+  return { diff: 2, html: `<div class="gm-shapebox">${shapeSvg(f[0], 'big')}</div>`, opts: shuffle([f, ...others(f, pool)]).map(x => ({ k: x[0], l: esc(nameOf(x[0])) })), ans: f[0], sol: nameOf(f[0]), id: f[0] };
+}
+// Kopfrechnen: Stufe 1–3, im Überleben-Modus steigt sie mit
+function genMath(G) {
+  const L = Math.min(3, (G.o.level || 1) + (G.mode === 'survive' ? Math.floor(G.score / 8) : 0));
+  const kinds = L === 1 ? ['+', '-', '*', '/'] : L === 2 ? ['+', '-', '*', '/', '%'] : ['+', '-', '*', '/', '%', 'sq', 'mix'];
+  const k = pick(kinds); let a, b, c, ans, txt;
+  if (k === '+') { [a, b] = L === 1 ? [ri(2, 20), ri(2, 20)] : L === 2 ? [ri(12, 99), ri(12, 99)] : [ri(120, 899), ri(45, 599)]; ans = a + b; txt = `${a} + ${b}`; }
+  else if (k === '-') { [a, b] = L === 1 ? [ri(5, 30), 0] : L === 2 ? [ri(30, 150), 0] : [ri(200, 999), 0]; b = ri(2, a - 1); ans = a - b; txt = `${a} − ${b}`; }
+  else if (k === '*') { [a, b] = L === 1 ? [ri(2, 10), ri(2, 10)] : L === 2 ? [ri(3, 12), ri(6, 19)] : [ri(12, 39), ri(4, 19)]; ans = a * b; txt = `${a} × ${b}`; }
+  else if (k === '/') { b = L === 1 ? ri(2, 10) : L === 2 ? ri(3, 12) : ri(6, 25); ans = L === 1 ? ri(2, 10) : L === 2 ? ri(4, 20) : ri(8, 40); a = ans * b; txt = `${a} ÷ ${b}`; }
+  else if (k === '%') { const p = L === 2 ? pick([10, 20, 25, 50]) : pick([5, 15, 20, 30, 40, 75]); const base = L === 2 ? pick([20, 40, 60, 80, 120, 200, 300, 400]) : ri(2, 40) * 20; ans = base * p / 100; txt = `${p}\u00a0% von ${base}`; }
+  else if (k === 'sq') { a = ri(11, 25); ans = a * a; txt = `${a}²`; }
+  else { a = ri(3, 12); b = ri(3, 12); c = ri(5, 60); ans = a * b + c; txt = `${a} × ${b} + ${c}`; }
+  if (!Number.isInteger(ans)) return genMath(G);
+  return { type: 'num', diff: (L - 1) * 4, html: `<div class="fq-q gm-math"><span class="small muted">Rechne im Kopf</span><h2 class="gm-eq">${txt} = <span class="gm-inp" data-ginp>?</span></h2></div>`, ans: String(ans), sol: `${txt} = ${fmt(ans)}` };
+}
+
+// Denksport: Zahlen- und Buchstabenreihen, Analogien, „Was passt nicht?“
+const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const isPrime = n => { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; };
+function numOpts(ans, spread) {
+  const s = new Set([ans]);
+  const cands = shuffle([ans + spread, ans - spread, ans + 1, ans - 1, ans + 2 * spread, ans - 2, ans + 2, ans * 2, Math.round(ans * 1.5)]).filter(x => x > 0 && x !== ans);
+  for (const x of cands) { if (s.size >= 4) break; s.add(x); }
+  while (s.size < 4) s.add(ans + s.size * 3);
+  return shuffle([...s]).map(x => ({ k: String(x), l: fmt(x) }));
+}
+const seqHtml = (terms, label = 'Wie geht die Reihe weiter?') => `<div class="fq-q"><span class="small muted">${label}</span><div class="gm-seq">${terms.map(t => `<span>${t}</span>`).join('')}<span class="q">?</span></div></div>`;
+function genThink(G, dOverride) {
+  const d = dOverride || Math.min(3, 1 + Math.floor((G.mode === 'survive' ? G.score : G.i) / (G.mode === 'survive' ? 5 : 4)));
+  const types = d === 1 ? ['arith', 'geo', 'letters', 'analog'] : d === 2 ? ['arith2', 'alt', 'grow', 'fib', 'letters2', 'odd', 'analog'] : ['grow2', 'ops', 'sq', 'alt', 'letters3', 'odd2', 'analog2'];
+  const t = pick(types);
+  let terms, ans, why, spread = 2;
+  const mk = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  if (t === 'arith' || t === 'arith2') { const a = ri(1, 30), s = t === 'arith' ? ri(2, 9) : pick([-7, -4, 11, 12, 13, 15, 17, 19]); const a0 = s < 0 ? a + 60 : a; terms = mk(5, i => a0 + i * s); ans = a0 + 5 * s; why = `Immer ${s > 0 ? '+' : '−'}${Math.abs(s)}`; spread = Math.abs(s) > 3 ? 3 : 2; }
+  else if (t === 'geo') { const a = ri(1, 5), m = pick([2, 3]); terms = mk(5, i => a * m ** i); ans = a * m ** 5; why = `Immer ×${m}`; spread = a * m ** 3; }
+  else if (t === 'alt') { const a = ri(2, 20), b = ri(30, 60), s1 = ri(2, 6), s2 = -ri(2, 5); terms = mk(6, i => (i % 2 ? b + (i >> 1) * s2 : a + (i >> 1) * s1)); ans = a + 3 * s1; why = `Zwei Reihen im Wechsel: ${s1 > 0 ? '+' : ''}${s1} und ${s2}`; }
+  else if (t === 'grow') { const a = ri(1, 20), s = ri(1, 3); let v = a; terms = mk(5, i => { const r = v; v += s + i; return r; }); ans = v; why = `Abstand wächst: +${s}, +${s + 1}, +${s + 2} …`; }
+  else if (t === 'grow2') { const a = ri(2, 6); let v = a, m = 2; terms = mk(5, i => { const r = v; v = v * m - (i % 2); return r; }); ans = v; why = 'Abwechselnd ×2 und ×2 − 1'; spread = 3; }
+  else if (t === 'fib') { let a = ri(1, 4), b = ri(2, 6); terms = [a, b]; for (let i = 0; i < 4; i++) { [a, b] = [b, a + b]; terms.push(b); } ans = terms[terms.length - 1] + terms[terms.length - 2]; terms = terms.slice(0, 6); ans = terms[4] + terms[5]; why = 'Jede Zahl ist die Summe der beiden davor'; spread = 3; }
+  else if (t === 'ops') { const p = ri(2, 3), q = ri(1, 9); let v = ri(1, 5); terms = mk(5, i => { const r = v; v = i % 2 ? v + q : v * p; return r; }); ans = v; why = `Abwechselnd ×${p} und +${q}`; spread = q; }
+  else if (t === 'sq') { const c = ri(-2, 3), s = ri(1, 4); terms = mk(5, i => (i + s) ** 2 + c); ans = (5 + s) ** 2 + c; why = `Quadratzahlen${c ? ` ${c > 0 ? '+' : '−'} ${Math.abs(c)}` : ''}: ${s}², ${s + 1}², …`; spread = 2; }
+  if (terms) return { diff: d * 3, html: seqHtml(terms.map(fmt)), opts: numOpts(ans, spread), ans: String(ans), sol: `${fmt(ans)} · ${why}` };
+  if (t.startsWith('letters')) {
+    let idx, why2;
+    if (t === 'letters') { const s = ri(1, 3), a = ri(0, 25 - 5 * s); idx = mk(6, i => a + i * s); why2 = `Immer ${s} weiter im Alphabet`; }
+    else if (t === 'letters2') { const a = ri(0, 6); let v = a; idx = mk(6, i => { const r = v; v += i + 1; return r; }); why2 = 'Abstand wächst: +1, +2, +3 …'; }
+    else { const a = ri(0, 8), s1 = 3, s2 = -1; let v = a; idx = mk(6, i => { const r = v; v += i % 2 ? s2 : s1; return r; }); why2 = 'Abwechselnd 3 vor und 1 zurück'; }
+    if (idx.some(x => x < 0 || x > 25)) return genThink(G, d);
+    const shown = idx.slice(0, 5), a2 = idx[5], set = new Set([a2]);
+    for (const x of [...shuffle([a2 + 1, a2 - 1, a2 + 2, a2 - 2]), a2 + 3, a2 - 3, a2 + 4, a2 - 4]) if (x >= 0 && x <= 25 && set.size < 4) set.add(x);
+    return { diff: d * 3, html: seqHtml(shown.map(i => ABC[i])), opts: shuffle([...set]).map(i => ({ k: ABC[i], l: ABC[i] })), ans: ABC[a2], sol: `${ABC[a2]} · ${why2}` };
+  }
+  if (t === 'odd' || t === 'odd2') {
+    const rules = t === 'odd'
+      ? [['gerade', n => n % 2 === 0, () => ri(2, 49) * 2, () => ri(2, 49) * 2 + 1], ['durch 5 teilbar', n => n % 5 === 0, () => ri(2, 19) * 5, () => ri(2, 19) * 5 + ri(1, 4)], ['durch 3 teilbar', n => n % 3 === 0, () => ri(4, 33) * 3, () => ri(4, 33) * 3 + ri(1, 2)]]
+      : [['Quadratzahlen', n => Number.isInteger(Math.sqrt(n)), () => ri(3, 15) ** 2, () => ri(3, 15) ** 2 + ri(2, 5)], ['Primzahlen', isPrime, () => { let n; do n = ri(11, 97); while (!isPrime(n)); return n; }, () => { let n; do n = ri(4, 49) * 2 + 1; while (isPrime(n)); return n; }], ['durch 7 teilbar', n => n % 7 === 0, () => ri(3, 14) * 7, () => ri(3, 14) * 7 + ri(1, 3)]];
+    const [name, , good, bad] = pick(rules);
+    const s = new Set(); while (s.size < 3) s.add(good());
+    let odd; do odd = bad(); while (s.has(odd));
+    const opts = shuffle([...s, odd]);
+    return { diff: d * 3, html: `<div class="fq-q"><span class="small muted">Welche Zahl passt nicht dazu?</span></div>`, opts: opts.map(x => ({ k: String(x), l: fmt(x) })), ans: String(odd), sol: `${fmt(odd)} · die anderen sind ${name}` };
+  }
+  // Analogien: a → f(a)
+  const fs = t === 'analog' ? [[x => x * 2, 'verdoppeln'], [x => x + 5, '+5'], [x => x * 10, '×10'], [x => x * x, 'hoch 2']] : [[x => x * 2 + 1, '×2 + 1'], [x => x * 3 - 1, '×3 − 1'], [x => x * x - 1, 'hoch 2, dann −1'], [x => (x + 1) * (x + 1), '+1, dann hoch 2']];
+  const [f, w] = pick(fs); const xs = shuffle([2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3);
+  const ans2 = f(xs[2]);
+  return { diff: d * 3, html: `<div class="fq-q"><span class="small muted">Nach welcher Regel? Ergänze.</span><div class="gm-ana"><span>${xs[0]} → ${fmt(f(xs[0]))}</span><span>${xs[1]} → ${fmt(f(xs[1]))}</span><span>${xs[2]} → <b>?</b></span></div></div>`, opts: numOpts(ans2, 3), ans: String(ans2), sol: `${fmt(ans2)} · Regel: ${w}` };
+}
+const GEN = { cap: genCap, shape: genShape, math: genMath, think: genThink };
+
+// ---------- Ablauf ----------
+let G = null, viewEl = null, sub = 'home', cur = 'cap', timer = null, advT = null;
+const stopTimers = () => { clearInterval(timer); timer = null; clearTimeout(advT); advT = null; };
+const draw = () => { if (viewEl?.isConnected) render(viewEl); };
+
+async function start(game, mode) {
+  stopTimers();
+  const M = GAMES[game].modes[mode], o = opt();
+  if (M.daily && S().daily.think?.date === today()) { toast('Den Denk-Test von heute hast du schon gemacht'); return; }
+  if (game === 'shape') { try { await loadShapes(); } catch { toast('Umrisse konnten nicht geladen werden'); return; } }
+  R = M.daily ? rngOf(hashStr('think' + today())) : Math.random;
+  G = { game, mode, M, o: { ...o }, i: 0, score: 0, total: 0, lives: M.lives || 0, streak: 0, xp: 0, xp0: xpOf('games'), misses: [], pts: 0, max: 0, start: Date.now(), end: M.time ? Date.now() + M.time * 1000 : 0 };
+  // Länder ohne direkte Wiederholung
+  if (game === 'cap' || game === 'shape') {
+    const pool = shuffle(STATES.filter(f => inRegion(f, o.region) && (game !== 'shape' || SHAPES[f[0]])));
+    if (pool.length < 4) { toast('Zu wenige Länder in dieser Auswahl'); G = null; return; }
+    let j = 0; G.next = () => { if (j >= pool.length) { shuffle(pool); j = 0; } return pool[j++]; };
+  }
+  if (M.daily) { const D = [1, 1, 1, 2, 2, 2, 2, 3, 3, 3]; G.dl = D; }
+  sub = 'play'; nextQ(true);
+  if (M.time) timer = setInterval(() => {
+    if (!viewEl?.isConnected || sub !== 'play') { stopTimers(); return; }
+    const left = Math.max(0, G.end - Date.now()), t = viewEl.querySelector('.fq-time-t');
+    if (t) t.textContent = `${Math.ceil(left / 1000)} s`;
+    if (!left) finish();
+  }, 200);
+}
+function nextQ(first) {
+  if (!first) G.i++;
+  if (G.M.n && G.i >= G.M.n) { finish(); return; }
+  G.q = G.game === 'think' && G.dl ? genThink(G, G.dl[G.i]) : GEN[G.game](G);
+  G.q.d = G.dl ? G.dl[G.i] : 1;
+  G.answered = false; G.typed = ''; G.qAt = Date.now();
+  draw();
+}
+function answer(ok, chosen, label = chosen) {
+  if (!G || G.answered || sub !== 'play') return;
+  G.answered = true; G.at = Date.now(); G.total++;
+  if (G.dl) { G.max += G.q.d; if (ok) G.pts += G.q.d; }
+  if (ok) { G.score++; G.streak++; G.lx = answerXp(G.q.diff || 0, G.streak); G.xp += G.lx; addXp('games', G.lx); }
+  else { G.streak = 0; G.misses.push({ sol: G.q.sol, chosen: label }); if (G.M.lives) G.lives--; }
+  save({ touch: false });
+  const el = viewEl;
+  el.querySelectorAll('[data-ga]').forEach(b => { b.disabled = true; const k = b.dataset.ga; b.classList.add(k === G.q.ans ? 'right' : k === chosen ? 'wrong' : 'dim'); });
+  const inp = el.querySelector('[data-ginp]'); if (inp) inp.classList.add(ok ? 'right' : 'wrong');
+  const fb = el.querySelector('.fq-fb');
+  if (fb) fb.innerHTML = ok ? `<b class="up">Richtig!</b> <span class="lv-plus">+${G.lx} XP</span>${G.streak >= 3 ? ` · ${G.streak} in Folge` : ''}${G.game === 'think' ? `<div class="small muted">${esc(G.q.sol.split(' · ')[1] || '')}</div>` : ''}`
+    : `<b class="down">Leider falsch.</b> Richtig: <b>${esc(G.q.sol)}</b><div class="small muted fq-tap">Tippen zum Weitermachen</div>`;
+  const sc = el.querySelector('.fq-score b'); if (sc) sc.textContent = G.score;
+  if (G.M.lives) { const h = el.querySelector('.fq-lives'); if (h) h.innerHTML = livesHtml(); }
+  if (!ok) try { navigator.vibrate?.(30); } catch { /* */ }
+  const over = G.M.lives && G.lives <= 0;
+  G.go = () => { clearTimeout(advT); advT = null; G.go = null; if (sub !== 'play' || !viewEl?.isConnected) return; if (over) finish(); else nextQ(); };
+  const fast = G.M.time ? 330 : G.game === 'think' && ok ? 1300 : 650;
+  advT = setTimeout(() => G?.go?.(), ok ? fast : (G.M.time ? 1300 : 2800));
+}
+const bestKey = g => `${g.game}:${g.mode}:${GAMES[g.game].region ? g.o.region : ''}:${GAMES[g.game].levels ? g.o.level : ''}`;
+function finish() {
+  stopTimers(); R = Math.random;
+  const b = S().best, key = bestKey(G), old = b[key], val = G.M.n ? G.score : G.score;
+  G.newBest = G.total > 0 && (!old || val > old.v); G.prevBest = old;
+  if (G.newBest && !G.M.daily) b[key] = { v: val, n: G.total, d: Date.now() };
+  let bonus = 0;
+  if (G.M.n && G.total >= 10 && G.score === G.total) bonus += 40;
+  if (G.M.daily) {
+    G.dscore = Math.round(G.pts / Math.max(1, G.max) * 100);
+    G.secs = Math.round((Date.now() - G.start) / 1000);
+    S().daily.think = { date: today(), done: 1, s: G.score, n: G.total, score: G.dscore, secs: G.secs };
+    markDay('think'); bonus += 30 + Math.min(7, dayStreak()) * 5;
+  }
+  if (bonus) { G.xp += bonus; addXp('games', bonus); }
+  sub = 'done'; save({ touch: false }); draw();
+}
+const livesHtml = () => Array.from({ length: G.M.lives }, (_, i) => `<span class="${i < G.lives ? 'on' : ''}">${icon('heart', 18)}</span>`).join('');
+const timeBar = () => { const left = Math.max(0, G.end - Date.now()); return `<div class="fq-time"><i class="drain" style="--from:${left / (G.M.time * 1000)};animation-duration:${left}ms"></i></div>`; };
+const KEYPAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'];
+
+function playHtml() {
+  const q = G.q, M = G.M;
+  const head = `<div class="fq-top"><button class="icon-btn" data-gquit aria-label="Beenden">${icon('x', 20)}</button>
+    <div class="grow">${M.time ? timeBar() : M.lives ? `<div class="fq-lives">${livesHtml()}</div>` : `<div class="fq-prog"><i style="width:${G.i / M.n * 100}%"></i></div>`}</div>
+    <span class="fq-score small">${M.time ? `<span class="fq-time-t">${Math.ceil(Math.max(0, G.end - Date.now()) / 1000)} s</span> · ` : M.n ? `${G.i + 1}/${M.n} · ` : ''}<b>${G.score}</b> ${icon('check', 14)}</span></div>`;
+  let body;
+  if (q.type === 'num') body = `<div class="gm-pad">${KEYPAD.map(k => `<button type="button" data-gk="${k}" class="${k === 'ok' ? 'ok' : k === 'del' ? 'del' : ''}" aria-label="${k === 'del' ? 'Löschen' : k === 'ok' ? 'Prüfen' : k}">${k === 'del' ? icon('left', 20) : k === 'ok' ? icon('check', 22) : k}</button>`).join('')}</div>
+      <button type="button" class="btn plain sm gm-skip" data-gskip>Weiß nicht</button>`;
+  else if (q.type === 'text') body = `<form class="fq-type" data-gtype><input id="gm-in" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Hauptstadt eintippen">
+      <div class="row nowrap" style="gap:8px"><button type="button" class="btn plain" data-gskip>Weiß nicht</button><button type="button" class="btn plain" data-ghint>Tipp</button><button class="btn" style="flex:1">Prüfen</button></div></form>`;
+  else body = `<div class="fq-grid">${q.opts.map(x => `<button type="button" class="fq-opt" data-ga="${esc(x.k)}">${x.l}</button>`).join('')}</div>`;
+  return `<div class="fq-play gm-play ${G.answered ? '' : 'q-new'}">${head}${q.html}${body}<div class="fq-fb small" aria-live="polite"></div>
+    <p class="small muted fq-mode-l">${GAMES[G.game].t} · ${M.t}${GAMES[G.game].region ? ` · ${REGIONS[G.o.region]}` : ''}${GAMES[G.game].levels && !M.daily ? ` · ${GAMES[G.game].levels[G.o.level - 1]}` : ''}</p></div>`;
+}
+function doneHtml() {
+  const M = G.M, gm = GAMES[G.game];
+  const headline = M.daily ? `Denk-Score ${G.dscore}` : M.n ? `${G.score} von ${G.total}` : `${G.score} richtig`;
+  const pct = G.total ? Math.round(G.score / G.total * 100) : 0;
+  const verdict = M.daily ? `${G.score} von ${G.total} richtig in ${Math.floor(G.secs / 60)}:${String(G.secs % 60).padStart(2, '0')} min · morgen gibt es neue Aufgaben`
+    : G.newBest ? 'Neuer Bestwert!' : G.prevBest ? `Dein Bestwert: ${G.prevBest.v}` : pct === 100 ? 'Perfekt!' : '';
+  const miss = G.misses.slice(0, 12);
+  return `<div class="fq-done card"><div class="fq-trophy ${G.newBest || M.daily ? 'best' : ''}">${icon(G.newBest ? 'star' : gm.ico, 30)}</div>
+      <h1>${headline}</h1><p class="muted" style="margin:4px 0 0">${gm.t} · ${M.t}${G.total && !M.daily ? ` · ${pct}\u00a0% richtig` : ''}</p>
+      ${verdict ? `<p class="fq-verdict ${G.newBest ? 'up' : ''}">${verdict}</p>` : ''}
+      ${M.daily ? '<p class="small muted" style="margin:6px 0 0">Der Denk-Score (0–100) misst nur diese Aufgaben, schwere zählen mehr. Er ist kein IQ-Wert.</p>' : ''}
+      ${levelGain('games', G.xp, G.xp0)}
+      <div class="row" style="gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap">
+        ${M.daily ? '' : `<button class="btn" data-gagain>${icon('refresh', 16)} Nochmal</button>`}
+        <button class="btn plain" data-ghome>Zu den Spielen</button></div></div>
+    ${miss.length ? `<section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('repeat', 'pink')}Lösungen</h2></div>
+      <ul class="gm-miss">${miss.map(x => `<li><b>${esc(x.sol)}</b>${x.chosen ? `<span class="small muted">Deine Antwort: ${esc(x.chosen)}</span>` : ''}</li>`).join('')}</ul></section>` : ''}`;
+}
+
+// ---------- Wortjagd: tägliches Wort mit 5 Buchstaben, 6 Versuche ----------
+let W = null; // { word, guesses, cur, done, win, daily, hint }
+const wordOfDay = (k = today()) => { const n = WORDS.length, i = dayIdx(k); const r = rngOf(hashStr('wortjagd' + Math.floor(i / n))); const order = WORDS.map((_, j) => j); for (let j = n - 1; j > 0; j--) { const x = Math.floor(r() * (j + 1)); [order[j], order[x]] = [order[x], order[j]]; } return WORDS[order[((i % n) + n) % n]]; };
+function wordStart(daily) {
+  if (daily) {
+    const d = S().daily.word;
+    const same = d?.date === today();
+    W = { word: wordOfDay(), guesses: same ? d.guesses.slice() : [], cur: '', done: same && d.done, win: same && d.win, daily: true, hints: same ? (d.hints || []) : [] };
+  } else W = { word: WORDS[Math.floor(Math.random() * WORDS.length)], guesses: [], cur: '', done: false, win: false, daily: false, hints: [] };
+  sub = 'word'; draw();
+}
+function score(guess, word) {
+  const g = [...guess], w = [...word], res = Array(5).fill('x'), left = {};
+  g.forEach((c, i) => { if (c === w[i]) res[i] = 'g'; else left[w[i]] = (left[w[i]] || 0) + 1; });
+  g.forEach((c, i) => { if (res[i] !== 'g' && left[c]) { res[i] = 'y'; left[c]--; } });
+  return res;
+}
+function wordSave() {
+  if (!W.daily) return;
+  S().daily.word = { date: today(), guesses: W.guesses, done: W.done, win: W.win, hints: W.hints };
+  save({ touch: false });
+}
+function wordSubmit() {
+  if (W.done) return;
+  if ([...W.cur].length !== 5) { shake('Das Wort braucht 5 Buchstaben'); return; }
+  if (W.guesses.includes(W.cur)) { shake('Das Wort hattest du schon'); return; }
+  W.guesses.push(W.cur); W.cur = ''; W.flip = W.guesses.length - 1;
+  const last = W.guesses[W.guesses.length - 1];
+  if (last === W.word) { W.done = true; W.win = true; }
+  else if (W.guesses.length >= 6) W.done = true;
+  if (W.done) {
+    const n = W.guesses.length;
+    W.xp0 = xpOf('games');
+    W.gain = W.win ? Math.max(15, 70 - (n - 1) * 10 - W.hints.length * 10) + (W.daily ? 20 + Math.min(7, dayStreak()) * 5 : 0) : 5;
+    if (W.daily) markDay('word');
+    addXp('games', W.gain);
+    if (W.daily) { const st = (S().wstat ||= { played: 0, won: 0, dist: [0, 0, 0, 0, 0, 0] }); st.played++; if (W.win) { st.won++; st.dist[n - 1]++; } }
+  }
+  wordSave(); draw(); W.flip = -1;
+}
+function shake(msg) {
+  const row = viewEl?.querySelector('.wj-row.cur'); if (row) { row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake'); }
+  toast(msg);
+}
+function wordKey(k) {
+  if (!W || W.done) return;
+  if (k === 'enter') return wordSubmit();
+  if (k === 'del') W.cur = [...W.cur].slice(0, -1).join('');
+  else if ([...W.cur].length < 5) W.cur += k;
+  // nur die aktuelle Zeile neu zeichnen (flüssig)
+  const row = viewEl?.querySelector('.wj-row.cur');
+  if (row) [...row.children].forEach((c, i) => { const ch = [...W.cur][i] || ''; c.textContent = ch; c.classList.toggle('on', !!ch); });
+  else draw();
+}
+function wordHint() {
+  if (!W || W.done) return;
+  const known = new Set(W.hints);
+  W.guesses.forEach(g => score(g, W.word).forEach((r, i) => { if (r === 'g') known.add(i); }));
+  const free = [0, 1, 2, 3, 4].filter(i => !known.has(i));
+  if (!free.length || W.hints.length >= 2) { toast(W.hints.length >= 2 ? 'Mehr als 2 Tipps gibt es nicht' : 'Du kennst schon alle Buchstaben'); return; }
+  const i = free[Math.floor(Math.random() * free.length)];
+  W.hints.push(i); wordSave(); draw();
+}
+function wordHtml() {
+  const rows = [];
+  for (let r = 0; r < 6; r++) {
+    const g = W.guesses[r];
+    if (g) { const sc = score(g, W.word); rows.push(`<div class="wj-row done${r === W.flip ? ' flip' : ''}">${[...g].map((c, i) => `<span class="wj-c ${sc[i]}" style="--i:${i}">${c}</span>`).join('')}</div>`); }
+    else if (r === W.guesses.length && !W.done) rows.push(`<div class="wj-row cur">${[0, 1, 2, 3, 4].map(i => `<span class="wj-c ${[...W.cur][i] ? 'on' : ''}">${[...W.cur][i] || ''}</span>`).join('')}</div>`);
+    else rows.push(`<div class="wj-row">${'<span class="wj-c"></span>'.repeat(5)}</div>`);
+  }
+  // Tastenfarben: bester bekannter Stand je Buchstabe
+  const st = {};
+  const rank = { x: 0, y: 1, g: 2 };
+  W.guesses.forEach(g => score(g, W.word).forEach((r, i) => { const c = [...g][i]; if (!st[c] || rank[r] > rank[st[c]]) st[c] = r; }));
+  const KB = ['QWERTZUIOPÜ', 'ASDFGHJKLÖÄ', '+YXCVBNM-'];
+  const kb = KB.map(row => `<div class="wj-kr">${[...row].map(c => c === '+' ? `<button type="button" class="wj-k wide" data-wk="enter">Prüfen</button>` : c === '-' ? `<button type="button" class="wj-k wide" data-wk="del" aria-label="Löschen">${icon('left', 18)}</button>` : `<button type="button" class="wj-k ${st[c] || ''}" data-wk="${c}">${c}</button>`).join('')}</div>`).join('');
+  const n = W.guesses.length;
+  const hintTxt = W.hints.length ? `<p class="small muted wj-hints">Tipp: ${W.hints.map(i => `${i + 1}. Buchstabe ist <b>${[...W.word][i]}</b>`).join(', ')}</p>` : '';
+  const st2 = S().wstat;
+  const end = W.done ? `<div class="card wj-end"><b class="${W.win ? 'up' : 'down'}">${W.win ? ['Wahnsinn!', 'Stark!', 'Sehr gut!', 'Gut gemacht!', 'Geschafft!', 'Knapp!'][n - 1] : 'Diesmal nicht.'}</b>
+      <p class="small" style="margin:4px 0 8px">Das Wort war <b>${esc(W.word)}</b>${W.win ? ` · ${n} von 6 Versuchen` : ''}.</p>
+      ${W.gain != null ? levelGain('games', W.gain, W.xp0 ?? xpOf('games')) : ''}
+      ${W.daily && st2 ? `<p class="small muted" style="margin:8px 0 0">${st2.played} gespielt · ${Math.round(st2.won / st2.played * 100)}\u00a0% gelöst · morgen gibt es ein neues Wort</p>` : ''}
+      <div class="row" style="gap:8px;justify-content:center;margin-top:10px"><button class="btn" data-wfree>${icon('shuffle', 16)} Freies Spiel</button><button class="btn plain" data-ghome>Zu den Spielen</button></div></div>` : '';
+  return `<div class="gm-sub"><div class="page-head"><div><button class="btn plain sm fq-back" data-ghome>${icon('left', 16)} Spiele</button><h1>Wortjagd</h1>
+      <p class="sub">${W.daily ? 'Wort des Tages' : 'Freies Spiel'} · 5 Buchstaben, 6 Versuche</p></div>
+      ${W.done ? '' : `<button class="btn ghost sm" data-whint>${icon('eye', 15)} Tipp</button>`}</div>
+    <div class="wj-grid">${rows.join('')}</div>${hintTxt}
+    ${end || `<div class="wj-kb">${kb}</div><p class="small muted wj-legend"><i class="g"></i>richtig <i class="y"></i>kommt vor <i class="x"></i>nicht drin</p>`}</div>`;
+}
+
+// ---------- Zielzahl: aus 6 Zahlen mit + − × ÷ die Zielzahl bauen ----------
+let Z = null; // { target, nums:[{v,used}], hist, sel, op, done, win, sol, daily, best }
+function makeTarget(r) {
+  for (let tries = 0; tries < 400; tries++) {
+    const big = [25, 50, 75, 100], small = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const nb = r() < 0.5 ? 1 : 2, nums = [];
+    const bp = big.slice(); for (let i = 0; i < nb; i++) nums.push(bp.splice(Math.floor(r() * bp.length), 1)[0]);
+    while (nums.length < 6) nums.push(small[Math.floor(r() * small.length)]);
+    // Lösung durch zufällige Rechenschritte erzeugen
+    let pool = nums.map(v => ({ v, e: String(v) })); const steps = 3 + Math.floor(r() * 2); const parts = [];
+    for (let s = 0; s < steps && pool.length > 1; s++) {
+      const i = Math.floor(r() * pool.length); const a = pool.splice(i, 1)[0];
+      const j = Math.floor(r() * pool.length); const b = pool.splice(j, 1)[0];
+      const ops = ['+', '×', '−', '÷'].filter(o => (o !== '−' || a.v > b.v) && (o !== '÷' || (b.v > 1 && a.v % b.v === 0)) && (o !== '×' || (a.v > 1 && b.v > 1)));
+      const o = ops[Math.floor(r() * ops.length)];
+      const v = o === '+' ? a.v + b.v : o === '−' ? a.v - b.v : o === '×' ? a.v * b.v : a.v / b.v;
+      parts.push(`${fmt(a.v)} ${o} ${fmt(b.v)} = ${fmt(v)}`);
+      pool.push({ v, e: '' });
+      if (s === steps - 1 || pool.length === 1) {
+        if (v >= 101 && v <= 999 && !nums.includes(v)) return { target: v, nums: nums.sort((x, y) => x - y), sol: parts };
+      }
+    }
+  }
+  return { target: 100, nums: [100, 1, 2, 3, 4, 5], sol: ['100 = 100'] };
+}
+function targetStart(daily) {
+  const p = makeTarget(daily ? rngOf(hashStr('zielzahl' + today())) : Math.random);
+  const d = S().daily.target, same = daily && d?.date === today();
+  Z = { ...p, nums: p.nums.map(v => ({ v, used: false })), hist: [], sel: null, op: null, done: same && d.done, win: same && d.win, gaveUp: same && d.gaveUp, daily, best: same ? d.best : null };
+  sub = 'target'; draw();
+}
+function targetSave() {
+  if (!Z.daily) return;
+  S().daily.target = { date: today(), done: Z.done, win: Z.win, gaveUp: Z.gaveUp, best: Z.best };
+  save({ touch: false });
+}
+function closest() { let b = null; Z.nums.forEach(n => { if (!n.used && (b == null || Math.abs(n.v - Z.target) < Math.abs(b - Z.target))) b = n.v; }); return b; }
+function targetTap(i) {
+  if (Z.done) return;
+  const n = Z.nums[i]; if (!n || n.used) return;
+  if (Z.sel == null || Z.op == null) { Z.sel = Z.sel === i ? null : i; drawZ(); return; }
+  if (i === Z.sel) { Z.sel = null; Z.op = null; drawZ(); return; }
+  const a = Z.nums[Z.sel].v, b = n.v, o = Z.op;
+  let v = o === '+' ? a + b : o === '−' ? a - b : o === '×' ? a * b : a / b;
+  if (o === '−' && v <= 0) { toast('Nur positive Ergebnisse'); return; }
+  if (o === '÷' && !Number.isInteger(v)) { toast('Geht nicht glatt auf'); return; }
+  Z.hist.push({ nums: Z.nums.map(x => ({ ...x })), txt: `${fmt(a)} ${o} ${fmt(b)} = ${fmt(v)}` });
+  Z.nums[Z.sel] = { v: 0, used: true }; Z.nums[i] = { v, used: false, fresh: true };
+  Z.sel = i; Z.op = null;
+  const c = closest(); if (Z.best == null || Math.abs(c - Z.target) < Math.abs(Z.best - Z.target)) Z.best = c;
+  if (v === Z.target) {
+    Z.done = true; Z.win = true; Z.sel = null; Z.xp0 = xpOf('games');
+    Z.gain = 40 + (Z.daily ? 20 + Math.min(7, dayStreak()) * 5 : 0);
+    if (Z.daily) markDay('target');
+    addXp('games', Z.gain); targetSave(); draw(); return;
+  }
+  targetSave(); drawZ();
+}
+function drawZ() {
+  const box = viewEl?.querySelector('[data-zbox]');
+  if (box) box.outerHTML = zBoxHtml(); else draw();
+}
+const zBoxHtml = () => `<div data-zbox><div class="zz-nums">${Z.nums.map((n, i) => `<button type="button" class="zz-n ${n.used ? 'used' : ''} ${Z.sel === i ? 'sel' : ''} ${n.fresh ? 'fresh' : ''}" data-zn="${i}" ${n.used ? 'disabled aria-hidden="true"' : ''}>${n.used ? '' : fmt(n.v)}</button>`).join('')}</div>
+    <div class="zz-ops">${['+', '−', '×', '÷'].map(o => `<button type="button" class="zz-op ${Z.op === o ? 'on' : ''}" data-zop="${o}" ${Z.sel == null || Z.done ? 'disabled' : ''}>${o}</button>`).join('')}</div>
+    <div class="zz-hist small muted">${Z.hist.map(h => `<span>${esc(h.txt)}</span>`).join('') || 'Tippe eine Zahl, dann ein Rechenzeichen, dann die zweite Zahl.'}</div></div>`;
+function targetHtml() {
+  const end = Z.done ? `<div class="card wj-end"><b class="${Z.win ? 'up' : 'down'}">${Z.win ? 'Zielzahl erreicht!' : 'Aufgelöst'}</b>
+      ${Z.win ? '' : `<p class="small" style="margin:4px 0 0">Dein bestes Ergebnis: <b>${Z.best != null ? fmt(Z.best) : '–'}</b>${Z.best != null ? ` (${fmt(Math.abs(Z.best - Z.target))} daneben)` : ''}</p>`}
+      <p class="small muted" style="margin:6px 0 8px">Ein möglicher Weg: ${Z.sol.map(esc).join(' · ')}</p>
+      ${Z.gain != null ? levelGain('games', Z.gain, Z.xp0 ?? xpOf('games')) : ''}
+      <div class="row" style="gap:8px;justify-content:center;margin-top:10px"><button class="btn" data-zfree>${icon('shuffle', 16)} Neues Rätsel</button><button class="btn plain" data-ghome>Zu den Spielen</button></div></div>` : '';
+  return `<div class="gm-sub"><div class="page-head"><div><button class="btn plain sm fq-back" data-ghome>${icon('left', 16)} Spiele</button><h1>Zielzahl</h1>
+      <p class="sub">${Z.daily ? 'Rätsel des Tages' : 'Freies Spiel'} · nicht jede Zahl muss benutzt werden</p></div></div>
+    <div class="zz-target"><span class="small muted">Ziel</span><b>${fmt(Z.target)}</b>${Z.best != null && !Z.win ? `<span class="small muted">beste: ${fmt(Z.best)}</span>` : ''}</div>
+    ${end || `${zBoxHtml()}<div class="row" style="gap:8px;justify-content:center;margin-top:12px"><button class="btn ghost sm" data-zundo>${icon('left', 15)} Zurück</button><button class="btn ghost sm" data-zreset>${icon('refresh', 15)} Neu anfangen</button><button class="btn plain sm" data-zgive>Auflösen</button></div>`}</div>`;
+}
+
+// ---------- Übersicht ----------
+function dailyCard(kind) {
+  const d = S().daily[kind], k = today(), done = d?.date === k && d.done;
+  const C = {
+    word: ['Wortjagd', 'edit', 'green', done ? (d.win ? `Gelöst in ${d.guesses.length} Versuchen` : 'Heute nicht gelöst') : d?.date === k && d.guesses?.length ? `${d.guesses.length} von 6 Versuchen` : 'Finde das Wort des Tages'],
+    target: ['Zielzahl', 'target', 'amber', done ? (d.win ? 'Zielzahl erreicht' : 'Aufgelöst') : 'Rechne dich zur Zielzahl'],
+    think: ['Denk-Test', 'sparkle', 'violet', done ? `Denk-Score ${d.score} · ${d.s}/${d.n} richtig` : '10 Aufgaben, jeden Tag neu'],
+  }[kind];
+  return `<button type="button" class="gm-day ${done ? 'done' : ''}" data-gday="${kind}">${badge(C[1], C[2])}<div class="grow"><b>${C[0]}</b><span class="small muted">${esc(C[3])}</span></div>${done ? `<span class="gm-ok">${icon('check', 16)}</span>` : `<span class="gm-go">${icon('right', 16)}</span>`}</button>`;
+}
+function homeHtml() {
+  const st = dayStreak(), open = dailyOpen(), qd = state.quiz?.daily?.date === today();
+  const tile = (k, href) => { const g = GAMES[k]; const b = Object.entries(S().best).filter(([x]) => x.startsWith(k + ':')).reduce((m, [, v]) => Math.max(m, v.v), 0);
+    return `<button type="button" class="fq-mode" ${href ? `data-ghref="${href}"` : `data-gopen="${k}"`}>${badge(g.ico, g.tone)}<b>${g.t}</b><span class="small muted">${g.d}</span>${b ? `<span class="fq-best small">Bestwert ${b}</span>` : ''}</button>`; };
+  return `<div class="page-head"><div><h1>Spiele</h1><p class="sub">${open ? `${open} Tagesrätsel offen` : 'Alle Tagesrätsel gelöst'}${st ? ` · ${icon('flame', 13)} ${st} ${st === 1 ? 'Tag' : 'Tage'} in Folge` : ''}</p></div></div>
+    ${levelCard('games')}
+    <div class="group-label">Heute</div>
+    <div class="gm-days">${dailyCard('word')}${dailyCard('target')}${dailyCard('think')}
+      <a class="gm-day ${qd ? 'done' : ''}" href="#/quiz">${badge('grad', 'blue')}<div class="grow"><b>Tagesquiz</b><span class="small muted">${qd ? 'Heute erledigt' : '5 Fragen Allgemeinwissen'}</span></div>${qd ? `<span class="gm-ok">${icon('check', 16)}</span>` : `<span class="gm-go">${icon('right', 16)}</span>`}</a></div>
+    <div class="group-label">Wissen</div>
+    <div class="fq-modes" style="margin-top:0">${tile('cap')}${tile('shape')}
+      <button type="button" class="fq-mode" data-ghref="#/flags">${badge('flag', 'pink')}<b>Flaggen</b><span class="small muted">6 Spielmodi</span></button>
+      <button type="button" class="fq-mode" data-ghref="#/quiz">${badge('grad', 'blue')}<b>Allgemeinwissen</b><span class="small muted">Quiz & Schätzfragen</span></button></div>
+    <div class="group-label">Kopf & Zahlen</div>
+    <div class="fq-modes" style="margin-top:0">${tile('math')}${tile('think')}
+      <button type="button" class="fq-mode" data-wfree>${badge('edit', 'green')}<b>Wortjagd frei</b><span class="small muted">Beliebig viele Wörter</span></button>
+      <button type="button" class="fq-mode" data-zfree>${badge('target', 'amber')}<b>Zielzahl frei</b><span class="small muted">Neues Rätsel</span></button></div>
+    <p class="small muted" style="margin:14px 2px 0">Jedes Spiel bringt XP für dein Spiele-Level. Tagesrätsel geben Extra-XP, mehr noch mit Serie. Länderumrisse: Natural Earth (gemeinfrei).</p>`;
+}
+function setupHtml() {
+  const g = GAMES[cur], o = opt();
+  const best = m => { const b = S().best[bestKey({ game: cur, mode: m, o })]; return b ? `Bestwert ${b.v}${GAMES[cur].modes[m].n ? `/${b.n}` : ''}` : ''; };
+  return `<div class="gm-sub"><div class="page-head"><div><button class="btn plain sm fq-back" data-ghome>${icon('left', 16)} Spiele</button><h1>${g.t}</h1></div></div>
+    ${g.region ? `<div class="md-chips fq-regions">${Object.entries(REGIONS).map(([k, l]) => `<button type="button" class="chip ${o.region === k ? 'on' : ''}" data-greg="${k}">${l}</button>`).join('')}</div>` : ''}
+    ${g.levels ? `<div class="seg" style="margin:4px 0 6px">${g.levels.map((l, i) => `<button data-glvl="${i + 1}" class="${o.level === i + 1 ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
+    <div class="fq-modes">${Object.entries(g.modes).map(([k, m]) => { const dd = m.daily && S().daily.think?.date === today();
+      return `<button type="button" class="fq-mode ${dd ? 'dis' : ''}" data-gmode="${k}">${badge(m.daily ? 'calendar' : m.time ? 'clock' : m.lives ? 'heart' : g.ico, m.daily ? 'violet' : m.time ? 'pink' : m.lives ? 'green' : g.tone)}<b>${m.t}</b><span class="small muted">${m.d}</span>${dd ? `<span class="fq-best small">Heute: ${S().daily.think.score}</span>` : best(k) ? `<span class="fq-best small">${best(k)}</span>` : ''}</button>`; }).join('')}</div>
+    ${cur === 'think' ? '<p class="small muted" style="margin:12px 2px 0">Zahlen- und Buchstabenreihen, Regeln erkennen und „Was passt nicht?“, wie in IQ-Tests. Der Denk-Score ist ein Spielwert, kein echter IQ.</p>' : ''}
+    ${cur === 'math' ? '<p class="small muted" style="margin:12px 2px 0">Tippe die Lösung über das Zahlenfeld. Richtig wird sofort erkannt.</p>' : ''}</div>`;
+}
+
+export function render(el) {
+  viewEl = el; S();
+  if (sub === 'play' && !G) sub = 'home';
+  if (sub === 'word' && !W) sub = 'home';
+  if (sub === 'target' && !Z) sub = 'home';
+  document.documentElement.classList.toggle('fq-playing', sub === 'play' || sub === 'word' || sub === 'target');
+  el.innerHTML = sub === 'play' ? playHtml() : sub === 'done' ? doneHtml() : sub === 'setup' ? setupHtml() : sub === 'word' ? wordHtml() : sub === 'target' ? targetHtml() : homeHtml();
+  bind(el);
+  if (sub === 'play' && G?.q.type === 'text') el.querySelector('#gm-in')?.focus({ preventScroll: true });
+}
+
+function typeNum(k) {
+  if (!G || G.answered || G.q.type !== 'num') return;
+  const inp = viewEl?.querySelector('[data-ginp]');
+  if (k === 'del') G.typed = G.typed.slice(0, -1);
+  else if (k === 'ok') { if (G.typed) answer(G.typed === G.q.ans, G.typed); return; }
+  else if (G.typed.length < 7) G.typed += k;
+  if (inp) inp.textContent = G.typed || '?';
+  if (G.typed === G.q.ans) answer(true, G.typed);
+  else if (G.typed.length >= G.q.ans.length + 1) { /* zu lang: mit OK prüfen */ }
+}
+
+function bind(el) {
+  if (el.dataset.bound) return;
+  el.dataset.bound = '1';
+  const setOpt = p => { S().opt = { ...opt(), ...p }; save({ touch: false }); draw(); };
+  on(el, 'click', '[data-ghome]', () => { stopTimers(); sub = 'home'; draw(); window.scrollTo(0, 0); });
+  on(el, 'click', '[data-gopen]', (e, t) => { cur = t.dataset.gopen; sub = 'setup'; draw(); window.scrollTo(0, 0); if (cur === 'shape') loadShapes().catch(() => {}); });
+  on(el, 'click', '[data-ghref]', (e, t) => { location.hash = t.dataset.ghref; });
+  on(el, 'click', '[data-greg]', (e, t) => setOpt({ region: t.dataset.greg }));
+  on(el, 'click', '[data-glvl]', (e, t) => setOpt({ level: Number(t.dataset.glvl) }));
+  on(el, 'click', '[data-gmode]', (e, t) => { start(cur, t.dataset.gmode); window.scrollTo(0, 0); });
+  on(el, 'click', '[data-gday]', (e, t) => { const k = t.dataset.gday; window.scrollTo(0, 0); if (k === 'word') wordStart(true); else if (k === 'target') targetStart(true); else { cur = 'think'; if (S().daily.think?.date === today()) { sub = 'setup'; draw(); } else start('think', 'daily'); } });
+  on(el, 'click', '[data-ga]', (e, t) => { if (G && !G.answered) answer(t.dataset.ga === G.q.ans, t.dataset.ga, t.textContent.trim()); });
+  on(el, 'click', '[data-gk]', (e, t) => typeNum(t.dataset.gk));
+  on(el, 'click', '[data-gskip]', () => { if (!G || G.answered) return; answer(false, G.typed || el.querySelector('#gm-in')?.value.trim() || ''); });
+  on(el, 'click', '[data-ghint]', () => { if (!G || G.answered) return; const n = G.q.sol, fb = el.querySelector('.fq-fb'); if (fb) fb.innerHTML = `Tipp: beginnt mit <b>${esc(n[0])}</b>, ${n.replace(/[^A-Za-zÄÖÜäöüßéèáíóúãõâêôç]/g, '').length} Buchstaben`; });
+  on(el, 'click', '[data-gquit]', () => { if (G && G.total && sub === 'play' && !G.M.daily) finish(); else if (G?.M.daily && G.total) finish(); else { stopTimers(); sub = cur ? 'setup' : 'home'; draw(); } });
+  on(el, 'click', '[data-gagain]', () => start(G.game, G.mode));
+  el.addEventListener('click', e => { if (sub === 'play' && G?.answered && G.go && !e.target.closest('[data-gquit]') && Date.now() - (G.at || 0) > 250) G.go(); });
+  el.addEventListener('submit', e => {
+    if (!e.target.matches('[data-gtype]')) return;
+    e.preventDefault(); if (!G || G.answered) return;
+    const inp = el.querySelector('#gm-in'), v = inp?.value || ''; if (!v.trim()) return;
+    const ok = G.q.check(v); inp.classList.add(ok ? 'right' : 'wrong'); inp.readOnly = true; answer(ok, v.trim());
+  });
+  // Wortjagd
+  on(el, 'click', '[data-wk]', (e, t) => wordKey(t.dataset.wk));
+  on(el, 'click', '[data-whint]', () => wordHint());
+  on(el, 'click', '[data-wfree]', () => { wordStart(false); window.scrollTo(0, 0); });
+  // Zielzahl
+  on(el, 'click', '[data-zn]', (e, t) => targetTap(Number(t.dataset.zn)));
+  on(el, 'click', '[data-zop]', (e, t) => { if (Z.sel == null) return; Z.op = Z.op === t.dataset.zop ? null : t.dataset.zop; drawZ(); });
+  on(el, 'click', '[data-zundo]', () => { const h = Z.hist.pop(); if (!h) return; Z.nums = h.nums; Z.sel = null; Z.op = null; drawZ(); });
+  on(el, 'click', '[data-zreset]', () => { if (!Z.hist.length) return; Z.nums = Z.hist[0].nums; Z.hist = []; Z.sel = null; Z.op = null; drawZ(); });
+  on(el, 'click', '[data-zgive]', () => { Z.done = true; Z.gaveUp = true; Z.xp0 = xpOf('games'); Z.gain = Z.best != null && Math.abs(Z.best - Z.target) <= 10 ? 15 : 5; addXp('games', Z.gain); if (Z.daily) markDay('target'); targetSave(); draw(); });
+  on(el, 'click', '[data-zfree]', () => { targetStart(false); window.scrollTo(0, 0); });
+}
+
+// Tastatur: Zahlen beim Rechnen, Buchstaben bei Wortjagd, 1–4 bei Antworten
+addEventListener('keydown', e => {
+  if (!viewEl?.isConnected || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.closest?.('input, textarea')) return;
+  if (sub === 'word' && W && !W.done) {
+    const k = e.key.toUpperCase();
+    if (e.key === 'Enter') { e.preventDefault(); wordKey('enter'); } else if (e.key === 'Backspace') wordKey('del'); else if (/^[A-ZÄÖÜ]$/.test(k)) wordKey(k);
+    return;
+  }
+  if (sub !== 'play' || !G) return;
+  if (G.answered) { if ((e.key === 'Enter' || e.key === ' ') && G.go) { e.preventDefault(); G.go(); } return; }
+  if (G.q.type === 'num') { if (/^\d$/.test(e.key)) typeNum(e.key); else if (e.key === 'Backspace') typeNum('del'); else if (e.key === 'Enter') typeNum('ok'); return; }
+  const n = Number(e.key); if (n >= 1 && n <= 4) viewEl.querySelectorAll('[data-ga]')[n - 1]?.click();
+});
+addEventListener('hashchange', () => { if (!location.hash.startsWith('#/games')) { stopTimers(); if (sub === 'play') sub = 'setup'; document.documentElement.classList.remove('fq-playing'); } });
+export const _test = { genThink, genMath, makeTarget, score, wordOfDay };

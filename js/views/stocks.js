@@ -287,6 +287,28 @@ function depotChart(ser, field) {
     ${b ? `<div class="bench-leg small"><span><i class="lg-dep ${up ? 'up' : 'down'}"></i>Dein Depot <b class="${tone(dp)}">${signPct(dp)}</b></span><span><i class="lg-bench2"></i>MSCI World <b class="${tone(bp)}">${signPct(bp)}</b></span>
       <span class="bench-verdict ${Math.abs(dp - bp) < 0.5 ? 'muted' : tone(dp - bp)}">${Math.abs(dp - bp) < 0.5 ? 'etwa gleich auf' : dp > bp ? `${fmtNum(dp - bp, 1)} Pkt. besser` : `${fmtNum(bp - dp, 1)} Pkt. schlechter`}</span></div>` : ''}`;
 }
+// Dividenden-Kalender: die nächsten 12 Monate (Termine wie im Vorjahr × aktuelle Stückzahl)
+let divSel = null;
+const MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+const MON_L = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+function divCalendar(priv, Q) {
+  const ev = dividendInfo(366).next, now = new Date(), months = [];
+  for (let i = 0; i < 12; i++) {
+    const dt = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+    const items = ev.filter(e => e.date.startsWith(key));
+    months.push({ key, m: dt.getMonth(), y: dt.getFullYear(), items, sum: items.reduce((a, e) => a + (e.eur || 0), 0) });
+  }
+  if (!ev.length) return '';
+  const max = Math.max(...months.map(x => x.sum), 0.01);
+  if (!divSel || !months.some(x => x.key === divSel)) divSel = (months.find(x => x.items.length) || months[0]).key;
+  const sel = months.find(x => x.key === divSel);
+  return `<div data-dcal><div class="group-label">Kalender (12 Monate)</div>
+    <div class="dcal" role="tablist">${months.map(x => `<button type="button" class="dcal-m${x.key === divSel ? ' on' : ''}${x.items.length ? '' : ' empty'}" data-divm="${x.key}" role="tab" aria-selected="${x.key === divSel}" aria-label="${MON_L[x.m]} ${x.y}${priv ? '' : `: ${fmtNum(x.sum)} €`}">
+      <span class="dcal-bar"><i style="height:${x.sum ? Math.max(8, x.sum / max * 100) : 0}%"></i></span><span class="dcal-l">${MON[x.m]}</span></button>`).join('')}</div>
+    <div class="dcal-sel"><div class="dcal-head"><b>${MON_L[sel.m]} ${sel.y}</b>${priv ? '' : `<b class="pos-tone">${sel.sum ? `+${fmtNum(sel.sum)}\u00a0€` : '–'}</b>`}</div>
+      ${sel.items.length ? `<ul class="dcal-list">${sel.items.map(e => `<li data-open="${esc(e.sym)}" role="link" tabindex="0"><span class="dcal-d">ca. ${Number(e.date.slice(8))}.</span><span class="grow">${esc(shortName(e.sym, Q[e.sym]))}</span>${e.eur != null && !priv ? `<b>+${fmtNum(e.eur)}\u00a0€</b>` : ''}</li>`).join('')}</ul>` : '<p class="small muted" style="margin:4px 0 0">In diesem Monat erwartest du keine Ausschüttung.</p>'}</div></div>`;
+}
 // Dividenden deines Depots (Zahlungen der letzten 12 Monate hochgerechnet)
 function dividendCard() {
   const d = dividendInfo(90), priv = privacyOn(), Q = S().quotes;
@@ -298,6 +320,7 @@ function dividendCard() {
     <div class="hold-sum"><div><span class="meta">Pro Jahr</span><b>${amt(`${fmtNum(d.total)}\u00a0€`)}</b></div>
       <div><span class="meta">Pro Monat</span><b>${amt(`${fmtNum(d.total / 12)}\u00a0€`)}</b></div>
       <div><span class="meta">Rendite</span><b>${d.yieldPct != null ? `${fmtNum(d.yieldPct)}\u00a0%` : '–'}</b></div></div>
+    ${divCalendar(priv, Q)}
     ${d.next.length ? `<div class="group-label">Nächste Ausschüttungen</div><ul class="list earn-list">${d.next.slice(0, 6).map(e => `<li data-open="${esc(e.sym)}" role="link" tabindex="0" style="cursor:pointer">
       <div class="earn-date"><b>${esc(earnDay(e.date))}</b><span>ca.</span></div>
       <div class="grow"><div class="title">${esc(shortName(e.sym, Q[e.sym]))}</div><div class="meta">${fmtNum(e.perShare, e.perShare >= 0.1 ? 2 : 4)}\u00a0${curSym(e.cur)} je Aktie</div></div>
@@ -1517,6 +1540,7 @@ function bind(el) {
   });
   on(el, 'click', '[data-fixall]', () => fixAllBuys());
   on(el, 'click', '[data-score]', () => openScore());
+  on(el, 'click', '[data-divm]', (e, t) => { divSel = t.dataset.divm; const box = t.closest('[data-dcal]'); if (box) box.outerHTML = divCalendar(privacyOn(), S().quotes); });
   on(el, 'keydown', '[data-score]', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openScore(); } });
   on(el, 'click', '[data-taxlimit]', (e, t) => { S().taxLimit = Number(t.dataset.taxlimit); save(); refresh(); });
   on(el, 'click', '[data-planedit]', () => { planEdit = routeSym(); refresh(); });

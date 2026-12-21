@@ -1,4 +1,5 @@
 import { levelOf, titleOf } from '../services/quizlevel.js';
+import { dailyOpen } from './games.js';
 import { state } from '../store.js';
 import { badge, icon } from '../icons.js';
 import { esc, daysUntil, today } from '../util.js';
@@ -41,6 +42,7 @@ export function render(el) {
     media: ['tv', 'violet', 'Anime & Serien', (() => { const n = Object.keys(state.media?.seen || {}).length; return n ? `${n} bewertet · Tipps für dich` : 'Empfehlungen für dich'; })()],
     flags: ['flag', 'blue', 'Flaggen-Quiz', (() => { const n = Object.keys(state.flags?.st || {}).length, x = state.flags?.xp; return x ? `Level ${levelOf(x).level} · ${titleOf('flags', levelOf(x).level)}` : n ? `${n} Flaggen geübt` : '197 Länder, 6 Spielmodi'; })()],
     quiz: ['grad', 'violet', 'Allgemeinwissen', (() => { const n = Object.keys(state.quiz?.seen || {}).length, x = state.quiz?.xp, d = state.quiz?.daily?.date === today(); return x ? `Level ${levelOf(x).level} · ${titleOf('quiz', levelOf(x).level)}${d ? '' : ' · Tagesquiz offen'}` : n ? `${n} Fragen beantwortet` : '249 Fragen + 50 Schätzfragen'; })()],
+    games: ['sparkle', 'violet', 'Spiele', (() => { const g = state.games, x = g?.xp, open = dailyOpen(); return x ? `Level ${levelOf(x).level} · ${open ? `${open} Tagesrätsel offen` : 'Heute alles gelöst'}` : 'Wortjagd, Zielzahl, Denksport & mehr'; })()],
     news: ['news', 'blue', 'News', 'Deutschland, Welt, Sport'],
     '': ['home', 'blue', 'Start', 'Deine Übersicht'],
     search: ['search', 'blue', 'Suche', 'Alles durchsuchen'],
@@ -51,7 +53,7 @@ export function render(el) {
     ['Essen & Gesundheit', ['meals', 'fitness', 'habits']],
     ['Lernen & Ziele', ['study', 'goals', 'focus', 'review']],
     ['Geld', ['money', 'stocks']],
-    ['Freizeit', ['media', 'flags', 'quiz']],
+    ['Freizeit', ['games', 'media', 'flags', 'quiz']],
     ['Info & Einstellungen', ['news', 'search', 'settings']],
   ];
   const inBar = new Set(tabList());

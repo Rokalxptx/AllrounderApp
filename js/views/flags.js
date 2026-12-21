@@ -39,8 +39,8 @@ const ALIAS = {
   PS: ['palastinensische autonomiegebiete'], KP: ['nordkorea'], KR: ['sudkorea', 'korea'], RU: ['russische foderation'], VN: ['viet nam'], LA: ['laos'], FM: ['mikronesien'],
   GQ: ['aquatorial guinea'], ST: ['sao tome'], TT: ['trinidad'], AG: ['antigua'], HK: ['hong kong'], DE: ['brd'], CH: ['schweiz'],
 };
-const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/\bsankt\b/g, 'st').replace(/[^a-z0-9]+/g, ' ').trim();
-function lev(a, b) {
+export const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/\bsankt\b/g, 'st').replace(/[^a-z0-9]+/g, ' ').trim();
+export function lev(a, b) {
   const p = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) { let prev = p[0]; p[0] = i; for (let j = 1; j <= b.length; j++) { const t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; } }
   return p[b.length];
