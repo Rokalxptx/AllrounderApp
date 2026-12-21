@@ -1,4 +1,4 @@
-// Allgemeine Schlagzeilen aus data/news.json (wird auf GitHub alle 2 Std. aktualisiert)
+// Allgemeine Schlagzeilen aus data/news.json (wird auf GitHub alle 30 Min. aktualisiert)
 const LS = 'hub.news';
 let feed = null;
 try { feed = JSON.parse(localStorage.getItem(LS)); } catch { feed = null; }

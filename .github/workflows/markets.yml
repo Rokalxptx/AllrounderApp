@@ -1,10 +1,14 @@
 name: Aktien & News aktualisieren
 on:
   schedule:
-    - cron: '7 */2 * * *'   # alle 2 Stunden = 12× pro Tag
+    # alle 30 Min. – GitHub lässt geplante Läufe bei Last oft ausfallen, so kommt trotzdem mind. alle 1–2 Std. ein Update
+    - cron: '13,43 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: markets
+  cancel-in-progress: false
 jobs:
   update:
     runs-on: ubuntu-latest

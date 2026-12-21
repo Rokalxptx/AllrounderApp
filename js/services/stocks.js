@@ -15,7 +15,7 @@ async function get(path, params) {
   return r.json();
 }
 
-// Kurse & News aus data/markets.json (wird auf GitHub alle 2 Std. automatisch aktualisiert, kein Schlüssel nötig)
+// Kurse & News aus data/markets.json (wird auf GitHub alle 30 Min. automatisch aktualisiert, kein Schlüssel nötig)
 let alertHook = null;
 export const setAlertHook = fn => { alertHook = fn; };
 let planHook = null;

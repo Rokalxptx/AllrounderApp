@@ -14,7 +14,7 @@ export function render(el) {
   if (cats.length && !cats.includes(cat)) cat = cats[0];
   const items = f?.cats?.[cat] || [];
   el.innerHTML = `
-    <div class="page-head"><div><h1>News</h1><p class="sub">${f?.updated ? `Stand ${timeAgo(f.updated)} · alle 2 Std. neu` : 'Lädt …'}</p></div>
+    <div class="page-head"><div><h1>News</h1><p class="sub">${f?.updated ? `Stand ${timeAgo(f.updated)} · alle 30 Min. neu` : 'Lädt …'}</p></div>
       <button class="icon-btn lg" data-nrefresh aria-label="Aktualisieren">${loading ? '<span class="spin"></span>' : icon('refresh', 20)}</button></div>
     ${tip('news', 'Schlagzeilen von tagesschau, sportschau und heise. Tippe eine Meldung an, um sie beim Anbieter zu lesen. Gelesenes wird blasser.')}
     <div class="chips">${cats.map(k => `<button class="chip ${cat === k ? 'on' : ''}" data-cat="${k}">${esc(f.labels?.[k] || NEWS_LABELS[k])}</button>`).join('')}</div>

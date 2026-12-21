@@ -296,7 +296,7 @@ function scoreCard({ compact = false } = {}) {
       <div class="small"><b>${esc(d.val)}</b></div><div class="small muted">${esc(d.why)}</div></details>`).join('')}</div>
     <div class="group-label">Vorschläge</div>
     <ul class="ds-tips">${r.tips.map(t => tipHtml(t, r)).join('')}</ul>
-    <p class="small muted" style="margin:10px 0 0">Wird bei jeder Änderung am Depot und mit jedem Kurs-Update (alle 2 Stunden) neu berechnet. Feste Regeln, keine Anlageberatung. ETF-Kosten laut Anbietern, Länder- und Branchenanteile von ETFs grob geschätzt.</p>`;
+    <p class="small muted" style="margin:10px 0 0">Wird bei jeder Änderung am Depot und mit jedem Kurs-Update (etwa alle 30 Minuten) neu berechnet. Feste Regeln, keine Anlageberatung. ETF-Kosten laut Anbietern, Länder- und Branchenanteile von ETFs grob geschätzt.</p>`;
 }
 function openScore() {
   if (!depotScore()) return;
@@ -612,7 +612,7 @@ function newsTab() {
       ${shown.length > newsN ? `<div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost sm" data-morenews>Weitere ${Math.min(10, shown.length - newsN)} Meldungen</button></div>` : ''}
     </section>
     <details class="card" style="margin-top:14px"><summary class="small muted" style="cursor:pointer">Eigene Datenquelle (optional)</summary>
-      <p class="muted small">Ohne Einrichtung kommen Kurse und News automatisch alle 2 Stunden. Wer Kurse für beliebige eigene Symbole sofort möchte, kann zusätzlich einen kostenlosen <a href="https://finnhub.io/register" target="_blank" rel="noopener">Finnhub</a>-Schlüssel eintragen.</p>
+      <p class="muted small">Ohne Einrichtung kommen Kurse und News automatisch etwa alle 30 Minuten. Wer Kurse für beliebige eigene Symbole sofort möchte, kann zusätzlich einen kostenlosen <a href="https://finnhub.io/register" target="_blank" rel="noopener">Finnhub</a>-Schlüssel eintragen.</p>
       <form class="quick-add" data-key><input id="fh-key" type="password" placeholder="${s.apiKey ? 'Schlüssel gespeichert' : 'Finnhub API-Schlüssel'}" autocomplete="off"><button class="btn ghost">Speichern</button></form>
     </details>`;
 }
