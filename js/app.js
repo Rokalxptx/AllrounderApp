@@ -391,8 +391,9 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.21j';
+const APP_VERSION = '2026.12.21k';
 const WHATS_NEW = [
+  ['grid', 'blue', 'Muster im Hintergrund', 'Unter Einstellungen → Design gibt es jetzt „Muster“: eine Weltkarte aus Punkten, Höhenlinien wie auf einer Wanderkarte, Punkte, Raster, Linien, Wellen und Waben. Ganz zart, passt sich deiner Farbe und Hell/Dunkel an. Dazu drei neue fertige Stile: Atlas, Gipfel und Papier.'],
   ['calendar', 'violet', 'Tagesquiz', 'Im Allgemeinwissen-Quiz gibt es jetzt jeden Tag 5 neue Fragen (2 leicht, 2 mittel, 1 schwer). Für jeden Tag in Folge gibt es mehr Bonus-XP, die Serie siehst du an der Flamme. Unter Mehr steht jetzt dein Level bei den Quiz-Kacheln, und bei den Aktien wird ein veralteter Stand orange markiert.'],
   ['star', 'amber', 'Level-Farben', 'Die Level-Anzeige im Quiz wechselt jetzt alle 4 Level die Farbe: Stein, Bronze, Silber, Gold, Smaragd, Türkis, Saphir, Amethyst, Rubin, Feuer und ab Level 41 schimmernd in Regenbogenfarben (Legende).'],
   ['check', 'green', 'Fehlersuche und Feinschliff', 'Ganze App durchgeprüft. Neu: Zum Jahreswechsel kannst du offene Ziele mit einem Tipp ins neue Jahr übernehmen. An Neujahr heißt es jetzt „Frohes neues Jahr“ statt „Guten Rutsch“. Kauf per Betrag ohne Kurs wird abgefangen.'],

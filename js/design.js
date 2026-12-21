@@ -18,6 +18,7 @@ export const THEMES = {
 export const FONTS = { inter: ['Modern', 'Inter, sans-serif'], system: ['System', '-apple-system, "Segoe UI", sans-serif'], rounded: ['Rund', 'ui-rounded, "SF Pro Rounded", Nunito, sans-serif'], serif: ['Klassisch', 'ui-serif, "New York", Georgia, serif'] };
 export const SIZES = { s: 'Klein', m: 'Normal', l: 'Groß', xl: 'Sehr groß' };
 export const RADII = { round: 'Rund', soft: 'Weich', sharp: 'Eckig' };
+export const PATTERNS = { none: 'Keins', map: 'Weltkarte', topo: 'Höhenlinien', dots: 'Punkte', grid: 'Raster', lines: 'Linien', waves: 'Wellen', hex: 'Waben' };
 export const BGS = { plain: 'Schlicht', tint: 'Getönt', gradient: 'Verlauf', aurora: 'Polarlicht', oled: 'Tiefschwarz' };
 export const DENSITY = { normal: 'Luftig', compact: 'Kompakt' };
 export const CARDS = { glass: 'Glas', solid: 'Matt', outline: 'Umriss', float: 'Schwebend' };
@@ -34,9 +35,12 @@ export const PRESETS = {
   flink: { label: 'Flink', theme: 'mitternacht', font: 'system', radius: 'soft', bg: 'plain', cards: 'solid', particles: false },
   nacht: { label: 'Nacht', theme: 'kirsche', font: 'inter', radius: 'round', bg: 'oled', cards: 'outline', tabStyle: 'icons' },
   polar: { label: 'Polarlicht', theme: 'mint', font: 'rounded', radius: 'round', bg: 'aurora', cards: 'glass' },
+  atlas: { label: 'Atlas', theme: 'graphit', font: 'serif', radius: 'soft', bg: 'plain', cards: 'solid', pattern: 'map', particles: false },
+  gipfel: { label: 'Gipfel', theme: 'wald', font: 'inter', radius: 'soft', bg: 'tint', cards: 'outline', pattern: 'topo', particles: false },
+  papier: { label: 'Papier', theme: 'standard', font: 'system', radius: 'sharp', bg: 'plain', cards: 'outline', pattern: 'grid', particles: false },
 };
 
-export const designDefaults = { theme: 'standard', font: 'inter', textSize: 'm', radius: 'round', bg: 'plain', density: 'normal', motion: true, particles: true, glass: true, cards: 'glass', tabStyle: 'float', head: 'large', glassT: 42, glassBlur: 22, glassGlow: 100, customColor: '#4f5bd5' };
+export const designDefaults = { theme: 'standard', font: 'inter', textSize: 'm', radius: 'round', bg: 'plain', pattern: 'none', density: 'normal', motion: true, particles: true, glass: true, cards: 'glass', tabStyle: 'float', head: 'large', glassT: 42, glassBlur: 22, glassGlow: 100, customColor: '#4f5bd5' };
 export const GLASS_DEFAULTS = { glassT: 42, glassBlur: 22, glassGlow: 100 };
 export const GLASS_STYLES = {
   standard: { label: 'Standard', ...GLASS_DEFAULTS },
@@ -60,6 +64,7 @@ export function applyDesign() {
   set('text', d.textSize, 'm');
   set('radius', d.radius, 'round');
   set('bg', d.bg, 'plain');
+  set('pattern', PATTERNS[d.pattern] ? d.pattern : 'none', 'none');
   set('density', d.density, 'normal');
   set('motion', d.motion ? 'on' : 'off', 'on');
   // Karten-Stil: „Glas“ nutzt die Glas-Optik, die anderen kommen ohne Unschärfe aus (schneller)

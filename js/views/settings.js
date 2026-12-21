@@ -4,7 +4,7 @@ import { toast, ask, openSheet } from '../ui.js';
 import { refresh, showWhatsNew, tabList, TAB_CHOICES, routeInfo, DEFAULT_TABS, MAX_TABS, setTabs } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { SEASONS, detectSeason, applySeason } from '../seasons.js';
-import { hexToHsl, hslToHex, customVars, CUSTOM_L, THEMES, FONTS, SIZES, RADII, BGS, DENSITY, CARDS, TABSTYLE, HEADS, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS, GLASS_STYLES } from '../design.js';
+import { hexToHsl, hslToHex, customVars, CUSTOM_L, THEMES, FONTS, SIZES, RADII, BGS, PATTERNS, DENSITY, CARDS, TABSTYLE, HEADS, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS, GLASS_STYLES } from '../design.js';
 import { setCity, locateMe } from '../services/weather.js';
 import { requestNotifications } from '../services/reminders.js';
 import { STATES } from '../services/holidays.js';
@@ -158,6 +158,7 @@ function designHtml() {
         <div class="field"><span>Textgröße</span>${seg('textSize', SIZES)}</div>
         <div class="field"><span>Ecken</span>${seg('radius', RADII)}</div>
         <div class="field"><span>Hintergrund</span>${seg('bg', BGS)}</div>
+        <div class="field"><span>Muster</span>${seg('pattern', PATTERNS)}</div>
         <div class="field"><span>Abstände</span>${seg('density', DENSITY)}</div>
         <div class="field"><span>Karten</span>${seg('cards', CARDS)}</div>
         <div class="field"><span>Leiste unten</span>${seg('tabStyle', TABSTYLE)}</div>
@@ -244,7 +245,7 @@ function bind(el) {
   on(el, 'change', '[data-gr]', () => save({ touch: false }));
   on(el, 'click', '[data-gstyle]', (e, t) => { const { label, ...g } = GLASS_STYLES[t.dataset.gstyle]; setDesign(g); });
   on(el, 'change', '[data-dzc]', (e, t) => setDesign({ [t.dataset.dzc]: t.checked }));
-  on(el, 'click', '[data-preset]', (e, t) => { const { label, ...p } = PRESETS[t.dataset.preset]; setDesign({ cards: 'glass', tabStyle: 'float', particles: true, ...p, glass: (p.cards || 'glass') === 'glass' }); toast(`Stil „${label}“ übernommen`); });
+  on(el, 'click', '[data-preset]', (e, t) => { const { label, ...p } = PRESETS[t.dataset.preset]; setDesign({ cards: 'glass', tabStyle: 'float', particles: true, pattern: 'none', ...p, glass: (p.cards || 'glass') === 'glass' }); toast(`Stil „${label}“ übernommen`); });
   on(el, 'click', '[data-dreset]', () => { setDesign({ ...designDefaults }); toast('Design zurückgesetzt'); });
   on(el, 'click', '[data-whatsnew]', () => showWhatsNew());
   on(el, 'click', '[data-tabs]', editTabs);
