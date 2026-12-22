@@ -1405,7 +1405,6 @@ function bind(el) {
     if (editMode && t.closest('.slist') && el.querySelector('[data-edit]')) return;
     openDetail(t.dataset.open);
   });
-  on(el, 'keydown', '[data-open]', (e, t) => { if (e.key === 'Enter' && e.target === t) openDetail(t.dataset.open); });
   longPress(el, '[data-open]', it => rowMenu(it.dataset.open));
   on(el, 'input', '#sym-q', (e, t) => {
     query = t.value;
@@ -1542,7 +1541,6 @@ function bind(el) {
   });
   on(el, 'click', '[data-score]', () => openScore());
   on(el, 'click', '[data-divm]', (e, t) => { divSel = t.dataset.divm; const box = t.closest('[data-dcal]'); if (box) box.outerHTML = divCalendar(privacyOn(), S().quotes); });
-  on(el, 'keydown', '[data-score]', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openScore(); } });
   on(el, 'click', '[data-taxlimit]', (e, t) => { S().taxLimit = Number(t.dataset.taxlimit); save(); refresh(); });
   on(el, 'click', '[data-planedit]', () => { planEdit = routeSym(); refresh(); });
   on(el, 'click', '[data-plancancel]', () => { planEdit = null; refresh(); });

@@ -33,7 +33,7 @@ export function render(el) {
     ${all.length > 3 ? `<div class="searchbox">${icon('search', 18)}<input id="note-q" type="search" placeholder="Notizen durchsuchen" value="${esc(q)}" autocomplete="off"></div>` : ''}
     ${notes.length ? `<div class="notes">${notes.map(n => `
       <div class="card note" data-edit="${n.id}">
-        <h3>${n.pinned ? `<span style="color:var(--accent)">${icon('pinned', 15)}</span> ` : ''}${esc(n.title || 'Ohne Titel')}</h3>
+        <h3>${n.pinned ? `<span style="color:var(--accent-t)">${icon('pinned', 15)}</span> ` : ''}${esc(n.title || 'Ohne Titel')}</h3>
         <div class="small nbody">${bodyHtml(n)}</div>
         <div class="small muted" style="margin-top:6px">${timeAgo(n.updatedAt)}</div>
       </div>`).join('')}</div>${cut ? `<button class="btn ghost sm more-btn" data-more>${icon('arrowdown', 15)} ${cut} weitere Notizen</button>` : ''}` : `<section class="card"><div class="empty">${ql ? 'Nichts gefunden.' : 'Noch keine Notizen. Tipp: Mit „Liste“ legst du eine Checkliste an, z. B. zum Packen.'}</div></section>`}`;

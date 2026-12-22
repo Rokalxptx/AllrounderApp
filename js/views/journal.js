@@ -1,6 +1,6 @@
 // Tagebuch: Stimmung pro Tag, Stichworte, ein paar Zeilen Text, Jahr in Pixeln und Auswertung
 import { state, save } from '../store.js';
-import { esc, on, today, dkey, addDays, parseKey, MONTHS, DOW } from '../util.js';
+import { esc, fmtDate, on, today, dkey, addDays, parseKey, MONTHS, DOW } from '../util.js';
 import { toast, formSheet, actionMenu } from '../ui.js';
 import { icon, badge } from '../icons.js';
 import { cameFrom } from '../app.js';
@@ -25,7 +25,7 @@ const face = (m, size = 30) => {
 };
 const dayOf = () => { const m = location.hash.match(/[?&]d=(\d{4}-\d\d-\d\d)/); return m ? m[1] : null; };
 const entry = k => J().e[k];
-const fmtLong = k => parseKey(k).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const fmtLong = k => fmtDate(k, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 let viewEl = null, year = new Date().getFullYear(), q = '';
 
 export function journalStreak() {
@@ -109,7 +109,7 @@ export function render(el) {
   if (d) {
     el.innerHTML = `<div class="page-head"><div><button class="btn plain sm fq-back" data-jback>${icon('left', 16)} Tagebuch</button><h1>${esc(parseKey(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }))}</h1><p class="sub">${esc(fmtLong(d))}</p></div></div>
       ${editorHtml(d)}
-      ${entry(d) ? `<button class="btn plain" data-jdel style="margin-top:10px;color:var(--bad)">${icon('trash', 15)} Eintrag löschen</button>` : ''}`;
+      ${entry(d) ? `<button class="btn plain" data-jdel style="margin-top:10px;color:var(--bad-t)">${icon('trash', 15)} Eintrag löschen</button>` : ''}`;
   } else {
     const st = journalStreak();
     el.innerHTML = `<div class="page-head"><div><h1>Tagebuch</h1><p class="sub">${st ? `${icon('flame', 13)} ${st} ${st === 1 ? 'Tag' : 'Tage'} in Folge` : 'Ein Tipp auf dein Gefühl reicht schon'}</p></div></div>

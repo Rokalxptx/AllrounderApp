@@ -269,7 +269,6 @@ function bind(el) {
   });
   on(el, 'click', '[data-mhide]', (e, t) => { e.stopPropagation(); const key = t.dataset.mhide; hide(key); refresh(); toast('Wird nicht mehr vorgeschlagen', { action: 'Rückgängig', onAction: () => { unhide(key); refresh(); } }); });
   on(el, 'click', '[data-md]', (e, t) => { if (e.target.closest('[data-mlist],[data-mseen],[data-mhide]')) return; openDetail(t.dataset.md); });
-  on(el, 'keydown', '[data-md]', (e, t) => { if (e.key === 'Enter' && e.target === t) openDetail(t.dataset.md); });
   let tmr = null;
   on(el, 'input', '#md-q', (e, t) => { q = t.value; clearTimeout(tmr); tmr = setTimeout(() => showResults(el), 120); });
 }

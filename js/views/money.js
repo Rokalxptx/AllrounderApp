@@ -38,11 +38,11 @@ function monthView() {
     <section class="card" style="margin-bottom:14px">
       <div class="row nowrap" style="align-items:flex-end;gap:10px">
         <div class="grow"><div class="meta">${s.isNow ? 'Bisher ausgegeben' : 'Ausgegeben'}</div><div class="kpi" style="font-size:30px">${eur(s.total)}</div>
-          ${diff != null && isFinite(diff) ? `<div class="small ${diff <= 0 ? 'up' : 'down'}">${diff <= 0 ? '▼' : '▲'} ${Math.abs(diff) > 200 ? eur(Math.abs(s.total - prevSame)) : `${Math.abs(diff)} %`} ${diff <= 0 ? 'weniger' : 'mehr'} als im ${esc(ymLabel(ymShift(ym, -1)).split(' ')[0])}${s.isNow ? ' bis heute' : ''}</div>` : ''}</div>
+          ${diff != null && isFinite(diff) ? `<div class="small ${diff === 0 ? 'muted' : diff < 0 ? 'up' : 'down'}">${diff === 0 ? 'Etwa so viel wie' : `${diff < 0 ? '▼' : '▲'} ${Math.abs(diff) > 200 ? eur(Math.abs(s.total - prevSame)) : `${Math.abs(diff)} %`} ${diff < 0 ? 'weniger' : 'mehr'} als`} im ${esc(ymLabel(ymShift(ym, -1)).split(' ')[0])}${s.isNow ? ' bis heute' : ''}</div>` : ''}</div>
         <button class="btn ghost sm" data-budget>${icon('target', 15)} ${s.budget ? 'Budget' : 'Budget setzen'}</button>
       </div>
       ${s.budget ? `<div class="bar budget ${over ? 'over' : used > 85 ? 'warn' : ''}" style="margin-top:12px"><i style="width:${used}%"></i></div>
-        <div class="small muted" style="margin-top:6px">${over ? `<b style="color:var(--bad)">${eur(-s.left)} über dem Budget</b> von ${eur(s.budget)}` : `Noch <b style="color:var(--text)">${eur(s.left)}</b> von ${eur(s.budget)} frei${s.perDay != null ? ` · etwa ${eur(s.perDay, 0)} pro Tag` : ''}`}${s.pendingSubs ? ` · ${eur(s.pendingSubs)} Abos kommen noch` : ''}</div>` : `<p class="small muted" style="margin:10px 0 0">Mit einem Monatsbudget siehst du, wie viel noch frei ist und wie viel du pro Tag ausgeben kannst.</p>`}
+        <div class="small muted" style="margin-top:6px">${over ? `<b style="color:var(--bad-t)">${eur(-s.left)} über dem Budget</b> von ${eur(s.budget)}` : `Noch <b style="color:var(--text)">${eur(s.left)}</b> von ${eur(s.budget)} frei${s.perDay != null ? ` · etwa ${eur(s.perDay, 0)} pro Tag` : ''}`}${s.pendingSubs ? ` · ${eur(s.pendingSubs)} Abos kommen noch` : ''}</div>` : `<p class="small muted" style="margin:10px 0 0">Mit einem Monatsbudget siehst du, wie viel noch frei ist und wie viel du pro Tag ausgeben kannst.</p>`}
     </section>
     ${trendCard()}
     ${cats.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('chart', 'violet')}Nach Kategorie</h2></div>
@@ -103,7 +103,7 @@ function subsView() {
       <div class="card"><div class="meta">Pro Jahr</div><div class="kpi">${eur(st.year, 0)}</div><span class="small muted">hochgerechnet</span></div>
     </div>
     <section class="card"><div class="card-head"><h2>${badge('repeat', 'violet')}Abos & Verträge</h2><button class="btn ghost sm" data-subnew>${icon('plus', 15)} Neu</button></div>
-      ${list.length ? `<ul class="list">${list.map(({ s, next }) => { const n = next ? daysUntil(next) : null; return `<li data-sub="${s.id}" style="cursor:pointer" class="${s.paused ? 'muted-row' : ''}">${badge('repeat', s.paused ? 'gray' : 'violet')}
+      ${list.length ? `<ul class="list">${list.map(({ s, next }) => { const n = next ? daysUntil(next) : null; return `<li data-sub="${s.id}" style="cursor:pointer" class="${s.paused || !next ? 'muted-row' : ''}">${badge('repeat', s.paused ? 'gray' : 'violet')}
         <div class="grow"><div class="title">${esc(s.name)}</div><div class="meta">${esc(CYCLES[s.cycle] || '')}${s.paused ? ' · pausiert' : next ? ` · nächste Abbuchung ${n === 0 ? '<b>heute</b>' : n === 1 ? '<b>morgen</b>' : n <= 7 ? `<b>in ${n} Tagen</b>` : esc(fmtDate(next, { day: 'numeric', month: 'short' }))}` : ' · beendet'}</div></div>
         <div style="text-align:right"><b>${eur(s.amount)}</b>${s.cycle !== 'monthly' ? `<div class="meta">${eur(monthlyOf(s))}/Monat</div>` : ''}</div></li>`; }).join('')}</ul>`
         : '<div class="empty empty-cta">Noch keine Abos eingetragen.<button class="btn ghost sm" data-subnew>Erstes Abo hinzufügen</button></div>'}

@@ -9,11 +9,25 @@ const MON_RE = Object.keys(MON).sort((a, b) => b.length - a.length).join('|');
 export function parseNatural(text, now = new Date()) {
   let t = ` ${text} `;
   const out = { title: '', date: null, time: null, endTime: null, repeat: 'none', priority: 0, category: '' };
-  const take = (re, fn) => { const m = t.match(re); if (!m) return false; fn(m); t = t.replace(m[0], ' '); return true; };
+  // Gibt fn false zurück, bleibt der Text stehen (z. B. „31.4.“ ist kein Datum)
+  const take = (re, fn) => { const m = t.match(re); if (!m || fn(m) === false) return false; t = t.replace(m[0], ' '); return true; };
   const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
   // Abkürzungen und Wortzahlen vereinheitlichen
-  t = t.replace(/\s(mo|di|mi|do|fr|sa|so)\.?(?=\s+(?:um\s+|ab\s+|von\s+)?\d{1,2}(?:[:.]\d{2}|\s*uhr|\s*-\s*\d|\s+bis)|\s+$)/gi, (m, d) => ` ${Object.keys(WD).find(k => k.length > 2 && WD[k] === WD[d.toLowerCase()])}`);
+  t = t.replace(/\s(mo|di|mi|do|fr|sa|so)\.?(?=\s+(?:um\s+|ab\s+|von\s+)?\d{1,2}(?:[:.]\d{2}|\s*uhr|\s*-\s*\d|\s+bis)|\s+$)/gi, (m, d) => ` ${longWd(d)}`);
+
+  t = t.replace(/^\s+(Mo|Di|Mi|Fr|Sa)\.?\s+(?=[A-ZÄÖÜ])|\s+am\s+(mo|di|mi|do|fr|sa|so)\.?(?=\s)/, (m, a, b) => ` ${longWd(a || b)} `);
+  // „Montagmorgen“, „Montag morgen“, „heute morgen“ und „jeden Morgen“ meinen die Tageszeit, nicht den nächsten Tag
+  t = t.replace(new RegExp(`\\s(${WD_RE})(morgen|vormittag|mittag|nachmittag|abend)s?(?=\\s)`, 'gi'), ' $1 $2');
+  t = t.replace(new RegExp(`\\s(${WD_RE}|heute|jeden)\\s+morgen(?=\\s)`, 'gi'), ' $1 morgens');
+  t = t.replace(/\sjeden\s+(morgens|vormittag|mittag|nachmittag|abend)(?=\s)/i, ' täglich $1');
+
+  // „in 30 Minuten“, „in 2 Stunden“, „in einer halben Stunde“
+  take(/\sin\s+(\d+|einer|zwei|drei|vier|fünf|sechs)\s+(halben\s+stunde|minuten?|min\.?|stunden?|std\.?)(?=\s)/i, m => {
+    const n = { einer: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6 }[m[1].toLowerCase()] || Number(m[1]);
+    const d = new Date(now.getTime() + n * (/^halb/i.test(m[2]) ? 30 : /^m/i.test(m[2]) ? 1 : 60) * 6e4);
+    out.date = dkey(d); out.time = hm(d.getHours(), d.getMinutes());
+  });
 
   // Wiederholung
   take(/\s(täglich|jeden tag)\s/i, () => { out.repeat = 'daily'; });
@@ -41,13 +55,19 @@ export function parseNatural(text, now = new Date()) {
     take(/\s(?:nächsten|kommenden) monat\s/i, () => { out.date = dkey(new Date(base.getFullYear(), base.getMonth() + 1, 1)); }) ||
     take(/\s(?:am |dieses |nächstes )?wochenende\s/i, () => { out.date = nextWd(base, 6, false); }) ||
     take(new RegExp(`\\s(?:am\\s+|diesen\\s+|nächsten\\s+|kommenden\\s+)?(${WD_RE})\\s`, 'i'), m => { out.date = nextWd(base, WD[m[1].toLowerCase()], false); }) ||
-    take(/\s(?:am\s+)?(\d{1,2})\.(\d{1,2})\.(\d{2,4})?(?=\s)/, m => { if (Number(m[1]) <= 31 && Number(m[2]) <= 12) out.date = fixDate(base, Number(m[1]), Number(m[2]), m[3]); }) ||
-    take(new RegExp(`\\s(?:am\\s+)?(\\d{1,2})\\.?\\s+(${MON_RE})\\.?(\\s+\\d{4})?\\s`, 'i'), m => { out.date = fixDate(base, Number(m[1]), MON[m[2].toLowerCase()], m[3]?.trim()); });
+    take(/\s(?:am\s+)?(\d{1,2})\.(\d{1,2})\.(\d{2,4})?(?=\s)/, m => !!(out.date = fixDate(base, Number(m[1]), Number(m[2]), m[3]))) ||
+    take(new RegExp(`\\s(?:am\\s+)?(\\d{1,2})\\.?\\s+(${MON_RE})\\.?(\\s+\\d{4})?\\s`, 'i'), m => !!(out.date = fixDate(base, Number(m[1]), MON[m[2].toLowerCase()], m[3]?.trim())));
   }
   // "am 1." bei monatlich
   if (!out.date && out.repeat === 'monthly') take(/\s(?:am\s+)?(\d{1,2})\.(?=\s)/, m => {
     const at = n => { const last = new Date(base.getFullYear(), base.getMonth() + n + 1, 0).getDate(); return new Date(base.getFullYear(), base.getMonth() + n, Math.min(Number(m[1]) || 1, last)); };
     out.date = dkey(at(0) < base ? at(1) : at(0));
+  });
+
+  // "Miete am 5." ohne Monat: der nächste 5. („am 3. Advent“ ist kein Tag im Monat)
+  if (!out.date) take(/\sam\s+(\d{1,2})\.(?=\s)(?!\s+(?:advent|weihnacht|stock|platz|semester))/i, m => {
+    const day = Number(m[1]); if (day < 1 || day > 31) return false;
+    for (let i = 0; ; i++) { const d = new Date(base.getFullYear(), base.getMonth() + i, day); if (d.getDate() === day && d >= base) { out.date = dkey(d); return true; } }
   });
 
   // Uhrzeit: "15 Uhr", "15:30", "um 9", "ab 18 Uhr", "halb 8", "viertel nach 3", "von 10 bis 11 Uhr", "14-15 Uhr".
@@ -84,6 +104,8 @@ export function parseNatural(text, now = new Date()) {
 
 const hm = (h, m) => `${String(Number(h) % 24).padStart(2, '0')}:${String(Number(m || 0)).padStart(2, '0')}`;
 
+const longWd = d => Object.keys(WD).find(k => k.length > 2 && WD[k] === WD[d.toLowerCase()]);
+
 function nextWd(base, wd) {
   const d = new Date(base);
   let diff = (wd - d.getDay() + 7) % 7;
@@ -95,9 +117,12 @@ function nextWd(base, wd) {
 function fixDate(base, day, month, yearStr) {
   let y = yearStr ? Number(yearStr) : base.getFullYear();
   if (y < 100) y += 2000;
-  let d = new Date(y, month - 1, day);
-  if (!yearStr && d < base) d = new Date(y + 1, month - 1, day);
-  return dkey(d);
+  // Tage, die es nicht gibt (31.4.), sind kein Datum. Der 29.2. ohne Jahr meint das nächste Schaltjahr
+  for (const last = yearStr ? y : y + 8; y <= last; y++) {
+    const d = new Date(y, month - 1, day);
+    if (d.getMonth() === month - 1 && d.getDate() === day && (yearStr || d >= base)) return dkey(d);
+  }
+  return null;
 }
 
 // Kurze Beschreibung für die Live-Vorschau

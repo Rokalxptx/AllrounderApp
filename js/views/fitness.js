@@ -1,5 +1,5 @@
 import { state, save, uid } from '../store.js';
-import { esc, today, dkey, addDays, fmtNum, DOW, DOW_LONG, on } from '../util.js';
+import { esc, fmtDate, today, dkey, addDays, fmtNum, DOW, DOW_LONG, on } from '../util.js';
 import { openSheet, formSheet, toast, tip, ask } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
@@ -119,7 +119,7 @@ function lineChart(points, unit) {
   const x = t => P + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (W - 2 * P);
   const y = v => H - P - (v - lo) / r * (H - 2 * P);
   const pts = points.map((p, i) => `${x(ts[i]).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-  const fmtD = k => new Date(k + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+  const fmtD = k => fmtDate(k, { day: 'numeric', month: 'short' });
   return `<svg class="fchart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Verlauf">
       <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
       ${points.map((p, i) => `<circle cx="${x(ts[i]).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3" fill="var(--accent)" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
@@ -148,7 +148,7 @@ function bodyView() {
       <p class="small" style="margin-top:0">Für Muskelaufbau werden meist <b>1,6 bis 2,2 g Protein pro kg</b> Körpergewicht empfohlen, bei dir also etwa <b>${lo} bis ${hi} g</b> am Tag. Dein Ziel liegt bei <b>${state.meals.goalProtein} g</b>.</p>
       ${Math.abs(state.meals.goalProtein - rec) >= 5 ? `<button class="btn ghost sm" data-setprot="${rec}">Ziel auf ${rec} g setzen (2 g pro kg)</button>` : '<p class="small muted" style="margin:0">Dein Ziel passt gut.</p>'}</section>` : ''}
     ${list.length ? `<section class="card"><div class="card-head"><h2>${badge('note', 'gray')}Einträge</h2></div>
-      <ul class="list">${[...list].reverse().slice(0, 20).map(x => `<li data-bedit="${x.date}" style="cursor:pointer"><div class="grow"><div class="title">${new Date(x.date + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</div>
+      <ul class="list">${[...list].reverse().slice(0, 20).map(x => `<li data-bedit="${x.date}" style="cursor:pointer"><div class="grow"><div class="title">${fmtDate(x.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</div>
         <div class="meta">${Object.entries(FIELDS).filter(([k]) => x[k] != null).map(([k, [l, u]]) => `${l} ${n1(x[k])} ${u}`).join(' · ')}</div></div>${icon('right', 16)}</li>`).join('')}</ul></section>` : ''}`;
 }
 

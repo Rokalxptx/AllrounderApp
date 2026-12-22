@@ -5,16 +5,16 @@ export const CATEGORIES = ['Obst & Gemüse', 'Brot & Backwaren', 'Milchprodukte'
 export const CAT_ICON = { 'Obst & Gemüse': ['leaf', 'green'], 'Brot & Backwaren': ['wheat', 'amber'], 'Milchprodukte': ['milk', 'blue'], 'Fleisch & Fisch': ['fish', 'red'], 'Tiefkühl': ['snow', 'blue'], 'Vorrat': ['box', 'amber'], 'Gewürze': ['sparkle', 'violet'], 'Getränke': ['cup', 'blue'], 'Süßes & Snacks': ['cookie', 'pink'], 'Drogerie & Haushalt': ['spray', 'violet'], 'Sonstiges': ['bag', 'gray'] };
 
 const KEYWORDS = {
-  'Obst & Gemüse': 'apfel banane birne beere erdbeer himbeer heidelbeer traube zitrone limette orange mandarine kiwi mango ananas avocado tomate gurke paprika zucchini aubergine brokkoli blumenkohl spinat salat rucola karotte möhre kartoffel süßkartoffel zwiebel knoblauch lauch porree sellerie pilz champignon kräuter petersilie schnittlauch basilikum ingwer kohl kürbis spargel radieschen obst gemüse',
-  'Brot & Backwaren': 'brot brötchen toast wrap tortilla baguette croissant bagel semmel',
+  'Obst & Gemüse': 'apfel banane birne beere erdbeer himbeer heidelbeer traube zitrone limette orange mandarine kiwi mango ananas avocado tomate gurke paprika zucchini aubergine brokkoli blumenkohl melone kirsche kirschen pflaume pfirsich äpfel mais spinat salat rucola karotte möhre kartoffel süßkartoffel zwiebel knoblauch lauch porree sellerie pilz champignon kräuter petersilie schnittlauch basilikum ingwer kohl kürbis spargel radieschen obst gemüse',
+  'Brot & Backwaren': 'brot brötchen toast wrap tortilla baguette croissant bagel semmel kuchen zimtschnecke laugen',
   'Milchprodukte': 'milch joghurt skyr quark käse feta mozzarella parmesan cheddar butter sahne frischkäse hüttenkäse ei eier tofu kefir buttermilch schmand',
   'Fleisch & Fisch': 'hähnchen huhn pute rind schwein hack steak wurst schinken salami lachs thunfisch fisch kabeljau garnele shrimp aufschnitt speck fleisch',
-  'Tiefkühl': 'tk tiefkühl pizza eis gefroren',
-  'Vorrat': 'reis nudeln pasta spaghetti mehl zucker haferflocken müsli linsen bohnen kichererbsen dose konserve öl olivenöl rapsöl speiseöl sonnenblumenöl essig sauce soße senf ketchup mayo honig marmelade nuss mandel erdnuss chia quinoa couscous protein brühe',
+  'Tiefkühl': 'tk tiefkühl pizza eis gefroren fischstäbchen pommes',
+  'Vorrat': 'reis nudeln pasta spaghetti mehl zucker haferflocken müsli linsen bohnen kichererbsen dose konserve öl olivenöl rapsöl speiseöl sonnenblumenöl essig sauce soße senf ketchup mayo honig marmelade nuss mandel erdnuss chia quinoa couscous protein brühe erdnussbutter kokosmilch milchreis tomatenmark apfelmus backpulver hefe suppe',
   'Gewürze': 'salz pfeffer paprikapulver curry zimt oregano kreuzkümmel gewürz chili',
-  'Getränke': 'wasser saft cola limo kaffee tee bier wein sprudel getränk',
+  'Getränke': 'wasser saft cola limo kaffee tee bier wein sprudel getränk energy schorle',
   'Süßes & Snacks': 'schokolade chips keks kekse gummibärchen riegel süß snack',
-  'Drogerie & Haushalt': 'shampoo duschgel zahnpasta zahnbürste deo seife toilettenpapier klopapier küchenrolle spülmittel waschmittel müllbeutel taschentücher creme rasierer',
+  'Drogerie & Haushalt': 'shampoo duschgel zahnpasta zahnbürste deo seife toilettenpapier klopapier küchenrolle spülmittel waschmittel müllbeutel taschentücher creme rasierer spülmaschinentabs backpapier alufolie folie filter schwamm katzenfutter hundefutter windeln',
 };
 
 export function guessCategory(name) {
@@ -24,8 +24,13 @@ export function guessCategory(name) {
   const lists = Object.entries(KEYWORDS).map(([cat, words]) => [cat, words.split(' ')]);
   // Erst ganze Wörter („Reis“ ist kein „Ei“), dann längere Wortteile („Hähnchenbrust“)
   for (const [cat, words] of lists) if (words.some(w => tokens.includes(w))) return cat;
-  for (const [cat, words] of lists) if (words.some(w => w.length >= 4 && n.includes(w))) return cat;
-  return 'Sonstiges';
+  // Im Deutschen zählt der hintere Teil: „Apfelsaft“ ist Saft, „Kartoffelchips“ sind Chips. Kurze Wörter nur ganz am Ende („Eistee“)
+  let best = null;
+  for (const [cat, words] of lists) for (const w of words) for (const t of tokens) {
+    const i = w.length >= 4 ? t.lastIndexOf(w) : w.length === 3 && t.endsWith(w) ? t.length - 3 : -1;
+    if (i >= 0 && (!best || i + w.length > best.end || i + w.length === best.end && w.length > best.len)) best = { cat, end: i + w.length, len: w.length };
+  }
+  return best?.cat || 'Sonstiges';
 }
 
 // Parst Eingaben wie "2 kg Kartoffeln", "500g Hack", "Milch x2"

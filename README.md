@@ -44,7 +44,12 @@ python3 -m http.server 8000
 ```
 node --test scripts/tests/*.test.mjs
 ```
-Prüft Wiederholungen, Texteingabe, Beträge, Kalender-Import und das Zusammenführen beim Sync.
+Prüft Wiederholungen, Texteingabe, Beträge, Einkauf, Essensplan, Abos, Aktien, Kalender-Import und das Zusammenführen beim Sync.
+```
+node scripts/browser-test.mjs
+node scripts/browser-test.mjs --klick todos,notes
+```
+Öffnet die App mit erfundenen Daten in Chromium (braucht Playwright). Die erste Zeile prüft alle Bereiche in hell und dunkel auf Abstürze, seitlichen Überlauf, Tasten ohne Namen und zu blasse Schrift. Mit `--klick` wird in den genannten Bereichen jede Art von Taste einmal angetippt.
 
 ## Änderungen veröffentlichen
 Die App startet auf den Geräten aus dem Speicher. Nach jeder Änderung an `js/`, `styles.css`, `index.html`, `icons/`, `img/` oder `fonts/` deshalb:

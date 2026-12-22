@@ -38,7 +38,7 @@ export function render(el) {
 
 function goalRow(g, yp) {
   const p = pct(g), pc = pace(g);
-  if (g.kind === 'check') return `<li><input type="checkbox" class="check" data-gcheck="${g.id}" ${g.done ? 'checked' : ''} aria-label="Erledigt"><div class="grow" data-gedit="${g.id}" style="cursor:pointer"><div class="title">${esc(g.title)}</div>${g.done && g.doneAt ? `<div class="meta">geschafft am ${new Date(g.doneAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}</div>` : ''}</div></li>`;
+  if (g.kind === 'check') return `<li><input type="checkbox" class="check" data-gcheck="${g.id}" ${g.done ? 'checked' : ''} aria-label="${esc(g.title)}"><div class="grow" data-gedit="${g.id}" style="cursor:pointer"><div class="title">${esc(g.title)}</div>${g.done && g.doneAt ? `<div class="meta">geschafft am ${new Date(g.doneAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}</div>` : ''}</div></li>`;
   return `<li class="goal"><div class="grow" data-gedit="${g.id}" style="cursor:pointer">
       <div class="row nowrap"><span class="grow title">${esc(g.title)}</span><b>${n(g.progress || 0)} / ${n(g.target)}${g.unit ? ' ' + esc(g.unit) : ''}</b></div>
       <div class="bar goal-bar ${g.done ? 'done' : ''}"><i style="width:${p * 100}%"></i>${!g.done && g.year === new Date().getFullYear() ? `<em style="left:${yp * 100}%"></em>` : ''}</div>
@@ -61,7 +61,7 @@ export function editGoal(g, preset) {
       { name: 'unit', label: 'Einheit', value: g?.unit ?? preset?.unit ?? '', placeholder: 'z. B. Bücher' },
     ] },
     ...(g?.kind === 'count' ? [{ name: 'progress', label: 'Aktueller Stand', type: 'number', step: 'any', value: g.progress ?? 0 }] : []),
-    { name: 'year', label: 'Jahr', type: 'select', value: g?.year || year, options: Object.fromEntries([nowY - 1, nowY, nowY + 1].map(y => [y, String(y)])) },
+    { name: 'year', label: 'Jahr', type: 'select', value: g?.year || year, options: Object.fromEntries([...new Set([g?.year || year, nowY - 1, nowY, nowY + 1])].sort().map(y => [y, String(y)])) },
   ], d => {
     if (!d.title) return false;
     const target = d.target > 0 ? d.target : null;

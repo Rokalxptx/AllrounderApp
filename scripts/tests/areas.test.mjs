@@ -1,0 +1,94 @@
+// Rechenlogik der einzelnen Bereiche: Texteingabe, Einkauf, Ausgaben, Essensplan, Wetter, Ziele, Abos, Geburtstage
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const mem = new Map();
+globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
+const { state } = await import('../../js/store.js');
+const { dkey, addDays } = await import('../../js/util.js');
+const { parseNatural } = await import('../../js/services/natural.js');
+const { guessCategory, addItem, frequent } = await import('../../js/services/shopping.js');
+const { guessCat, chargesIn, nextCharge, monthSummary, subsTotal } = await import('../../js/services/money.js');
+const { getWeek, weekKey, dayBalance, generateWeek } = await import('../../js/services/meals.js');
+const { fromToday } = await import('../../js/services/weather.js');
+const { nextBday } = await import('../../js/services/birthdays.js');
+const { holidaysOf } = await import('../../js/services/holidays.js');
+const { bump } = await import('../../js/services/goals.js');
+const { average } = await import('../../js/services/study.js');
+const { stockFromShopping, unstockFromShopping, restock } = await import('../../js/services/pantry.js');
+
+test('Texteingabe: Tageszeiten, Zeitspannen, „am 5.“', () => {
+  const now = new Date(2026, 11, 22, 21, 30); // Dienstag
+  const cases = {
+    'Montag morgen Arzt': ['Arzt', '2026-12-28', '08:00', 'none'],
+    'Montagmorgen Meeting': ['Meeting', '2026-12-28', '08:00', 'none'],
+    'Montagmorgen 9 Uhr Meeting': ['Meeting', '2026-12-28', '09:00', 'none'],
+    'Freitagabend Kino': ['Kino', '2026-12-25', '19:00', 'none'],
+    'Freitagabend 8 Uhr Kino': ['Kino', '2026-12-25', '20:00', 'none'],
+    'jeden Morgen joggen': ['Joggen', '2026-12-23', '08:00', 'daily'],
+    'jeden Abend lesen': ['Lesen', '2026-12-23', '19:00', 'daily'],
+    'jeden Montagabend Chor': ['Chor', '2026-12-28', '19:00', 'weekly'],
+    'heute morgen Müll': ['Müll', '2026-12-22', '08:00', 'none'],
+    'morgen Müll': ['Müll', '2026-12-23', null, 'none'],
+    'Wäsche in 30 Minuten': ['Wäsche', '2026-12-22', '22:00', 'none'],
+    'in 3 Stunden Pizza': ['Pizza', '2026-12-23', '00:30', 'none'],
+    'in einer halben Stunde anrufen': ['Anrufen', '2026-12-22', '22:00', 'none'],
+    'in einer Stunde anrufen': ['Anrufen', '2026-12-22', '22:30', 'none'],
+    'Miete am 5.': ['Miete', '2027-01-05', null, 'none'],
+    'Rechnung am 31. zahlen': ['Rechnung zahlen', '2026-12-31', null, 'none'],
+    'Essen am 3. Advent': ['Essen am 3. Advent', null, null, 'none'],
+    'Termin 31.4.': ['Termin 31.4.', null, null, 'none'],
+    'Schalttag 29.2.': ['Schalttag', '2028-02-29', null, 'none'],
+    'Sa Party': ['Party', '2026-12-26', null, 'none'],
+    'Kino am Fr': ['Kino', '2026-12-25', null, 'none'],
+    'So geht das': ['So geht das', null, null, 'none'],
+  };
+  for (const [txt, want] of Object.entries(cases)) { const p = parseNatural(txt, now); assert.deepEqual([p.title, p.date, p.time, p.repeat], want, txt); }
+});
+test('Einkauf: bei zusammengesetzten Wörtern zählt der hintere Teil', () => {
+  const want = {
+    'Getränke': 'Apfelsaft Orangensaft Eistee Mineralwasser Pfefferminztee', 'Süßes & Snacks': 'Kartoffelchips Butterkeks Paprikachips Schokoriegel',
+    'Vorrat': 'Tomatensauce Erdnussbutter Milchreis Kokosmilch Weinessig Reis Tomatenmark Nudeln Olivenöl', 'Brot & Backwaren': 'Knoblauchbaguette Apfelkuchen Käsebrötchen',
+    'Obst & Gemüse': 'Wassermelone Kirschen Äpfel Tomaten Süßkartoffeln', 'Drogerie & Haushalt': 'Spülmaschinentabs Zahncreme Backpapier', 'Milchprodukte': 'Hafermilch Eier Hüttenkäse Kräuterquark',
+    'Tiefkühl': 'Vanilleeis Fischstäbchen', 'Fleisch & Fisch': 'Hähnchenbrust Hackfleisch', 'Gewürze': 'Paprikapulver',
+  };
+  for (const [cat, list] of Object.entries(want)) for (const n of list.split(' ')) assert.equal(guessCategory(n), cat, n);
+});
+test('Einkauf: gleiche Artikel werden zusammengezählt, Vorrat zählt mit', () => {
+  state.shopping = []; state.shopHistory = {}; state.pantry = [{ id: 'p', name: 'Milch', qty: 1, min: 2, unit: 'l', category: 'Milchprodukte' }];
+  addItem({ name: 'Milch', qty: 1, unit: 'l' }); addItem({ name: 'milch', qty: 0.5, unit: 'l' }); addItem({ name: 'Milch', qty: 1, unit: 'Pck' });
+  assert.deepEqual(state.shopping.map(i => [i.qty, i.unit]), [[1.5, 'l'], [1, 'Pck']]); assert.equal(frequent().length, 0);
+  assert.equal(restock(state.pantry[0]), false); state.shopping = []; assert.equal(restock(state.pantry[0]), true); assert.equal(state.shopping[0].qty, 2);
+  stockFromShopping(state.shopping[0]); assert.equal(state.pantry[0].qty, 3); unstockFromShopping(state.shopping[0]); assert.equal(state.pantry[0].qty, 1);
+});
+test('Ausgaben: Kategorie aus dem Text', () => {
+  const want = { 'MediaMarkt Kabel': 'shop', Weihnachtsmarkt: 'fun', Geburtstagsessen: 'eat', 'Handyhülle': 'shop', Handyvertrag: 'subs', Parkhaus: 'transport', Supermarkt: 'food', 'Rewe Geburtstag': 'food', 'Geschenk Buch': 'gift', Autoversicherung: 'home', Reise: 'other', Barcelona: 'other', 'H&M': 'shop', Fitnessstudio: 'health', dm: 'food', Buchladen: 'fun' };
+  for (const [t, c] of Object.entries(want)) assert.equal(guessCat(t), c, t);
+});
+test('Abos: Monatsende, Pause, Ende', () => {
+  const s = { start: '2026-01-31', cycle: 'monthly', amount: 10 };
+  assert.deepEqual(['2026-02', '2026-03', '2026-04'].flatMap(m => chargesIn(s, m)), ['2026-02-28', '2026-03-31', '2026-04-30']);
+  assert.deepEqual(chargesIn({ ...s, paused: true, pausedAt: '2026-03-15' }, '2026-03'), []); assert.deepEqual(chargesIn({ ...s, paused: true, pausedAt: '2026-04-01' }, '2026-03'), ['2026-03-31']);
+  assert.equal(nextCharge({ ...s, end: '2026-05-01' }, '2026-05-01'), null); assert.equal(nextCharge({ start: '2024-02-29', cycle: 'yearly' }, '2026-01-01'), '2026-02-28');
+  assert.equal(chargesIn({ start: '2016-01-04', cycle: 'weekly' }, '2026-02').length, 4);
+  state.money.expenses = [{ id: '1', amount: 20, cat: 'food', date: '2025-03-02' }, { id: '2', amount: 5, cat: 'eat', date: '2025-04-01' }]; state.money.subs = [{ id: 's', start: '2025-01-15', cycle: 'monthly', amount: 10 }];
+  assert.equal(monthSummary('2025-03').total, 30);
+  state.money.subs.push({ id: 'e', start: '2025-01-15', end: '2025-06-01', cycle: 'monthly', amount: 99 }, { id: 'p', start: '2025-01-15', cycle: 'monthly', amount: 50, paused: true });
+  assert.deepEqual([subsTotal().month, subsTotal().count], [10, 1], 'beendete und pausierte Abos kosten nichts');
+});
+test('Essensplan: auch sehr alte Wochen lassen sich öffnen', () => {
+  state.meals.plans = {}; for (let i = 0; i < 8; i++) getWeek(weekKey(addDays(new Date(), 7 * i)));
+  const old = weekKey(addDays(new Date(), -70)), plan = getWeek(old);
+  assert.ok(plan?.[0]?.lunch); assert.ok(dayBalance(old).planned > 0); assert.ok(Object.keys(state.meals.plans).length <= 8);
+  assert.ok(state.meals.plans[weekKey()], 'die laufende Woche bleibt');
+  assert.deepEqual(generateWeek('2026-12-21'), generateWeek('2026-12-21'));
+});
+test('Wetter: ein alter Stand gilt nicht als heute', () => {
+  const w = off => ({ data: { daily: { time: [0, 1, 2].map(i => dkey(addDays(new Date(), off + i))), weather_code: [1, 2, 3], temperature_2m_max: [1, 2, 3], temperature_2m_min: [0, 0, 0] } } });
+  assert.deepEqual(fromToday(w(-1)).weather_code, [2, 3]); assert.deepEqual(fromToday(w(-9)).time, []);
+});
+test('Geburtstage, Feiertage, Ziele, Noten', () => {
+  assert.equal(nextBday({ day: 29, month: 2 }, '2027-01-01'), '2027-02-28'); assert.equal(nextBday({ day: 24, month: 12 }, '2026-12-25'), '2027-12-24');
+  const h = holidaysOf(2027, 'SN'); assert.equal(h['2027-03-26'].name, 'Karfreitag'); assert.equal(h['2027-11-17'].name, 'Buß- und Bettag');
+  const g = { kind: 'count', target: 2, progress: 1.5, log: [] }; assert.equal(bump(g, 0.5), true); assert.equal(bump(g, -1), false); assert.deepEqual([g.progress, g.done, g.doneAt], [1, false, null]);
+  state.study.subjects = [{ id: 'a', grade: 1, ects: 10 }, { id: 'b', grade: 5, ects: 5 }, { id: 'c', grade: null, ects: 5 }]; const a = average(); assert.deepEqual([a.n, a.ects, Math.round(a.avg * 100)], [2, 10, 233]);
+});

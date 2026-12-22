@@ -338,6 +338,12 @@ longPress($('#tabbar'), 'a', a => {
 // Kurzes Vibrieren beim Abhaken (nur wo das Gerät es unterstützt)
 document.addEventListener('change', e => { if (e.target.matches?.('input.check') && e.target.checked) navigator.vibrate?.(8); });
 
+// Zeilen und Karten, die wie Tasten funktionieren, auch mit Enter und Leertaste öffnen
+document.addEventListener('keydown', e => {
+  if ((e.key !== 'Enter' && e.key !== ' ') || e.defaultPrevented || !e.target.matches?.('[role=button][tabindex], [role=link][tabindex]') || e.target.matches('a, button')) return;
+  e.preventDefault(); e.target.click();
+});
+
 // Tastenkürzel: "/" Suche, "n" Neu, "g" + Buchstabe zum Wechseln
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); document.querySelector('.sheet-backdrop')?.click(); location.hash = '#/search'; setTimeout(() => document.getElementById('search-q')?.focus(), 80); return; }
@@ -395,7 +401,7 @@ setUndoHook(() => { applySeason(); refresh(); });
 
 // Tageswechsel: Ansicht und Saison aktualisieren
 let lastDay = new Date().getDate();
-const tick = () => { if (state.settings.mode === 'time') applyMode(); const d = new Date().getDate(); if (d !== lastDay) { lastDay = d; applySeason(); refresh(); dailySnapshot(); } };
+const tick = () => { if (state.settings.mode === 'time') applyMode(); const d = new Date().getDate(); if (d !== lastDay) { lastDay = d; applySeason(); renderNav(); refreshBg(); dailySnapshot(); } };
 setInterval(tick, 60_000);
 // Beim Zurückkehren in die App (iPhone pausiert Timer im Hintergrund) sofort auf neuen Tag prüfen
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(); });
@@ -433,9 +439,11 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.22f';
+const APP_VERSION = '2026.12.22g';
 const newsItem = ([ic, tone, t, d]) => `<li>${badge(ic, tone)}<div><b>${t}</b><span class="small muted">${d}</span></div></li>`;
 const WHATS_NEW = [
+  ['mic', 'violet', 'Schnelleingabe versteht mehr', '„Montagmorgen 9 Uhr“, „jeden Abend lesen“, „in 30 Minuten Wäsche“ und „Miete am 5.“ werden richtig erkannt. Beim Einkauf landet Apfelsaft bei den Getränken statt beim Obst, und Ausgaben werden besser einsortiert.'],
+  ['sun', 'amber', 'Besser lesbar', 'Schrift auf farbigem Grund ist in allen Farben, hell und dunkel, kräftiger. Kleine Tasten lassen sich leichter treffen, und VoiceOver liest bei jedem Kästchen vor, wozu es gehört.'],
   ['flag', 'red', 'Aktien: Wichtig für dich', 'Oben im Überblick steht jetzt nur, was deine Werte wirklich betrifft: ungewöhnliche Kurse, Quartalszahlen, Übernahmen und andere echte Ereignisse, Kursalarme, Sparpläne und Ausschüttungen. Ist nichts los, steht das auch da. Das Börsen-Briefing entfällt dafür, Vorschläge findest du unter „Entdecken“, und automatisch erzeugte Meldungen sind aus „Für mich“ verschwunden.'],
   ['trend', 'green', 'Aktien rechnen genauer', 'Nachts und morgens zeigte „heute“ oft die Veränderung von zwei Tagen, das stimmt jetzt. Der Depot-Verlauf zeigt deine echte Rendite ab dem ersten Kauf. Der Freibetrag rechnet wie das Finanzamt: älteste Käufe zuerst, Dividenden nur für Aktien, die du schon hattest. Börsenfeiertage und Aktiensplits kennt die App jetzt auch.'],
   ['repeat', 'violet', 'Sync repariert', 'Der Abgleich zwischen Geräten scheiterte, sobald viele Daten da waren. Er läuft jetzt und führt Änderungen von beiden Geräten zusammen, statt eine Seite zu überschreiben.'],

@@ -46,7 +46,7 @@ function todayView() {
         ${ring(bal.protein, state.meals.goalProtein, 'g Protein', `Ziel ${state.meals.goalProtein} g`)}
         ${ring(bal.kcal, state.meals.goalKcal, 'kcal', `Ziel ${state.meals.goalKcal} kcal`)}
       </div>
-      <p class="small muted" style="text-align:center;margin:10px 0 0">Hake ab, was du gegessen hast. ${bal.protein >= state.meals.goalProtein ? '<b style="color:var(--good)">Proteinziel erreicht.</b>' : `Noch ${Math.max(0, state.meals.goalProtein - bal.protein)} g bis zum Ziel.`}</p>
+      <p class="small muted" style="text-align:center;margin:10px 0 0">Hake ab, was du gegessen hast. ${bal.protein >= state.meals.goalProtein ? '<b style="color:var(--good-t)">Proteinziel erreicht.</b>' : `Noch ${Math.max(0, state.meals.goalProtein - bal.protein)} g bis zum Ziel.`}</p>
       ${gapHint(plan[idx], k, bal)}
     </section>
     <section class="card" style="margin-bottom:14px">
@@ -134,7 +134,7 @@ function recipesView() {
     <div class="grid cols-2" style="margin-bottom:8px">${rs.map(r => `
       <div class="meal card" data-open="${r.id}" style="padding:10px">
         ${slotBadge(s)}
-        <div class="grow"><div class="title" style="font-weight:600">${esc(r.name)} ${favs.includes(r.id) ? `<span style="color:var(--warn)">${icon('star', 14)}</span>` : ''}${r.custom ? ' <span class="chip" style="padding:1px 7px">Eigenes</span>' : ''}</div>
+        <div class="grow"><div class="title" style="font-weight:600">${esc(r.name)} ${favs.includes(r.id) ? `<span style="color:var(--warn-t)">${icon('star', 14)}</span>` : ''}${r.custom ? ' <span class="chip" style="padding:1px 7px">Eigenes</span>' : ''}</div>
         <div class="macro"><span><b>${r.protein}</b> g Protein</span><span>${r.kcal} kcal</span><span>${r.time} Min.</span></div></div>
       </div>`).join('')}</div>` : ''; }).join('') || '<div class="empty">Kein Rezept gefunden.</div>'}`;
 }

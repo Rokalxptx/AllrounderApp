@@ -82,7 +82,7 @@ function listView() {
 function dayAgenda(k, compact = false, hideDone = false) {
   const evs = eventsOn(k), tds = todosOn(k), hol = holidayOn(k), bds = bdaysOn(k);
   const title = compact ? `${['Heute', 'Morgen'].includes(relDay(k)) ? relDay(k) + ', ' : ''}${fmtDate(k, { weekday: 'long', day: 'numeric', month: 'short' })}` : `${relDay(k)}${relDay(k) !== fmtDate(k) ? ' · ' + fmtDate(k) : ''}`;
-  return `<div class="card-head"><h2 style="${k === today() ? 'color:var(--accent)' : ''}">${esc(title)}</h2><button class="icon-btn" data-add="${k}" aria-label="Termin hinzufügen">${icon('plus', 18)}</button></div>
+  return `<div class="card-head"><h2 style="${k === today() ? 'color:var(--accent-t)' : ''}">${esc(title)}</h2><button class="icon-btn" data-add="${k}" aria-label="Termin hinzufügen">${icon('plus', 18)}</button></div>
     ${hol ? `<div class="chip ${hol.informal ? '' : 'green'}" style="margin-bottom:6px">${esc(hol.name)}</div>` : ''}
     ${examsOn(k).map(s => `<a class="chip amber" href="#/study" style="margin:0 6px 6px 0;text-decoration:none">${icon('grad', 13)} Klausur: ${esc(s.name)}${s.examTime ? ` · ${esc(s.examTime)}` : ''}${s.room ? ` · ${esc(s.room)}` : ''}</a>`).join('')}
     ${bds.map(b => `<a class="chip pink" href="#/birthdays" style="margin:0 6px 6px 0;text-decoration:none">${icon('cake', 13)} Geburtstag: ${esc(bdayTxt(b, k))}</a>`).join('')}
@@ -94,7 +94,7 @@ function dayAgenda(k, compact = false, hideDone = false) {
         <div class="grow"><div class="title">${esc(e.title)}</div>
         <div class="meta">${esc(whenText(e, k))}${isSeries(e) ? ' · ' + REPEAT_LABELS[e.repeat] : ''}${e.remind !== '' && e.remind != null && !e.allDay ? ' · Erinnerung' : ''}</div>
         ${e.place ? `<div class="meta">${esc(e.place)}</div>` : ''}</div>${e.place ? `<a class="icon-btn" href="${esc(mapsUrl(e.place))}" target="_blank" rel="noopener" aria-label="${esc(e.place)} in Karten öffnen">${icon('pin', 18)}</a>` : ''}</li>`).join('')}
-      ${tds.filter(t => !hideDone || !t.done).map(t => `<li class="${t.done ? 'done' : ''}"><input type="checkbox" class="check" data-todo="${t.id}" ${t.done ? 'checked' : ''}>
+      ${tds.filter(t => !hideDone || !t.done).map(t => `<li class="${t.done ? 'done' : ''}"><input type="checkbox" class="check" data-todo="${t.id}" ${t.done ? 'checked' : ''} aria-label="${esc(t.title)}">
         <div class="grow" data-edittodo="${t.id}" style="cursor:pointer"><div class="title">${esc(t.title)}</div><div class="meta">Aufgabe</div></div></li>`).join('')}
     </ul>`;
 }

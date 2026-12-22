@@ -1,5 +1,5 @@
 import { save } from '../store.js';
-import { esc, on, daysUntil, pad, dkey, addDays, parseKey, today } from '../util.js';
+import { esc, fmtDate, on, daysUntil, pad, dkey, addDays, parseKey, today } from '../util.js';
 import { formSheet, toast, tip } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
@@ -12,7 +12,7 @@ export function render(el) {
   const row = ({ b, date }) => {
     const n = daysUntil(date), age = turning(b);
     return `<li data-bday="${b.id}" style="cursor:pointer">
-      <div class="bday-d ${n === 0 ? 'today' : ''}"><b>${Number(date.slice(8))}</b><span>${esc(new Date(date + 'T12:00').toLocaleDateString('de-DE', { month: 'short' }).replace('.', ''))}</span></div>
+      <div class="bday-d ${n === 0 ? 'today' : ''}"><b>${Number(date.slice(8))}</b><span>${esc(fmtDate(date, { month: 'short' }).replace('.', ''))}</span></div>
       <div class="grow"><div class="title">${esc(b.name)}</div><div class="meta">${n === 0 ? '<b>Heute!</b>' : n === 1 ? '<b>Morgen</b>' : `in ${n} Tagen`}${age ? ` · wird ${age}` : ''}${b.note ? ` · ${esc(b.note)}` : ''}</div></div>
       ${n <= 14 ? `<button class="icon-btn" data-gifttodo="${b.id}" title="Aufgabe: Geschenk besorgen" aria-label="Geschenk-Aufgabe anlegen">${icon('gift', 18)}</button>` : ''}</li>`;
   };

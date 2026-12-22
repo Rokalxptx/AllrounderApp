@@ -36,14 +36,13 @@ export function generateWeek(wk, salt = '') {
 }
 
 export function getWeek(wk = weekKey()) {
-  if (!state.meals.plans[wk]) {
-    state.meals.plans[wk] = generateWeek(wk);
-    // Alte Pläne aufräumen (nur 8 Wochen behalten)
-    const keys = Object.keys(state.meals.plans).sort();
-    while (keys.length > 8) delete state.meals.plans[keys.shift()];
-    save();
-  }
-  return state.meals.plans[wk];
+  if (state.meals.plans[wk]) return state.meals.plans[wk];
+  const plan = state.meals.plans[wk] = generateWeek(wk);
+  // Alte Pläne aufräumen (nur 8 Wochen behalten). Eine sehr alte Woche fliegt dabei gleich wieder raus, deshalb hier zurückgeben
+  const keys = Object.keys(state.meals.plans).sort();
+  while (keys.length > 8) delete state.meals.plans[keys.shift()];
+  save();
+  return plan;
 }
 
 export function regenerateWeek(wk) {

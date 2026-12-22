@@ -35,23 +35,23 @@ function bars(vals, goal, unit, tone) {
     ${goal ? `<em style="bottom:${Math.round(goal / max * 100)}%"><span>Ziel ${goal}${unit}</span></em>` : ''}</div>`;
 }
 
-function buildLines(s, prev) {
+function buildLines(s, prev, now = true) {
   const td = sum(s.todos), tdPrev = sum(prev.todos);
   const wAvg = Math.round(sum(s.water) / 7 * 10) / 10;
   const goalDays = s.protein.filter(p => p >= state.meals.goalProtein).length;
   const best = [...s.habits].sort((a, b) => b.n / goalOf(b.h) - a.n / goalOf(a.h))[0];
   const lines = [];
-  if (td) lines.push(`Du hast <b>${td} Aufgabe${td > 1 ? 'n' : ''}</b> erledigt${tdPrev ? (td >= tdPrev ? ', mehr als in der Woche davor' : ', etwas weniger als in der Woche davor') : ''}.`);
+  if (td) lines.push(`Du hast <b>${td} Aufgabe${td > 1 ? 'n' : ''}</b> erledigt${tdPrev ? (td > tdPrev ? ', mehr als in der Woche davor' : td === tdPrev ? ', genauso viele wie in der Woche davor' : ', etwas weniger als in der Woche davor') : ''}.`);
   if (s.trainings) lines.push(`Du hast <b>${s.trainings}× trainiert</b>${prev.trainings ? (s.trainings >= prev.trainings ? ', mindestens so oft wie in der Woche davor' : ', etwas seltener als in der Woche davor') : ''}.`);
   if (goalDays) lines.push(`An <b>${goalDays} von 7 Tagen</b> hast du dein Proteinziel erreicht.`);
   if (best?.n) lines.push(`Am besten lief „${esc(best.h.name)}“ mit <b>${goalOf(best.h) === 7 ? `${best.n} von 7 Tagen` : `${best.n}-mal bei einem Ziel von ${goalOf(best.h)}-mal`}</b>.`);
   const stu = sum(s.study), stuPrev = sum(prev.study);
-  if (stu) lines.push(`Du hast <b>${hm(stu)}</b> gelernt${stuPrev ? (stu >= stuPrev ? ', mehr als in der Woche davor' : ', weniger als in der Woche davor') : ''}.`);
+  if (stu) lines.push(`Du hast <b>${hm(stu)}</b> gelernt${stuPrev ? (stu === stuPrev ? ', genauso viel wie in der Woche davor' : stu > stuPrev ? ', mehr als in der Woche davor' : ', weniger als in der Woche davor') : ''}.`);
   if (s.focus) lines.push(`<b>${s.focus} Fokus-Runde${s.focus === 1 ? '' : 'n'}</b> mit dem Timer.`);
   const sp = sum(s.spend), spPrev = sum(prev.spend);
-  if (sp) lines.push(`Du hast <b>${eur(sp)}</b> ausgegeben${spPrev ? (sp <= spPrev ? `, ${eur(spPrev - sp)} weniger als in der Woche davor` : `, ${eur(sp - spPrev)} mehr als in der Woche davor`) : ''}.`);
+  if (sp) lines.push(`Du hast <b>${eur(sp)}</b> ausgegeben${spPrev ? (Math.abs(sp - spPrev) < 0.005 ? ', genauso viel wie in der Woche davor' : sp < spPrev ? `, ${eur(spPrev - sp)} weniger als in der Woche davor` : `, ${eur(sp - spPrev)} mehr als in der Woche davor`) : ''}.`);
   if (wAvg) lines.push(`Im Schnitt <b>${String(wAvg).replace('.', ',')} Gläser</b> Wasser am Tag.`);
-  const dp = depotWeek();
+  const dp = now ? depotWeek() : null; // Kurse gibt es nur für die laufende Woche
   if (dp != null) lines.push(`Dein Depot hat sich in den letzten 7 Tagen um <b class="${dp >= 0 ? 'up' : 'down'}">${dp >= 0 ? '+' : '−'}${Math.abs(dp).toFixed(1).replace('.', ',')} %</b> entwickelt.`);
   if (!lines.length) lines.push('Für diese Woche gibt es noch nicht viel zu zeigen. Hake Aufgaben, Mahlzeiten und Gewohnheiten ab, dann füllt sich der Rückblick von selbst.');
   return { lines, stu, sp };
@@ -78,9 +78,9 @@ export function render(el) {
   const td = sum(s.todos), tdPrev = sum(prev.todos);
   const pAvg = Math.round(sum(s.protein) / 7), wAvg = Math.round(sum(s.water) / 7 * 10) / 10;
   const goalDays = s.protein.filter(p => p >= state.meals.goalProtein).length;
-  const delta = (a, b) => b ? `<span class="${a >= b ? 'up' : 'down'} small">${a >= b ? '▲' : '▼'} ${Math.abs(a - b)} zur Vorwoche</span>` : '';
+  const delta = (a, b) => b && a === b ? '<span class="small muted">wie in der Vorwoche</span>' : b ? `<span class="${a >= b ? 'up' : 'down'} small">${a >= b ? '▲' : '▼'} ${Math.abs(a - b)} zur Vorwoche</span>` : '';
   const fmt = d => d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
-  const { lines, stu, sp } = buildLines(s, prev);
+  const { lines, stu, sp } = buildLines(s, prev, !back);
   el.innerHTML = `
     <div class="page-head"><div><h1>Rückblick</h1><p class="sub">${fmt(s.days[0])} – ${fmt(s.days[6])}</p></div>
       <div class="row nowrap"><button class="icon-btn lg" data-wk="1" aria-label="Woche davor">‹</button><button class="icon-btn lg" data-wk="-1" ${back ? '' : 'disabled'} aria-label="Woche danach">›</button></div></div>

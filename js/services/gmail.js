@@ -94,6 +94,7 @@ export function findDate(text) {
   const d = Number(m[1]), mo = Number(m[2]);
   if (d < 1 || d > 31 || mo < 1 || mo > 12) return null;
   if (!m[3] && new Date(y, mo - 1, d) < new Date(now.getFullYear(), now.getMonth(), now.getDate())) y++;
+  if (new Date(y, mo - 1, d).getDate() !== d) return null; // z. B. 31.4.
   return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 

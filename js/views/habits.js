@@ -1,5 +1,5 @@
 import { state, save, uid } from '../store.js';
-import { esc, today, dkey, addDays, DOW, on } from '../util.js';
+import { esc, fmtDate, today, dkey, addDays, DOW, on } from '../util.js';
 import { formSheet, toast } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
@@ -37,7 +37,7 @@ export function render(el) {
         <li style="flex-wrap:wrap">
           ${badge(habitIcon(h), 'teal').replace('class="ib', 'class="ib lg')}
           <div class="grow" data-edit="${h.id}" style="cursor:pointer"><div class="title">${esc(h.name)}</div><div class="meta meta-ico">${icon('flame', 13)} ${(s => `${s.n} ${s.unit} in Folge`)(streak(h))}${goalOf(h) < 7 ? ` · diese Woche ${weekCount(h)} von ${goalOf(h)}` : ''}</div></div>
-          <div class="habit-days">${days.map(d => { const dk = dkey(d); return `<button data-hday="${h.id}:${dk}" class="${h.log[dk] ? 'on' : ''}" title="${dk}">${DOW[(d.getDay() + 6) % 7]}</button>`; }).join('')}</div>
+          <div class="habit-days">${days.map(d => { const dk = dkey(d); return `<button data-hday="${h.id}:${dk}" class="${h.log[dk] ? 'on' : ''}" title="${dk}" aria-pressed="${!!h.log[dk]}" aria-label="${esc(h.name)}, ${fmtDate(dk, { weekday: 'long', day: 'numeric', month: 'long' })}">${DOW[(d.getDay() + 6) % 7]}</button>`; }).join('')}</div>
           ${monthHtml(h)}
         </li>`).join('')}</ul>`
         : '<div class="empty">Lege Gewohnheiten an, z. B. „Training“, „10 Min. lesen“ oder „Vitamine“.</div>'}

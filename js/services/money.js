@@ -18,22 +18,28 @@ export const CATS = {
 };
 
 const KEYWORDS = {
-  food: ['rewe', 'edeka', 'aldi', 'lidl', 'netto', 'penny', 'kaufland', 'supermarkt', 'einkauf', 'lebensmittel', 'bäcker', 'baecker', 'markt', 'obst', 'gemüse', 'dm ', 'rossmann'],
+  food: ['rewe', 'edeka', 'aldi', 'lidl', 'netto', 'penny', 'kaufland', 'supermarkt', 'einkauf', 'lebensmittel', 'bäcker', 'baecker', 'markt', 'obst', 'gemüse', 'dm', 'rossmann'],
   eat: ['döner', 'doener', 'pizza', 'burger', 'restaurant', 'essen', 'mensa', 'kantine', 'café', 'cafe', 'kaffee', 'lieferando', 'imbiss', 'sushi', 'mcdonald', 'bar', 'kneipe', 'eis'],
-  transport: ['tanken', 'benzin', 'diesel', 'sprit', 'bahn', 'db ', 'ticket', 'bus', 'taxi', 'uber', 'parken', 'auto', 'werkstatt', 'deutschlandticket', 'flug'],
-  fun: ['kino', 'konzert', 'spiel', 'game', 'steam', 'playstation', 'buch', 'museum', 'party', 'urlaub', 'hotel', 'festival', 'freizeit'],
-  shop: ['amazon', 'zalando', 'kleidung', 'schuhe', 'shirt', 'hose', 'jacke', 'zara', 'h&m', 'elektronik', 'mediamarkt', 'saturn', 'ikea'],
+  transport: ['tanken', 'benzin', 'diesel', 'sprit', 'bahn', 'db', 'ticket', 'bus', 'taxi', 'uber', 'parken', 'parkhaus', 'parkschein', 'auto', 'werkstatt', 'deutschlandticket', 'flug'],
+  fun: ['kino', 'konzert', 'spiel', 'game', 'steam', 'playstation', 'buch', 'museum', 'party', 'urlaub', 'hotel', 'festival', 'freizeit', 'bücher', 'buchladen', 'weihnachtsmarkt', 'flohmarkt', 'jahrmarkt'],
+  shop: ['amazon', 'zalando', 'kleidung', 'schuhe', 'shirt', 'hose', 'jacke', 'zara', 'h&m', 'elektronik', 'mediamarkt', 'saturn', 'ikea', 'baumarkt', 'handyhülle', 'ladekabel'],
   home: ['miete', 'strom', 'gas', 'heizung', 'internet', 'wlan', 'möbel', 'nebenkosten', 'versicherung', 'rundfunk', 'gez'],
   health: ['apotheke', 'arzt', 'medikament', 'gym', 'fitness', 'studio', 'protein', 'sport', 'physio', 'zahnarzt', 'brille'],
   gift: ['geschenk', 'geburtstag', 'weihnachten', 'blumen'],
   subs: ['netflix', 'spotify', 'disney', 'prime', 'abo', 'handy', 'vertrag', 'icloud', 'youtube', 'dazn', 'sky'],
 };
 
-// Kurze Wörter nur als ganzes Wort („Eis“ steckt auch in „Reise“, „Bar“ in „Barcelona“), längere auch als Wortteil
-const hit = (s, w) => { w = w.trim(); return w.length > 4 ? s.includes(w) : new RegExp(`(^|[^a-zäöüß])${w}($|[^a-zäöüß])`).test(s); };
+// Das erste Wort mit Treffer zählt („Rewe Geburtstag“). In zusammengesetzten Wörtern der hintere Teil, dann der längere („Geburtstagsessen“, „Mediamarkt“).
+// Kurze Wörter nur als ganzes Wort („Eis“ steckt auch in „Reise“, „Bar“ in „Barcelona“)
 export function guessCat(text) {
-  const s = ` ${String(text).toLowerCase()} `;
-  for (const [k, words] of Object.entries(KEYWORDS)) if (words.some(w => hit(s, w))) return k;
+  for (const t of String(text).toLowerCase().split(/[^a-zäöüßé&]+/).filter(Boolean)) {
+    let best = null;
+    for (const [cat, words] of Object.entries(KEYWORDS)) for (const w of words) {
+      const i = w.length > 4 ? t.lastIndexOf(w) : t === w ? 0 : -1;
+      if (i >= 0 && (!best || i + w.length > best.end || i + w.length === best.end && w.length > best.len)) best = { cat, end: i + w.length, len: w.length };
+    }
+    if (best) return best.cat;
+  }
   return 'other';
 }
 
@@ -113,7 +119,7 @@ export function nextCharge(sub, from = today()) {
 }
 
 export function subsTotal() {
-  const active = M().subs.filter(s => !s.paused);
+  const active = M().subs.filter(s => !s.paused && !(s.end && s.end < today())); // Beendetes kostet nichts mehr
   const month = active.reduce((a, s) => a + monthlyOf(s), 0);
   return { month, year: month * 12, count: active.length };
 }

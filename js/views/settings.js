@@ -116,7 +116,7 @@ export function render(el) {
         <h2 style="margin-bottom:14px">${badge('external')}Verbindungen</h2>
         <label class="field"><span>Finnhub API-Schlüssel (Aktien)</span><input type="password" id="set-fh" value="${esc(state.stocks.apiKey)}" autocomplete="off"></label>
         <label class="field"><span>Google OAuth Client-ID (Gmail)</span><input type="text" id="set-gid" value="${esc(state.mail.clientId)}" autocomplete="off"></label>
-        <p class="small muted">Schlüssel bleiben nur auf diesem Gerät gespeichert.</p>
+        <p class="small muted">Schlüssel bleiben auf deinen Geräten. Mit eingeschaltetem Sync gehen sie verschlüsselt mit, im exportierten Backup stehen sie lesbar.</p>
       </section>
 
       <section class="card">
@@ -182,7 +182,7 @@ function designHtml() {
         <div class="field"><span>Hintergrund</span>${seg('bg', BGS)}</div>
         ${d.bg === 'photo' ? `<div class="ph-ctl">${getPhoto() ? `<div class="ph-prev" style="background-image:url('${getPhoto()}')"></div>` : ''}
           <div class="row" style="gap:8px;margin-bottom:8px"><label class="btn sm">${icon('upload', 15)} ${getPhoto() ? 'Anderes Foto' : 'Foto wählen'}<input type="file" accept="image/*" data-photo hidden></label>${getPhoto() ? '<button type="button" class="btn ghost sm" data-photodel>Entfernen</button>' : ''}</div>
-          ${getPhoto() ? [['photoDim', 'Abdunkeln', 0, 85, '%'], ['photoBlur', 'Unschärfe', 0, 20, ' px']].map(([k, l, lo, hi, u]) => `<label class="rng"><span>${l}</span><output data-gout="${k}">${d[k]}${u}</output><input type="range" min="${lo}" max="${hi}" step="1" value="${d[k]}" data-gr="${k}" data-unit="${u}" aria-label="${l}"></label>`).join('') : '<p class="small muted" style="margin:0">Wähle ein Foto aus deiner Mediathek. Es bleibt nur auf diesem Gerät und ist nicht im Backup.</p>'}</div>` : ''}
+          ${getPhoto() ? [['photoDim', 'Abdunkeln', 0, 85, '%'], ['photoBlur', 'Unschärfe', 0, 20, ' px']].map(([k, l, lo, hi, u]) => `<label class="rng"><span>${l}</span><output data-gout="${k}">${d[k]}${u}</output><input type="range" aria-label="${l}" min="${lo}" max="${hi}" step="1" value="${d[k]}" data-gr="${k}" data-unit="${u}" aria-label="${l}"></label>`).join('') : '<p class="small muted" style="margin:0">Wähle ein Foto aus deiner Mediathek. Es bleibt nur auf diesem Gerät und ist nicht im Backup.</p>'}</div>` : ''}
         <div class="field"><span>Muster</span>${seg('pattern', PATTERNS)}</div>
         <div class="field"><span>Abstände</span>${seg('density', DENSITY)}</div>
         <div class="field"><span>Karten</span>${seg('cards', CARDS)}</div>
@@ -206,7 +206,7 @@ function designHtml() {
         <label class="field row nowrap"><input type="checkbox" data-dzc="particles" ${d.particles ? 'checked' : ''}> <span style="margin:0">Schneeflocken und Saison-Deko im Hintergrund</span></label>
         ${(d.cards || 'glass') === 'glass' && d.glass !== false ? `<div class="meta" style="margin:4px 0 8px">Glas-Optik</div><div class="glass-ctl">
           <div class="chips" style="margin-bottom:12px">${Object.entries(GLASS_STYLES).map(([k, g]) => `<button type="button" class="chip ${d.glassT === g.glassT && d.glassBlur === g.glassBlur && d.glassGlow === g.glassGlow ? 'on' : ''}" data-gstyle="${k}">${g.label}</button>`).join('')}</div>
-          ${[['glassT', 'Durchsichtigkeit', 0, 85, '%'], ['glassBlur', 'Unschärfe', 0, 40, ' px'], ['glassGlow', 'Farbschimmer im Hintergrund', 0, 200, '%']].map(([k, l, lo, hi, u]) => `<label class="rng"><span>${l}</span><output data-gout="${k}">${d[k]}${u}</output><input type="range" min="${lo}" max="${hi}" step="1" value="${d[k]}" data-gr="${k}" data-unit="${u}" aria-label="${l}"></label>`).join('')}
+          ${[['glassT', 'Durchsichtigkeit', 0, 85, '%'], ['glassBlur', 'Unschärfe', 0, 40, ' px'], ['glassGlow', 'Farbschimmer im Hintergrund', 0, 200, '%']].map(([k, l, lo, hi, u]) => `<label class="rng"><span>${l}</span><output data-gout="${k}">${d[k]}${u}</output><input type="range" aria-label="${l}" min="${lo}" max="${hi}" step="1" value="${d[k]}" data-gr="${k}" data-unit="${u}" aria-label="${l}"></label>`).join('')}
         </div>` : ''}
         <label class="field row nowrap"><input type="checkbox" data-dzc="motion" ${d.motion ? 'checked' : ''}> <span style="margin:0">Animationen</span></label>
       </div>
@@ -223,7 +223,7 @@ function setDesign(patch) {
 function syncHtml() {
   const st = syncStatus();
   if (syncOn()) return `<h2 style="margin-bottom:14px">${badge('refresh', 'green')}Sync zwischen Geräten</h2>
-    <p class="small">${st.state === 'busy' ? 'Synchronisiere …' : st.state === 'error' ? `<span style="color:var(--bad)">${esc(st.error)}</span>` : `Aktiv. Zuletzt synchronisiert ${timeAgo(st.at)}.`}</p>
+    <p class="small">${st.state === 'busy' ? 'Synchronisiere …' : st.state === 'error' ? `<span style="color:var(--bad-t)">${esc(st.error)}</span>` : `Aktiv. Zuletzt synchronisiert ${timeAgo(st.at)}.`}</p>
     <p class="small muted">Änderungen werden automatisch verschlüsselt übertragen. Auf jedem Gerät denselben Token und dasselbe Passwort eintragen.</p>
     <div class="row"><button class="btn ghost sm" data-syncnow>${icon('refresh', 15)} Jetzt synchronisieren</button><button class="btn plain sm" data-syncoff>Ausschalten</button></div>`;
   return `<h2 style="margin-bottom:14px">${badge('refresh')}Sync zwischen Geräten</h2>
@@ -329,7 +329,7 @@ function openColorPicker() {
   const curHex = () => exact || hslToHex(h, sat, l);
   const fromHex = v => { const [a, b, c] = hexToHsl(v); h = a; sat = Math.max(15, b); l = Math.min(CUSTOM_L[1], Math.max(CUSTOM_L[0], c)); exact = (sat === b && l === c) ? v.toLowerCase() : null; };
   if (/^#[0-9a-f]{6}$/i.test(before.customColor)) fromHex(before.customColor);
-  const rng = (k, lbl, min, max, v) => `<label class="rng"><span>${lbl}</span><output data-o="${k}"></output><input type="range" data-cc="${k}" min="${min}" max="${max}" value="${v}"></label>`;
+  const rng = (k, lbl, min, max, v) => `<label class="rng"><span>${lbl}</span><output data-o="${k}"></output><input type="range" aria-label="${lbl}" data-cc="${k}" min="${min}" max="${max}" value="${v}"></label>`;
   openSheet('Eigene Farbe', `
     <div class="cc-prev"><b>Vorschau</b><div class="row"><span class="cc-btn">Knopf</span><span class="chip">Chip</span><span class="cc-ring"></span></div></div>
     <div class="cc-sw">${CC_SWATCHES.map(c => `<button data-csw="${c}" style="background:${c}" aria-label="Farbe ${c}"></button>`).join('')}</div>

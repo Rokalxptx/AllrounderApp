@@ -54,7 +54,7 @@ export function render(el) {
 
 function itemHtml(i) {
   return `<li class="${i.done ? 'done' : ''}" data-swipe="shop:${i.id}">
-    <input type="checkbox" class="check" data-toggle="${i.id}" ${i.done ? 'checked' : ''}>
+    <input type="checkbox" class="check" data-toggle="${i.id}" ${i.done ? 'checked' : ''} aria-label="${esc(i.name)}">
     <div class="grow" data-edit="${i.id}" style="cursor:pointer"><span class="title">${esc(i.name)}</span></div>
     ${i.qty != null ? `<span class="muted small">${esc(fmtQty(i.qty, i.unit))}</span>` : ''}
   </li>`;

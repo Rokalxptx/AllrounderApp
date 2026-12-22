@@ -144,7 +144,7 @@ export function render(el) {
     <div class="chips">${[['today', 'Heute'], ['upcoming', 'Geplant'], ['all', 'Alle offenen'], ['done', 'Erledigt']].map(([k2, l]) => `<button class="chip ${filter === k2 ? 'on' : ''}" data-filter="${k2}">${l}</button>`).join('')}</div>
     ${cats.length ? `<div class="chips"><button class="chip ${!cat ? 'on' : ''}" data-cat="">Alle Kategorien</button>${cats.map(c => `<button class="chip ${cat === c ? 'on' : ''}" data-cat="${esc(c)}">#${esc(c)}</button>`).join('')}</div>` : ''}
     <section class="card">
-      ${items.length ? gk.map(g => `<div class="group-label" style="${g === 'Überfällig' ? 'color:var(--bad)' : ''}">${esc(g)}</div>
+      ${items.length ? gk.map(g => `<div class="group-label" style="${g === 'Überfällig' ? 'color:var(--bad-t)' : ''}">${esc(g)}</div>
         <ul class="list">${groups[g].map(itemHtml).join('')}</ul>`).join('')
         : filter === 'done' ? '<div class="empty">Noch nichts erledigt.</div>' : `<div class="empty empty-cta">${filter === 'today' ? 'Für heute ist nichts offen.' : 'Keine Aufgaben hier.'}<button class="btn ghost sm" data-new>${icon('plus', 15)} Aufgabe anlegen</button></div>`}
       ${cut ? `<button class="btn ghost sm more-btn" data-more>${icon('arrowdown', 15)} ${cut} weitere anzeigen</button>` : ''}
@@ -157,7 +157,7 @@ function itemHtml(t) {
   const subs = t.subtasks || [];
   const sd = subs.filter(s => s.done).length;
   return `<li class="${t.done ? 'done' : ''}" style="align-items:flex-start" data-swipe="todo:${t.id}">
-    <input type="checkbox" class="check" data-toggle="${t.id}" ${t.done ? 'checked' : ''} style="margin-top:2px">
+    <input type="checkbox" class="check" data-toggle="${t.id}" ${t.done ? 'checked' : ''} style="margin-top:2px" aria-label="${esc(t.title)}">
     <div class="grow" data-edit="${t.id}" style="cursor:pointer">
       <div class="title">${esc(t.title)}</div>
       <div class="meta row" style="gap:6px;margin-top:2px">
@@ -167,7 +167,7 @@ function itemHtml(t) {
         ${subs.length ? `<span class="meta-ico">${icon('check', 13)} ${sd}/${subs.length}</span>` : ''}
         ${t.category ? `<span class="meta-ico">${icon('tag', 13)} ${esc(t.category)}</span>` : ''}
       </div>
-      ${subs.length && !t.done ? `<ul class="list" style="margin-top:4px">${subs.map(s => `<li style="padding:5px 0;border:0" class="${s.done ? 'done' : ''}"><input type="checkbox" class="check" style="width:18px;height:18px" data-sub="${t.id}:${s.id}" ${s.done ? 'checked' : ''}><span class="title small">${esc(s.title)}</span></li>`).join('')}</ul>` : ''}
+      ${subs.length && !t.done ? `<ul class="list" style="margin-top:4px">${subs.map(s => `<li style="padding:5px 0;border:0" class="${s.done ? 'done' : ''}"><input type="checkbox" class="check" style="width:18px;height:18px" data-sub="${t.id}:${s.id}" ${s.done ? 'checked' : ''} aria-label="${esc(s.title)}"><span class="title small">${esc(s.title)}</span></li>`).join('')}</ul>` : ''}
     </div>
     ${t.priority ? `<span class="chip ${PRIO_CHIP[t.priority]}">${PRIO[t.priority]}</span>` : ''}
     ${!t.done && t.due && t.due <= today() ? `<button class="snooze" data-later="${t.id}" aria-label="Auf morgen verschieben">Morgen</button>` : ''}

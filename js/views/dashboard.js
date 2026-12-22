@@ -111,7 +111,7 @@ function moneyCard() {
   return `<section class="card" data-card="money"><div class="card-head"><h2>${badge('wallet', 'green')}Finanzen</h2><a href="#/money">Öffnen</a></div>
     <div class="money-mini"><span class="kpi">${eur(s.total)}</span><span class="small muted">im ${esc(new Date().toLocaleDateString('de-DE', { month: 'long' }))}${s.budget ? ` von ${eur(s.budget, 0)}` : ''}</span></div>
     ${s.budget ? `<div class="bar budget ${s.left < 0 ? 'over' : used > 85 ? 'warn' : ''}" style="margin-top:8px"><i style="width:${used}%"></i></div>
-      <div class="small muted" style="margin-top:6px">${s.left < 0 ? `<b style="color:var(--bad)">${eur(-s.left)} drüber</b>` : `Noch ${eur(s.left)} frei · ${eur(s.perDay, 0)} pro Tag`}</div>` : ''}
+      <div class="small muted" style="margin-top:6px">${s.left < 0 ? `<b style="color:var(--bad-t)">${eur(-s.left)} drüber</b>` : `Noch ${eur(s.left)} frei · ${eur(s.perDay, 0)} pro Tag`}</div>` : ''}
     ${nexts.length ? `<div class="group-label">Nächste Abbuchungen</div><ul class="list">${nexts.slice(0, 3).map(({ x, d }) => `<li>${badge('repeat', 'violet')}<span class="grow title">${esc(x.name)}</span><span class="meta">${esc(relDay(d))}</span><b>${eur(x.amount)}</b></li>`).join('')}</ul>` : ''}
     <a class="btn ghost sm" href="#/money" style="margin-top:10px">${icon('plus', 15)} Ausgabe erfassen</a>
   </section>`;
@@ -230,8 +230,8 @@ export function render(el) {
       <section class="card" data-card="todos">
         <div class="card-head"><h2>${badge('check', 'green')}Aufgaben</h2><a href="#/todos">Alle</a></div>
         ${openTodos.length ? `<ul class="list">${openTodos.map(t => `
-          <li><input type="checkbox" class="check" data-todo="${t.id}">
-            <div class="grow"><div class="title">${esc(t.title)}</div>${t.due && t.due < k ? '<div class="meta" style="color:var(--bad)">überfällig</div>' : ''}</div>
+          <li><input type="checkbox" class="check" data-todo="${t.id}" aria-label="${esc(t.title)}">
+            <div class="grow"><div class="title">${esc(t.title)}</div>${t.due && t.due < k ? '<div class="meta" style="color:var(--bad-t)">überfällig</div>' : ''}</div>
             ${t.priority === 3 ? '<span class="chip red">Hoch</span>' : ''}<button class="snooze" data-later="${t.id}" aria-label="Auf morgen verschieben">Morgen</button></li>`).join('')}</ul>`
           : '<div class="empty">Alles erledigt.</div>'}
         ${allOpen.length > openTodos.length ? `<a class="btn ghost sm more-btn" href="#/todos">${allOpen.length - openTodos.length} weitere</a>` : ''}
@@ -243,7 +243,7 @@ export function render(el) {
           <li data-recipe="${m.recipe.id}" style="cursor:pointer">${badge(m.slot.icon, m.slot.tone)}
             <div class="grow"><div class="meta">${esc(m.slot.label)}</div><div class="title">${esc(m.recipe.name)}</div></div>
             <span class="chip">${m.recipe.protein} g</span>
-            <input type="checkbox" class="check" data-eat="${m.slot.key}" ${isEaten(k, m.slot.key) ? 'checked' : ''} aria-label="Gegessen"></li>`).join('')}</ul>
+            <input type="checkbox" class="check" data-eat="${m.slot.key}" ${isEaten(k, m.slot.key) ? 'checked' : ''} aria-label="${esc(m.recipe.name)} gegessen"></li>`).join('')}</ul>
         <div class="row small muted" style="margin-top:8px">Gegessen: <b style="color:var(--text)">${bal.protein} g Protein</b> von ${state.meals.goalProtein} g · geplant ${protein} g</div>
         <div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, bal.protein / state.meals.goalProtein * 100)}%"></i></div>
       </section>
@@ -280,7 +280,7 @@ export function render(el) {
       ${state.habits.length ? `<section class="card" data-card="habits">
         <div class="card-head"><h2>${badge('habit', 'teal')}Gewohnheiten</h2><a href="#/habits">Alle</a></div>
         <ul class="list">${state.habits.map(h => `<li>${badge(habitIcon(h), 'gray')}<div class="grow"><div class="title">${esc(h.name)}</div>${goalOf(h) < 7 ? `<div class="meta">${weekCount(h)} von ${goalOf(h)} diese Woche</div>` : ''}</div>
-          <input type="checkbox" class="check" data-habit="${h.id}" ${h.log[k] ? 'checked' : ''}></li>`).join('')}</ul>
+          <input type="checkbox" class="check" data-habit="${h.id}" ${h.log[k] ? 'checked' : ''} aria-label="${esc(h.name)}"></li>`).join('')}</ul>
       </section>` : ''}
     </div>
     <div class="row" style="justify-content:center;margin-top:16px"><button class="btn plain sm" data-customize>${icon('settings', 15)} Startseite anpassen</button></div>`;
@@ -370,10 +370,10 @@ function daySheet() {
     const k = today(), p = dayProgress();
     const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
     const tds = state.todos.filter(t => t.done ? t.doneAt >= dayStart.getTime() : t.due && t.due <= k);
-    const row = (attr, on, title, meta = '') => `<li><input type="checkbox" class="check" ${attr} ${on ? 'checked' : ''}><div class="grow"><div class="title">${esc(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</div></li>`;
+    const row = (attr, on, title, meta = '') => `<li><input type="checkbox" class="check" ${attr} ${on ? 'checked' : ''} aria-label="${esc(title)}"><div class="grow"><div class="title">${esc(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</div></li>`;
     const water = state.water.log[k] || 0;
     return `<div class="day-head"><b>${p.done} von ${p.total}</b> geschafft<div class="bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div></div>
-      ${tds.length ? `<div class="group-label">Aufgaben</div><ul class="list">${tds.map(t => row(`data-dt="${t.id}"`, t.done, t.title, t.due && t.due < k && !t.done ? '<span style="color:var(--bad)">überfällig</span>' : '')).join('')}</ul>` : ''}
+      ${tds.length ? `<div class="group-label">Aufgaben</div><ul class="list">${tds.map(t => row(`data-dt="${t.id}"`, t.done, t.title, t.due && t.due < k && !t.done ? '<span style="color:var(--bad-t)">überfällig</span>' : '')).join('')}</ul>` : ''}
       ${todaysMeals().length ? `<div class="group-label">Essen</div><ul class="list">${todaysMeals().map(m => row(`data-dm="${m.slot.key}"`, isEaten(k, m.slot.key), m.recipe.name, esc(m.slot.label || ''))).join('')}</ul>` : ''}
       ${state.water?.goal ? `<div class="group-label">Wasser</div><div class="row nowrap" style="gap:10px"><button class="btn ghost sm" data-dw="-1" aria-label="Ein Glas weniger">${icon('minus', 15)}</button><b>${water} / ${state.water.goal} Gläser</b><button class="btn sm" data-dw="1" aria-label="Ein Glas mehr">${icon('plus', 15)}</button></div>` : ''}
       ${state.habits.some(dueToday) ? `<div class="group-label">Gewohnheiten</div><ul class="list">${state.habits.filter(dueToday).map(h => row(`data-dh="${h.id}"`, h.log?.[k], h.name)).join('')}</ul>` : ''}
@@ -442,7 +442,7 @@ function cardMenu(k) {
 function customize() {
   let o = order(); const hidden = new Set(state.settings.dashHidden || []);
   const body = () => `<p class="small muted" style="margin-top:0">Wähle, was auf der Startseite erscheint. Zum Sortieren am Griff ziehen oder die Pfeile nutzen. Tipp: Langes Drücken auf eine Kartenüberschrift öffnet ein Schnellmenü.</p>
-    <ul class="list dash-sort">${o.map((k, i) => `<li data-k="${k}"><span class="drag-h" data-drag aria-hidden="true">${icon('grip', 18)}</span><input type="checkbox" class="check" data-show="${k}" ${hidden.has(k) ? '' : 'checked'}><span class="grow">${CARDS[k]}</span>
+    <ul class="list dash-sort">${o.map((k, i) => `<li data-k="${k}"><span class="drag-h" data-drag aria-hidden="true">${icon('grip', 18)}</span><input type="checkbox" class="check" data-show="${k}" ${hidden.has(k) ? '' : 'checked'} aria-label="${esc(CARDS[k])} anzeigen"><span class="grow">${CARDS[k]}</span>
       <button type="button" class="icon-btn" data-mv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Nach oben">${icon('left', 16).replace('<svg', '<svg style="transform:rotate(90deg)"')}</button>
       <button type="button" class="icon-btn" data-mv="${i}:1" ${i === o.length - 1 ? 'disabled' : ''} aria-label="Nach unten">${icon('right', 16).replace('<svg', '<svg style="transform:rotate(90deg)"')}</button></li>`).join('')}</ul>
     <div class="actions"><button type="button" class="btn plain" data-resetdash>Standard</button><span class="spacer"></span><button type="button" class="btn" data-close>Fertig</button></div>`;
