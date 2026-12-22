@@ -2,7 +2,7 @@
 // VERSION, ASSETS und die Vorlade-Liste in index.html schreibt scripts/build-sw.mjs. Nach jeder Änderung an der App ausführen,
 // sonst bekommen Geräte die neue Version nicht.
 /* build:start */
-const VERSION = 'hub-a763794392e9';
+const VERSION = 'hub-ae8956bc7a25';
 const ASSETS = [
   './',
   'index.html',
@@ -31,6 +31,7 @@ const ASSETS = [
   'js/services/ics.js',
   'js/services/meals.js',
   'js/services/media.js',
+  'js/services/merge.js',
   'js/services/money.js',
   'js/services/natural.js',
   'js/services/news.js',
@@ -40,6 +41,7 @@ const ASSETS = [
   'js/services/shopping.js',
   'js/services/stocks.js',
   'js/services/study.js',
+  'js/services/sudoku.js',
   'js/services/sync.js',
   'js/services/weather.js',
   'js/store.js',
@@ -60,6 +62,7 @@ const ASSETS = [
   'js/views/mail.js',
   'js/views/meals.js',
   'js/views/media.js',
+  'js/views/merge.js',
   'js/views/money.js',
   'js/views/more.js',
   'js/views/news.js',
@@ -73,6 +76,7 @@ const ASSETS = [
   'js/views/shopping.js',
   'js/views/stocks.js',
   'js/views/study.js',
+  'js/views/sudoku.js',
   'js/views/todos.js',
   'fonts/inter-latin-ext.woff2',
   'fonts/inter-latin.woff2',
