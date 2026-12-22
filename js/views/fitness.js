@@ -3,14 +3,14 @@ import { esc, fmtDate, today, dkey, addDays, fmtNum, DOW, DOW_LONG, on } from '.
 import { openSheet, formSheet, toast, tip, ask } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
-import { F, PRESETS, applyPreset, workoutById, plannedFor, sessionOn, lastWeight, finishSession, undoSession, draft, saveDraft, clearDraft, weekSessions, weekStreak, latestBody, latestWeight, bodySorted, addBody, bodyAgo, parseExercises, exercisesText } from '../services/fitness.js';
+import { F, PRESETS, applyPreset, workoutById, plannedFor, sessionOn, lastWeight, finishSession, undoSession, draft, saveDraft, clearDraft, weekSessions, weekStreak, latestBody, latestWeight, bodySorted, addBody, bodyAgo, parseExercises, exercisesText, exerciseHistory, exerciseProgress, newRecords } from '../services/fitness.js';
 
 let tab = 'today';
 // Kurzname für die Wochenleiste: "Ganzkörper A" → "Ganzk. A"
 const short = n => n.split(' ').map((w, i) => i === 0 && w.length > 6 ? w.slice(0, 5) + '.' : w).join(' ');
 let chartField = 'weight';
 const FIELDS = { weight: ['Gewicht', 'kg'], waist: ['Taille', 'cm'], chest: ['Brust', 'cm'], arm: ['Oberarm', 'cm'], hips: ['Hüfte', 'cm'], bodyfat: ['Körperfett', '%'] };
-const n1 = v => fmtNum(v, Number.isInteger(v) ? 0 : 1);
+const n1 = v => fmtNum(v, Number.isInteger(v) ? 0 : Number.isInteger(Math.round(v * 100) / 10) ? 1 : 2); // 41,25 kg gibt es wegen der kleinen Scheiben
 const signed = (v, unit) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${n1(Math.abs(v))} ${unit}`;
 
 export function render(el) {
@@ -48,7 +48,26 @@ function todayView() {
       <p class="small muted" style="margin-top:0">Erholung gehört zum Training. ${nextIdx ? `Nächstes Training: <b>${esc(plannedFor(nextIdx).name)}</b> am ${DOW_LONG[(nextIdx.getDay() + 6) % 7]}.` : ''}</p>
       <div class="row">${f.workouts.map(x => `<button class="btn ghost sm" data-start="${x.id}">${icon('dumbbell', 15)} ${esc(x.name)} trotzdem</button>`).join('')}</div></section>`;
   } else main = workoutCard(w);
-  return main + wk + statsCard();
+  return main + wk + progressCard() + statsCard();
+}
+
+// Wie sich die Gewichte je Übung entwickeln
+let allEx = false;
+function progressCard() {
+  const list = exerciseProgress(); if (!list.length) return '';
+  const shown = allEx ? list : list.slice(0, 5);
+  return `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('trend', 'green')}Fortschritt</h2><span class="muted small">seit dem ersten Mal</span></div>
+    <ul class="list">${shown.map(x => { const d = Math.round((x.now - x.first) * 100) / 100; return `<li data-exh="${esc(x.name)}" role="button" tabindex="0" style="cursor:pointer"><div class="grow"><div class="title">${esc(x.name)}</div><div class="meta">${x.n}-mal · Bestwert ${n1(x.best)} kg</div></div>
+      <div style="text-align:right"><b>${n1(x.now)} kg</b><div class="small ${d > 0 ? 'up' : 'muted'}">${d ? signed(d, 'kg') : 'gleich'}</div></div>${icon('right', 16)}</li>`; }).join('')}</ul>
+    ${list.length > shown.length ? `<button class="btn ghost sm more-btn" data-exall>${icon('arrowdown', 15)} ${list.length - shown.length} weitere</button>` : ''}</section>`;
+}
+function openExercise(name) {
+  const h = exerciseHistory(name); if (!h.length) return;
+  const best = h.reduce((a, p) => (p.v > a.v ? p : a));
+  openSheet(name, `<div class="kpis"><div><div class="meta">Zuletzt</div><div class="kpi">${n1(h.at(-1).v)} kg</div></div><div><div class="meta">Bestwert</div><div class="kpi">${n1(best.v)} kg</div></div><div><div class="meta">Seit Beginn</div><div class="kpi">${h.length > 1 ? signed(Math.round((h.at(-1).v - h[0].v) * 100) / 100, 'kg') : '–'}</div></div></div>
+    ${lineChart(h, 'kg')}
+    <ul class="list" style="margin-top:12px">${[...h].reverse().slice(0, 8).map(p => `<li><span class="grow">${fmtDate(p.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>${p === best ? '<span class="chip green">Bestwert</span>' : ''}<b>${n1(p.v)} kg</b></li>`).join('')}</ul>
+    <div class="actions"><button type="button" class="btn ghost" data-close>Schließen</button></div>`);
 }
 
 function workoutCard(w) {
@@ -57,7 +76,7 @@ function workoutCard(w) {
     <div class="card-head"><h2>${badge('dumbbell', 'indigo')}${esc(w.name)}</h2><span class="muted small">${w.exercises.length} Übungen</span></div>
     <form data-session="${w.id}">
       <ul class="list ex-list">${w.exercises.map((x, i) => { const lw = lastWeight(x.name); return `<li>
-        <div class="grow"><div class="title">${esc(x.name)}</div><div class="meta">${x.sets} × ${esc(x.reps)}${lw != null ? ` · zuletzt ${n1(lw)} kg` : ''}</div></div>
+        <div class="grow" ${lw != null ? `data-exh="${esc(x.name)}" role="button" tabindex="0" style="cursor:pointer"` : ''}><div class="title">${esc(x.name)}</div><div class="meta">${x.sets} × ${esc(x.reps)}${lw != null ? ` · zuletzt ${n1(lw)} kg` : ''}</div></div>
         <label class="kg"><input type="number" inputmode="decimal" step="any" min="0" name="w${i}" value="${esc(typed[x.name] ?? '')}" placeholder="${lw != null ? n1(lw).replace('.', ',') : 'kg'}" aria-label="Gewicht für ${esc(x.name)} in kg"><span>kg</span></label></li>`; }).join('')}</ul>
       <p class="small muted" style="margin:8px 0 10px">Gewichte sind freiwillig. Leer lassen übernimmt nichts.</p>
       <button class="btn" style="width:100%;justify-content:center;padding:12px">${icon('check', 18)} Training abschließen</button>
@@ -177,7 +196,7 @@ function editBody(date) {
   }, { submitLabel: 'Speichern', onDelete: date ? () => { f.body = f.body.filter(b => b.date !== date); save(); refresh(); } : null });
 }
 
-const num = v => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : Math.round(n * 10) / 10; };
+const num = v => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : Math.round(n * 100) / 100; };
 
 function bind(el) {
   if (el.dataset.bound) return;
@@ -193,7 +212,9 @@ function bind(el) {
     const w = workoutById(t.dataset.session); if (!w) return;
     const fd = new FormData(t); const weights = {};
     w.exercises.forEach((x, i) => { const v = num(fd.get('w' + i)); if (v != null) weights[x.name] = v; });
-    finishSession(w, weights); clearDraft(); refresh(); toast('Training gespeichert. Stark!');
+    const rec = newRecords(weights);
+    finishSession(w, weights); clearDraft(); refresh();
+    toast(rec.length ? `Neuer Bestwert: ${rec.slice(0, 2).join(' und ')}${rec.length > 2 ? ` und ${rec.length - 2} mehr` : ''}. Stark!` : 'Training gespeichert. Stark!');
   });
   on(el, 'click', '[data-start]', (e, t) => { saveDraft(t.dataset.start); refresh(); });
   on(el, 'click', '[data-nostart]', () => { clearDraft(); refresh(); });
@@ -201,7 +222,10 @@ function bind(el) {
     const f2 = t.form, w = workoutById(f2.dataset.session); if (!w) return;
     saveDraft(w.id, Object.fromEntries(w.exercises.map((x, i) => [x.name, f2.elements['w' + i].value]).filter(([, v]) => v !== '')));
   });
-  on(el, 'click', '[data-undo]', () => { undoSession(); refresh(); });
+  // Zurück zum offenen Training, die eingetragenen Gewichte stehen wieder drin
+  on(el, 'click', '[data-undo]', () => { const s = sessionOn(today()); undoSession(); if (s && workoutById(s.workoutId)) saveDraft(s.workoutId, s.weights); refresh(); });
+  on(el, 'click', '[data-exh]', (e, t) => openExercise(t.dataset.exh));
+  on(el, 'click', '[data-exall]', () => { allEx = true; refresh(); });
   on(el, 'click', '[data-pday]', (e, t) => editDay(Number(t.dataset.pday)));
   on(el, 'click', '[data-wedit]', (e, t) => editWorkout(workoutById(t.dataset.wedit)));
   on(el, 'click', '[data-wnew]', () => editWorkout(null));

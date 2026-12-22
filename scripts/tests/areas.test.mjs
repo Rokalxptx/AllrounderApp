@@ -220,3 +220,12 @@ test('Checkliste: Enter setzt fort, leere Zeile beendet, Taste schaltet um', asy
   assert.deepEqual(toggleCheck('A\nBrot', 6), { text: 'A\n- [ ] Brot', pos: 12 });
   assert.deepEqual(toggleCheck('A\n- [ ] Brot', 12), { text: 'A\nBrot', pos: 6 });
 });
+
+test('Training: Verlauf und Bestwerte je Übung', async () => {
+  const { exerciseProgress, newRecords, lastWeight } = await import('../../js/services/fitness.js');
+  state.fitness = { workouts: [], plan: {}, body: [], goalWeight: null, sessions: [
+    { date: '2026-01-05', weights: { Bank: 45, Rudern: 30 } }, { date: '2026-01-01', weights: { Bank: 41.25 } }, { date: '2026-01-09', weights: { Bank: 42.5 } }] };
+  assert.deepEqual(exerciseProgress(), [{ name: 'Bank', n: 3, now: 42.5, first: 41.25, best: 45 }]);
+  state.fitness.sessions.reverse(); assert.equal(lastWeight('Bank'), 42.5); assert.equal(lastWeight('Rudern'), 30); assert.equal(lastWeight('X'), null);
+  assert.deepEqual(newRecords({ Bank: 45, Rudern: 32.5, Neu: 10 }, '2026-01-12'), ['Rudern']);
+});

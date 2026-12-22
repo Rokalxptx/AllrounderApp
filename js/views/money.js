@@ -5,7 +5,7 @@ import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { M, CATS, CYCLES, parseExpense, addExpense, eur, ymOf, ymLabel, ymShift, monthSummary, subsTotal, nextCharge, monthlyOf, frequentExpenses, monthTotals } from '../services/money.js';
 
-let tab = 'month';
+let tab = 'month', catF = ''; // catF: nur Buchungen dieser Kategorie zeigen
 let ym = ymOf(), thisYm = ym;
 
 export function render(el) {
@@ -31,7 +31,10 @@ function monthView() {
   const prevSame = s.isNow ? prev.ex.filter(x => Number(x.date.slice(8)) <= s.dayNo).reduce((a, x) => a + x.amount, 0) + prev.charged.filter(c => Number(c.date.slice(8)) <= s.dayNo).reduce((a, c) => a + c.sub.amount, 0) : prev.total;
   const diff = prevSame ? Math.round((s.total - prevSame) / prevSame * 100) : null;
   const days = {};
-  for (const x of s.ex) (days[x.date] ||= []).push(x);
+  if (catF && !s.byCat[catF]) catF = '';
+  const only = catF && (CATS[catF] || CATS.other)[0];
+  for (const x of s.ex) if (!catF || x.cat === catF) (days[x.date] ||= []).push(x);
+  const subsHere = !catF || catF === 'subs' ? s.charged : [];
   return `${tip('money', 'Tippe einfach Betrag und Zweck ein, z. B. <b>„12,50 Döner“</b> oder <b>„Rewe 34,20“</b>. Die Kategorie wird erraten, mit <b>#Freizeit</b> legst du sie selbst fest. Abos zählen automatisch mit.')}
     <div class="month-nav"><button class="icon-btn" data-ym="-1" aria-label="Vorheriger Monat">${icon('left', 18)}</button><b>${esc(ymLabel(ym))}</b><button class="icon-btn" data-ym="1" ${s.isNow ? 'disabled' : ''} aria-label="Nächster Monat">${icon('right', 18)}</button></div>
     ${s.isNow ? `<form class="quick-add" data-exp><input id="exp-quick" type="text" inputmode="text" placeholder="z. B. „12,50 Döner“" autocomplete="off" enterkeyhint="done"><button class="btn" aria-label="Ausgabe speichern">${icon('plus', 18)}</button></form>
@@ -48,11 +51,12 @@ function monthView() {
     </section>
     ${trendCard()}
     ${cats.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('chart', 'violet')}Nach Kategorie</h2></div>
-      <ul class="list cat-bars">${cats.map(([k, v]) => { const [l, ic, tone] = CATS[k] || CATS.other; return `<li>${badge(ic, tone)}<div class="grow"><div class="row nowrap"><span class="grow title">${esc(l)}</span><b>${eur(v)}</b></div><div class="bar thin"><i style="width:${v / maxCat * 100}%"></i></div></div></li>`; }).join('')}</ul></section>` : ''}
-    <section class="card"><div class="card-head"><h2>${badge('wallet', 'green')}Buchungen</h2><button class="btn ghost sm" data-expnew>${icon('plus', 15)} Neu</button></div>
+      <ul class="list cat-bars">${cats.map(([k, v]) => { const [l, ic, tone] = CATS[k] || CATS.other; return `<li data-catf="${esc(k)}" role="button" tabindex="0" style="cursor:pointer">${badge(ic, tone)}<div class="grow"><div class="row nowrap"><span class="grow title">${esc(l)}</span><b>${eur(v)}</b></div><div class="bar thin"><i style="width:${v / maxCat * 100}%"></i></div></div></li>`; }).join('')}</ul></section>` : ''}
+    <section class="card" id="bookings"><div class="card-head"><h2>${badge('wallet', 'green')}Buchungen</h2><button class="btn ghost sm" data-expnew>${icon('plus', 15)} Neu</button></div>
+      ${only ? `<div class="chips"><button class="chip on" data-catf="" aria-label="Filter ${esc(only)} aufheben">${esc(only)} ${eur(s.byCat[catF])} ${icon('x', 13)}</button></div>` : ''}
       ${s.ex.length || s.charged.length ? Object.keys(days).sort().reverse().map(d => `<div class="group-label">${esc(relDay(d))} · ${eur(days[d].reduce((a, x) => a + x.amount, 0))}</div>
         <ul class="list">${days[d].map(x => { const [l, ic, tone] = CATS[x.cat] || CATS.other; return `<li data-exp-edit="${x.id}" style="cursor:pointer">${badge(ic, tone)}<div class="grow"><div class="title">${esc(x.note || l)}</div><div class="meta">${esc(l)}</div></div><b>${eur(x.amount)}</b></li>`; }).join('')}</ul>`).join('')
-        + (s.charged.length ? `<div class="group-label">Abos in diesem Monat</div><ul class="list">${s.charged.map(c => `<li>${badge('repeat', 'violet')}<div class="grow"><div class="title">${esc(c.sub.name)}</div><div class="meta">${esc(fmtDate(c.date))} · automatisch</div></div><b>${eur(c.sub.amount)}</b></li>`).join('')}</ul>` : '')
+        + (subsHere.length ? `<div class="group-label">Abos in diesem Monat</div><ul class="list">${subsHere.map(c => `<li>${badge('repeat', 'violet')}<div class="grow"><div class="title">${esc(c.sub.name)}</div><div class="meta">${esc(fmtDate(c.date))} · automatisch</div></div><b>${eur(c.sub.amount)}</b></li>`).join('')}</ul>` : '')
         : `<div class="empty">${s.isNow ? 'Noch keine Ausgaben in diesem Monat.' : 'Keine Ausgaben in diesem Monat.'}</div>`}
     </section>`;
 }
@@ -141,6 +145,7 @@ function bind(el) {
   on(el, 'click', '[data-ym]', (e, t) => { ym = ymShift(ym, Number(t.dataset.ym)); refresh(); });
   on(el, 'click', '[data-ymgo]', (e, t) => { ym = t.dataset.ymgo; refresh(); });
   on(el, 'click', '[data-budget]', editBudget);
+  on(el, 'click', '[data-catf]', (e, t) => { catF = t.dataset.catf; refresh(); if (catF) document.getElementById('bookings')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
   on(el, 'click', '[data-expnew]', () => editExpense(null));
   on(el, 'click', '[data-exp-edit]', (e, t) => { const x = M().expenses.find(y => y.id === t.dataset.expEdit); if (x) editExpense(x); });
   on(el, 'click', '[data-subnew]', () => editSub(null));

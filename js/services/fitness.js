@@ -38,9 +38,19 @@ export const sessionOn = k => F().sessions.find(s => s.date === k);
 
 // Letztes Gewicht je Übung (für die Vorgabe beim nächsten Training)
 export function lastWeight(name) {
-  const s = [...F().sessions].reverse().find(x => x.weights?.[name] != null);
-  return s ? s.weights[name] : null;
+  return exerciseHistory(name).at(-1)?.v ?? null; // nach Datum: der Sync kann die Reihenfolge der Einheiten ändern
 }
+
+// Verlauf einer Übung: [{ date, v }], ältester zuerst
+export const exerciseHistory = name => [...F().sessions].sort((a, b) => a.date.localeCompare(b.date)).filter(s => s.weights?.[name] > 0).map(s => ({ date: s.date, v: s.weights[name] }));
+// Übungen mit mindestens zwei Einträgen, zuletzt trainierte zuerst
+export function exerciseProgress() {
+  const names = [...new Set([...F().sessions].sort((a, b) => b.date.localeCompare(a.date)).flatMap(s => Object.keys(s.weights || {})))];
+  return names.map(name => ({ name, h: exerciseHistory(name) })).filter(x => x.h.length > 1)
+    .map(({ name, h }) => ({ name, n: h.length, now: h.at(-1).v, first: h[0].v, best: Math.max(...h.map(p => p.v)) }));
+}
+// Welche Gewichte sind neue Bestwerte (mehr als an allen anderen Tagen)?
+export const newRecords = (weights, k = today()) => Object.entries(weights).filter(([name, v]) => { const old = exerciseHistory(name).filter(p => p.date !== k); return old.length && v > Math.max(...old.map(p => p.v)); }).map(([name]) => name);
 
 export function finishSession(w, weights = {}, k = today()) {
   const f = F();
