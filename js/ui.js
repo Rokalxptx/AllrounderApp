@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { $, esc } from './util.js';
 import { state, save } from './store.js';
 
@@ -154,12 +155,10 @@ export function flatFields(fields) {
 }
 
 // ---------- Tipps (einmalig, wegklickbar) ----------
-const TIP_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg>';
-const CLOSE_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
 export function tip(id, html) {
   const seen = state.settings.tipsSeen || [];
   if (seen.includes(id) || state.settings.tipsOff) return '';
-  return `<div class="tip" data-tip="${esc(id)}"><span class="tip-i">${TIP_ICON}</span><div class="grow small">${html}</div><button type="button" class="icon-btn" data-tip-close="${esc(id)}" aria-label="Tipp schließen">${CLOSE_ICON}</button></div>`;
+  return `<div class="tip" data-tip="${esc(id)}"><span class="tip-i">${icon('bulb', 18)}</span><div class="grow small">${html}</div><button type="button" class="icon-btn" data-tip-close="${esc(id)}" aria-label="Tipp schließen">${icon('x', 15)}</button></div>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-tip-close]');

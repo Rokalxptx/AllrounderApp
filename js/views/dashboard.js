@@ -94,11 +94,11 @@ function briefCard() {
 function fitnessCard() {
   const f = F();
   const b = latestBody();
-  if (!f.workouts.length) return `<section class="card" data-card="fitness"><div class="card-head"><h2>${badge('dumbbell', 'amber')}Fitness</h2><a href="#/fitness">Öffnen</a></div>
+  if (!f.workouts.length) return `<section class="card" data-card="fitness"><div class="card-head"><h2>${badge('dumbbell', 'indigo')}Fitness</h2><a href="#/fitness">Öffnen</a></div>
     <div class="empty empty-cta">Noch kein Trainingsplan. In einer Minute eingerichtet.<a class="btn ghost sm" href="#/fitness">Plan wählen</a></div></section>`;
   const done = sessionOn(today()), w = plannedFor();
   const week = weekSessions();
-  return `<section class="card" data-card="fitness"><div class="card-head"><h2>${badge('dumbbell', 'amber')}Fitness</h2><a href="#/fitness">Öffnen</a></div>
+  return `<section class="card" data-card="fitness"><div class="card-head"><h2>${badge('dumbbell', 'indigo')}Fitness</h2><a href="#/fitness">Öffnen</a></div>
     <div class="row nowrap" style="gap:10px;margin-bottom:10px"><div class="grow"><div class="meta">Heute</div><div class="title" style="font-weight:600">${done ? `${esc(done.name)} erledigt` : w ? esc(w.name) : 'Ruhetag'}</div></div>
       ${!done && w ? `<a class="btn sm" href="#/fitness">Starten</a>` : done ? `<span class="chip green">${icon('check', 13)} Erledigt</span>` : ''}</div>
     <div class="fweek mini">${week.map(({ k: d, s }, i) => `<div class="fday ${s ? 'done' : ''} ${d === today() ? 'today' : ''}"><span class="meta">${DOW[i]}</span><span class="dot-lg">${s ? icon('check', 12) : ''}</span></div>`).join('')}</div>
@@ -122,7 +122,7 @@ function moneyCard() {
 function studyCard() {
   const links = ST().links, ex = upcomingExams()[0], wk = weekTotal();
   if (!links.length && !ST().subjects.length) return '';
-  return `<section class="card" data-card="study"><div class="card-head"><h2>${badge('grad', 'violet')}Studium</h2><a href="#/study">Öffnen</a></div>
+  return `<section class="card" data-card="study"><div class="card-head"><h2>${badge('grad', 'indigo')}Studium</h2><a href="#/study">Öffnen</a></div>
     ${ex ? `<div class="row nowrap" style="gap:10px;margin-bottom:10px"><div class="grow"><div class="meta">Nächste Klausur</div><div class="title" style="font-weight:600">${esc(ex.name)}</div></div><span class="chip ${daysUntil(ex.examDate) <= 7 ? 'red' : ''}">${daysUntil(ex.examDate) === 0 ? 'heute' : `in ${daysUntil(ex.examDate)} Tagen`}</span></div>` : ''}
     ${ST().subjects.length ? `<div class="small muted" style="margin-bottom:10px">Diese Woche gelernt: <b style="color:var(--text)">${fmtMin(wk)}</b></div>` : ''}
     <div class="row">${links.slice(0, 2).map(l => `<a class="btn sm" href="${esc(/^https:\/\//i.test(l.url) ? l.url : '#')}" target="_blank" rel="noopener">${icon('grad', 15)} ${esc(l.name)}</a>`).join('')}</div>
@@ -135,7 +135,7 @@ function goalsCard() {
   const all = G().filter(g => g.year === y);
   if (!all.length) return '';
   const yp = yearProgress(y);
-  return `<section class="card" data-card="goals"><div class="card-head"><h2>${badge('flag', 'green')}Ziele ${y}</h2><a href="#/goals">${all.length - open.length} / ${all.length} erreicht</a></div>
+  return `<section class="card" data-card="goals"><div class="card-head"><h2>${badge('goal', 'green')}Ziele ${y}</h2><a href="#/goals">${all.length - open.length} / ${all.length} erreicht</a></div>
     ${open.length ? `<ul class="list">${open.slice(0, 4).map(g => `<li><a href="#/goals" class="grow" style="text-decoration:none;color:inherit"><div class="row nowrap"><span class="grow title">${esc(g.title)}</span><span class="meta">${g.kind === 'count' ? `${Math.round(pct(g) * 100)} %` : 'offen'}</span></div>
       ${g.kind === 'count' ? `<div class="bar goal-bar thin"><i style="width:${pct(g) * 100}%"></i><em style="left:${yp * 100}%"></em></div>` : ''}</a></li>`).join('')}</ul>` : '<div class="empty">Alle Ziele erreicht. Stark!</div>'}
   </section>`;
@@ -144,7 +144,7 @@ function goalsCard() {
 function newsCard() {
   const f = newsFeed();
   const items = (f?.cats?.top?.length ? f.cats.top : topNews(5)).slice(0, 4);
-  return `<section class="card" data-card="news"><div class="card-head"><h2>${badge('news', 'blue')}News</h2><a href="#/news">Alle</a></div>
+  return `<section class="card" data-card="news"><div class="card-head"><h2>${badge('news', 'red')}News</h2><a href="#/news">Alle</a></div>
     ${items.length ? `<ul class="list">${items.map(n => `<li><a class="grow news-link" href="${esc(n.url)}" target="_blank" rel="noopener"><div class="title">${esc(n.title)}</div><div class="meta">${esc(n.source || '')}${n.datetime ? ` · ${timeAgo(n.datetime)}` : ''}</div></a></li>`).join('')}</ul>` : '<div class="empty">News werden geladen …</div>'}
   </section>`;
 }
@@ -201,12 +201,12 @@ export function render(el) {
         ${dp.total ? ringHtml(dp) : ''}
         <a class="stat" href="#/calendar">${icon('calendar', 14)} ${events.length ? `${events.length} Termin${events.length > 1 ? 'e' : ''}` : 'Keine Termine'}</a>
         <a class="stat" href="#/todos">${icon('check', 14)} ${openTodos.length} offen</a>
-        <a class="stat" href="#/meals">${icon('dumbbell', 14)} ${bal.protein} / ${state.meals.goalProtein} g Protein</a>
+        <a class="stat" href="#/meals">${icon('utensils', 14)} ${bal.protein} / ${state.meals.goalProtein} g Protein</a>
       </div>
       ${season.deco ? `<div class="deco">${icon(season.deco, 130)}</div>` : ''}
     </section>
 
-    <div class="quick-actions">${[['todo', 'check', 'Aufgabe'], ['event', 'calendar', 'Termin'], ['shop', 'cart', 'Einkauf'], ['note', 'note', 'Notiz']].map(([k, ic, l]) => `<button type="button" data-qa="${k}">${badge(ic, k === 'todo' ? 'green' : k === 'shop' ? 'blue' : k === 'note' ? 'amber' : '')}${l}</button>`).join('')}</div>
+    <div class="quick-actions">${[['todo', 'check', 'Aufgabe'], ['event', 'calendar', 'Termin'], ['shop', 'cart', 'Einkauf'], ['note', 'note', 'Notiz']].map(([k, ic, l]) => `<button type="button" data-qa="${k}">${badge(ic, k === 'todo' ? 'green' : k === 'shop' ? 'blue' : k === 'note' ? 'amber' : 'red')}${l}</button>`).join('')}</div>
     ${backupHint()}
     <div class="grid cols-2" id="dash-grid">
       ${briefCard()}
@@ -217,7 +217,7 @@ export function render(el) {
       ${goalsCard()}
       ${studyCard()}
       <section class="card" data-card="today">
-        <div class="card-head"><h2>${badge('calendar')}Heute</h2><a href="#/calendar">Kalender</a></div>
+        <div class="card-head"><h2>${badge('calendar', 'red')}Heute</h2><a href="#/calendar">Kalender</a></div>
         ${hol ? `<div class="chip green" style="margin-bottom:8px">${esc(hol.name)}</div>` : ''}
         ${events.length ? `<ul class="list">${events.map(e => `
           <li data-ev="${e.id}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')}"></span>
@@ -238,7 +238,7 @@ export function render(el) {
       </section>
 
       <section class="card" data-card="meals">
-        <div class="card-head"><h2>${badge('utensils', 'amber')}Essen heute</h2><a href="#/meals">Öffnen</a></div>
+        <div class="card-head"><h2>${badge('utensils', 'orange')}Essen heute</h2><a href="#/meals">Öffnen</a></div>
         <ul class="list">${meals.map(m => `
           <li data-recipe="${m.recipe.id}" style="cursor:pointer">${badge(m.slot.icon, m.slot.tone)}
             <div class="grow"><div class="meta">${esc(m.slot.label)}</div><div class="title">${esc(m.recipe.name)}</div></div>
@@ -257,7 +257,7 @@ export function render(el) {
       ${briefingHtml({ compact: true }).replace('<section class="card', '<section data-card="stocks" class="card')}
 
       <section class="card" data-card="mail">
-        <div class="card-head"><h2>${badge('mail', 'violet')}Wichtige E-Mails</h2><a href="#/mail">Postfach</a></div>
+        <div class="card-head"><h2>${badge('mail', 'blue')}Wichtige E-Mails</h2><a href="#/mail">Postfach</a></div>
         ${mails.length ? `<ul class="list">${mails.map(m => `<li><div class="grow"><div class="title"><b>${esc(senderName(m.from))}</b></div><div class="meta title">${esc(m.subject)}</div></div>${m.unread ? '<span class="badge">neu</span>' : ''}</li>`).join('')}</ul>`
           : `<div class="empty">${state.mail.clientId ? 'Keine wichtigen Mails. Im Postfach aktualisieren.' : 'Noch nicht verbunden. <a href="#/mail">Einrichten</a>'}</div>`}
       </section>
@@ -270,15 +270,15 @@ export function render(el) {
         <p class="small muted" style="margin:10px 0 0">Eigene Countdowns: beim Termin „Countdown auf der Startseite zeigen“ anhaken.</p>
       </section>` : ''}
 
-      <section class="card" id="wx-card" data-card="weather"><div class="card-head"><h2>${badge('cloudsun', 'blue')}Wetter</h2></div><div class="fc">${[...Array(5)].map(() => '<div class="fc-d skel"></div>').join('')}</div></section>
+      <section class="card" id="wx-card" data-card="weather"><div class="card-head"><h2>${badge('cloudsun', 'cyan')}Wetter</h2></div><div class="fc">${[...Array(5)].map(() => '<div class="fc-d skel"></div>').join('')}</div></section>
 
       <section class="card" data-card="water">
-        <div class="card-head"><h2>${badge('drop', 'blue')}Wasser</h2><span class="muted small">${water} / ${state.water.goal} Gläser</span></div>
+        <div class="card-head"><h2>${badge('drop', 'cyan')}Wasser</h2><span class="muted small">${water} / ${state.water.goal} Gläser</span></div>
         <div class="water">${[...Array(state.water.goal)].map((_, i) => `<button data-water="${i + 1}" class="${i < water ? 'on' : ''}" aria-label="${i + 1} Gläser"></button>`).join('')}</div>
       </section>
 
       ${state.habits.length ? `<section class="card" data-card="habits">
-        <div class="card-head"><h2>${badge('target', 'pink')}Gewohnheiten</h2><a href="#/habits">Alle</a></div>
+        <div class="card-head"><h2>${badge('habit', 'teal')}Gewohnheiten</h2><a href="#/habits">Alle</a></div>
         <ul class="list">${state.habits.map(h => `<li>${badge(habitIcon(h), 'gray')}<div class="grow title">${esc(h.name)}</div>
           <input type="checkbox" class="check" data-habit="${h.id}" ${h.log[k] ? 'checked' : ''}></li>`).join('')}</ul>
       </section>` : ''}
@@ -306,12 +306,12 @@ async function loadWeather(el) {
 function paintWeather(el, w) {
   const box = el.querySelector('#wx');
   const card = el.querySelector('#wx-card');
-  if (!w) { el.querySelector('#brief-wx')?.remove(); if (card) card.innerHTML = `<div class="card-head"><h2>${badge('cloudsun', 'blue')}Wetter</h2></div><div class="empty">Gerade keine Verbindung. Das Wetter erscheint, sobald du wieder online bist.</div>`; return; }
+  if (!w) { el.querySelector('#brief-wx')?.remove(); if (card) card.innerHTML = `<div class="card-head"><h2>${badge('cloudsun', 'cyan')}Wetter</h2></div><div class="empty">Gerade keine Verbindung. Das Wetter erscheint, sobald du wieder online bist.</div>`; return; }
   const d = fromToday(w);
   const where = `${esc(w.city)}${usingDefault() ? ' · <a href="#/settings">Ort ändern</a>' : ''}`;
   const stand = w.stale ? `Stand ${timeAgo(w.at)}` : '';
   if (card && d.time.length) {
-    card.innerHTML = `<div class="card-head"><h2>${badge('cloudsun', 'blue')}Wetter</h2><span class="muted small">${where}</span></div>
+    card.innerHTML = `<div class="card-head"><h2>${badge('cloudsun', 'cyan')}Wetter</h2><span class="muted small">${where}</span></div>
       <div class="fc">${d.time.map((x, i) => `<div class="fc-d"><div class="meta">${i === 0 ? 'Heute' : DOW[(new Date(x + 'T12:00').getDay() + 6) % 7]}</div>
         ${icon(wxIcon(d.weather_code[i]), 26)}<div><b>${Math.round(d.temperature_2m_max[i])}°</b> <span class="muted">${Math.round(d.temperature_2m_min[i])}°</span></div>
         <div class="meta">${icon('drop', 11)} ${d.precipitation_probability_max?.[i] ?? 0} %</div></div>`).join('')}</div>

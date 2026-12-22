@@ -51,7 +51,7 @@ function stats(days = 30) {
 function editorHtml(k) {
   const e = entry(k) || {}, isToday = k === today();
   return `<section class="card jr-edit" data-jday="${k}">
-    <div class="card-head"><h2>${badge('heart', 'pink')}${isToday ? 'Wie war dein Tag?' : esc(fmtLong(k))}</h2>${e.m ? `<span class="small muted" data-jsaved>Gespeichert</span>` : '<span class="small muted" data-jsaved></span>'}</div>
+    <div class="card-head"><h2>${badge('journal', 'amber')}${isToday ? 'Wie war dein Tag?' : esc(fmtLong(k))}</h2>${e.m ? `<span class="small muted" data-jsaved>Gespeichert</span>` : '<span class="small muted" data-jsaved></span>'}</div>
     <div class="jr-moods" role="radiogroup" aria-label="Stimmung">${MOODS.map(([m, l]) => `<button type="button" class="jr-mood ${e.m === m ? 'on' : ''}" data-jm="${m}" role="radio" aria-checked="${e.m === m}" style="--mc:${moodOf(m)[2]}">${face(m, 34)}<span>${l}</span></button>`).join('')}</div>
     <div class="jr-tags">${tagList().map(t => `<button type="button" class="chip ${(e.t || []).includes(t) ? 'on' : ''}" data-jt="${esc(t)}">${esc(t)}</button>`).join('')}<button type="button" class="chip jr-addtag" data-jtadd aria-label="Stichwort hinzufügen">${icon('plus', 13)}</button></div>
     <label class="field" style="margin-top:10px"><span>${esc(promptOf(k))}</span><textarea rows="4" data-jx placeholder="Ein paar Zeilen reichen …">${esc(e.x || '')}</textarea></label>
@@ -97,7 +97,7 @@ function listHtml() {
   const all = Object.entries(J().e).filter(([, e]) => (e.x || '').trim() || (e.t || []).length).sort((a, b) => b[0].localeCompare(a[0]));
   const list = qq ? all.filter(([k, e]) => (e.x || '').toLowerCase().includes(qq) || (e.t || []).some(t => t.toLowerCase().includes(qq)) || fmtLong(k).toLowerCase().includes(qq)) : all;
   if (!all.length) return '';
-  return `<section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('note', 'blue')}Einträge</h2><span class="small muted">${all.length}</span></div>
+  return `<section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('note', 'amber')}Einträge</h2><span class="small muted">${all.length}</span></div>
     <label class="md-search" style="margin-bottom:8px">${icon('search', 18)}<input id="jr-q" type="search" placeholder="Einträge durchsuchen …" value="${esc(q)}" autocomplete="off"></label>
     <ul class="jr-list" data-jlist>${listItems(list)}</ul></section>`;
 }

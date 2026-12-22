@@ -27,6 +27,7 @@ export const RADII = { round: 'Rund', soft: 'Weich', sharp: 'Eckig' };
 export const PATTERNS = { none: 'Keins', map: 'Weltkarte', topo: 'Höhenlinien', dots: 'Punkte', grid: 'Raster', lines: 'Linien', waves: 'Wellen', hex: 'Waben' };
 export const BGS = { plain: 'Schlicht', tint: 'Getönt', gradient: 'Verlauf', aurora: 'Polarlicht', oled: 'Tiefschwarz', photo: 'Eigenes Foto' };
 export const ICONW = { thin: 'Fein', normal: 'Normal', bold: 'Kräftig' };
+export const ICONTILE = { color: 'Farbig', soft: 'Zart' };
 export const DENSITY = { normal: 'Luftig', compact: 'Kompakt' };
 export const CARDS = { glass: 'Glas', solid: 'Matt', outline: 'Umriss', float: 'Schwebend' };
 export const TABSTYLE = { float: 'Schwebend', classic: 'Klassisch', icons: 'Nur Symbole' };
@@ -50,7 +51,7 @@ export const PRESETS = {
   studio: { label: 'Studio', theme: 'schiefer', font: 'system', radius: 'sharp', bg: 'oled', cards: 'outline', tabStyle: 'classic', iconW: 'bold', particles: false },
 };
 
-export const designDefaults = { theme: 'standard', font: 'inter', textSize: 'm', radius: 'round', bg: 'plain', pattern: 'none', density: 'normal', motion: true, particles: true, glass: true, cards: 'glass', tabStyle: 'float', head: 'large', iconW: 'normal', photoDim: 35, photoBlur: 0, glassT: 42, glassBlur: 22, glassGlow: 100, customColor: '#4f5bd5' };
+export const designDefaults = { theme: 'standard', font: 'inter', textSize: 'm', radius: 'round', bg: 'plain', pattern: 'none', density: 'normal', motion: true, particles: true, glass: true, cards: 'glass', tabStyle: 'float', head: 'large', iconW: 'normal', iconTile: 'color', photoDim: 35, photoBlur: 0, glassT: 42, glassBlur: 22, glassGlow: 100, customColor: '#4f5bd5' };
 export const GLASS_DEFAULTS = { glassT: 42, glassBlur: 22, glassGlow: 100 };
 export const GLASS_STYLES = {
   standard: { label: 'Standard', ...GLASS_DEFAULTS },
@@ -84,6 +85,7 @@ export function applyDesign() {
   set('tabs', d.tabStyle || 'float', 'float');
   set('head', d.head || 'large', 'large');
   set('iconw', ICONW[d.iconW] ? d.iconW : 'normal', 'normal');
+  set('icontile', ICONTILE[d.iconTile] ? d.iconTile : 'color', 'color');
   if (!document.getElementById('bg-fx') && document.body) { const fx = document.createElement('div'); fx.id = 'bg-fx'; fx.setAttribute('aria-hidden', 'true'); document.body.prepend(fx); }
   applyPhoto(d);
   // Glas-Regler: Durchsichtigkeit, Unschärfe, Farbschimmer

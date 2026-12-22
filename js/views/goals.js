@@ -26,7 +26,7 @@ export function render(el) {
     ${all.length ? `<div class="kpi-tiles" style="margin-bottom:14px">
       <div class="card"><div class="meta">Geschafft</div><div class="kpi">${done.length} / ${all.length}</div><span class="small muted">Ziele</span></div>
       <div class="card"><div class="meta">Fortschritt</div><div class="kpi">${Math.round(avg * 100)} %</div><span class="small muted">im Schnitt</span></div></div>` : ''}
-    ${open.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('flag', 'green')}Offen</h2></div><ul class="list goal-list">${open.map(g => goalRow(g, yp)).join('')}</ul></section>` : ''}
+    ${open.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('goal', 'green')}Offen</h2></div><ul class="list goal-list">${open.map(g => goalRow(g, yp)).join('')}</ul></section>` : ''}
     ${done.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('check', 'green')}Erreicht</h2></div><ul class="list goal-list">${done.map(g => goalRow(g, yp)).join('')}</ul></section>` : ''}
     ${!all.length && carry.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('repeat', 'amber')}Aus ${year - 1} offen</h2></div>
       <p class="small muted" style="margin:-4px 0 10px">${carry.map(g => esc(g.title)).join(' · ')}</p>
@@ -77,7 +77,7 @@ export function editGoal(g, preset) {
 }
 
 function celebrate(g) {
-  openSheet('Ziel erreicht', `<div class="celebrate">${badge('flag', 'green').replace('class="ib', 'class="ib lg')}<h2>${esc(g.title)}</h2><p class="muted">Stark gemacht. Dieses Ziel ist geschafft.</p><button class="btn" data-close style="margin-top:8px">Weiter</button></div>`, {
+  openSheet('Ziel erreicht', `<div class="celebrate">${badge('goal', 'green').replace('class="ib', 'class="ib lg')}<h2>${esc(g.title)}</h2><p class="muted">Stark gemacht. Dieses Ziel ist geschafft.</p><button class="btn" data-close style="margin-top:8px">Weiter</button></div>`, {
     onMount(el, close) { el.querySelector('[data-close]').onclick = close; },
   });
 }

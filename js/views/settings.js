@@ -4,7 +4,7 @@ import { toast, ask, openSheet } from '../ui.js';
 import { refresh, showWhatsNew, tabList, TAB_CHOICES, routeInfo, DEFAULT_TABS, MAX_TABS, setTabs } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { SEASONS, detectSeason, applySeason } from '../seasons.js';
-import { hexToHsl, hslToHex, customVars, CUSTOM_L, THEMES, FONTS, SIZES, RADII, BGS, PATTERNS, DENSITY, CARDS, TABSTYLE, HEADS, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS, GLASS_STYLES, ICONW, getPhoto, storePhoto, clearPhoto } from '../design.js';
+import { hexToHsl, hslToHex, customVars, CUSTOM_L, THEMES, FONTS, SIZES, RADII, BGS, PATTERNS, DENSITY, CARDS, TABSTYLE, HEADS, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS, GLASS_STYLES, ICONW, ICONTILE, getPhoto, storePhoto, clearPhoto } from '../design.js';
 import { setCity, locateMe } from '../services/weather.js';
 import { requestNotifications } from '../services/reminders.js';
 import { STATES } from '../services/holidays.js';
@@ -93,7 +93,7 @@ export function render(el) {
       </section>
 
       <section class="card">
-        <h2 style="margin-bottom:14px">${badge('dumbbell')}Ernährung</h2>
+        <h2 style="margin-bottom:14px">${badge('utensils', 'orange')}Ernährung</h2>
         <div class="row nowrap" style="gap:10px">
           <label class="field" style="flex:1"><span>Proteinziel pro Tag (g)</span><input type="number" id="set-protein" value="${state.meals.goalProtein}" min="40" max="400"></label>
           <label class="field" style="flex:1"><span>Kalorienziel</span><input type="number" id="set-kcal" value="${state.meals.goalKcal}" min="800" max="6000"></label>
@@ -167,6 +167,7 @@ function designHtml() {
         <div class="field"><span>Leiste unten</span>${seg('tabStyle', TABSTYLE)}</div>
         <div class="field"><span>Überschriften</span>${seg('head', HEADS)}</div>
         <div class="field"><span>Symbole</span>${seg('iconW', ICONW)}</div>
+        <div class="field"><span>Symbol-Kacheln</span>${seg('iconTile', ICONTILE)}</div>
       </div>
     </div>
     <hr class="sep">

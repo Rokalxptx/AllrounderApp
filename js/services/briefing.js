@@ -51,7 +51,7 @@ export function buildBriefing() {
   if (low.length) items.push({ icon: 'target', text: `Nahe am 52-Wochen-Tief: ${low.map(x => label(x.k, x.q)).join(', ')}.` });
 
   const d = depot();
-  if (d.pos.length) items.push({ icon: 'dumbbell', text: privacyOn()
+  if (d.pos.length) items.push({ icon: 'briefcase', text: privacyOn()
     ? `Dein Depot heute: <b class="${d.day >= 0 ? 'up' : 'down'}">${pctTxt(d.dayPct)}</b>. Seit Kauf: <b class="${d.pl >= 0 ? 'up' : 'down'}">${pctTxt(d.plPct)}</b>.`
     : `Dein Depot heute: <b class="${d.day >= 0 ? 'up' : 'down'}">${sign(d.day)} ${d.cur}</b> (${pctTxt(d.dayPct)}). Seit Kauf: <b class="${d.pl >= 0 ? 'up' : 'down'}">${sign(d.pl)} ${d.cur}</b>.` });
 
@@ -61,7 +61,7 @@ export function buildBriefing() {
   if (earn.length) items.push({ icon: 'calendar', text: `Quartalszahlen: ${earn.slice(0, 4).map(e => `<b>${label(e.sym, Q[e.sym])}</b> ${e.date === k0 ? 'heute' : 'morgen'}${e.time ? ` ${earnTimeTxt(e.time)}` : ''}`).join(', ')}.` });
 
   const btc = Q['BTC-USD'];
-  if (btc) items.push({ icon: 'sparkle', text: `Bitcoin steht bei ${fmtNum(btc.price, 0)} $ (<b class="${btc.pct >= 0 ? 'up' : 'down'}">${pctTxt(btc.pct)}</b>${btc.weekPct != null ? `, Woche ${pctTxt(btc.weekPct)}` : ''}).` });
+  if (btc) items.push({ icon: 'coin', text: `Bitcoin steht bei ${fmtNum(btc.price, 0)} $ (<b class="${btc.pct >= 0 ? 'up' : 'down'}">${pctTxt(btc.pct)}</b>${btc.weekPct != null ? `, Woche ${pctTxt(btc.weekPct)}` : ''}).` });
 
   // Top-News: zuerst Meldungen zu deinen Werten
   const news = [...(s.news || [])].sort((a, b) => (s.watchlist.includes(b.sym) - s.watchlist.includes(a.sym)) || b.datetime - a.datetime).slice(0, 3);

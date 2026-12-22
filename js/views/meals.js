@@ -50,7 +50,7 @@ function todayView() {
       ${gapHint(plan[idx], k, bal)}
     </section>
     <section class="card" style="margin-bottom:14px">
-      <div class="card-head"><h2>${badge('utensils', 'amber')}Mahlzeiten heute</h2><span class="muted small">${DOW_LONG[idx]}</span></div>
+      <div class="card-head"><h2>${badge('utensils', 'orange')}Mahlzeiten heute</h2><span class="muted small">${DOW_LONG[idx]}</span></div>
       <div class="meal-day">${MEAL_SLOTS.map(s => { const r = recipeById(plan[idx][s.key]); if (!r) return ''; const done = isEaten(k, s.key); return `
         <div class="meal ${done ? 'eaten' : ''}" data-open="${r.id}">
           ${slotBadge(s)}

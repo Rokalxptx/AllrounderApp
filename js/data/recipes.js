@@ -209,7 +209,7 @@ export const RECIPES = [
 
 export const MEAL_SLOTS = [
   { key: 'breakfast', label: 'Frühstück', icon: 'sunrise', tone: 'amber' },
-  { key: 'lunch', label: 'Mittag', icon: 'sun', tone: 'blue' },
+  { key: 'lunch', label: 'Mittag', icon: 'sun', tone: 'orange' },
   { key: 'dinner', label: 'Abend', icon: 'moon', tone: 'violet' },
   { key: 'snack', label: 'Snack', icon: 'apple', tone: 'green' },
 ];

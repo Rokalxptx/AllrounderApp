@@ -27,7 +27,7 @@ function overview() {
   const wk = weekTotal();
   return `${tip('study', 'Hier startest du deine <b>Klausur-Arena</b> mit einem Tipp. Trag deine Fächer mit Klausurtermin ein: Die App zählt die Tage runter, zeigt Klausuren im Kalender und im Briefing und merkt sich, wie lange du pro Fach gelernt hast.')}
     ${links.map(l => `<a class="card study-launch" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener" data-link="${l.id}">
-        <span class="ib lg violet">${icon('grad', 24)}</span><div class="grow"><b>${esc(l.name)}</b><span class="small muted">Lernen, Quiz, Karteikarten · öffnet in Claude</span></div>${icon('external', 18)}</a>`).join('')}
+        <span class="ib lg indigo">${icon('grad', 24)}</span><div class="grow"><b>${esc(l.name)}</b><span class="small muted">Lernen, Quiz, Karteikarten · öffnet in Claude</span></div>${icon('external', 18)}</a>`).join('')}
     <div class="row" style="margin:-4px 0 14px;justify-content:flex-end"><button class="btn plain sm" data-links>${icon('settings', 14)} Lern-Links verwalten</button></div>
     ${todayPlan()}
     ${exams.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('clock', 'pink')}Klausuren</h2><span class="muted small">${exams.length} anstehend</span></div>

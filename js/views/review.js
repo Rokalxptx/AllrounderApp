@@ -92,11 +92,11 @@ export function render(el) {
     </div>
     <div class="grid cols-2" style="margin-top:14px">
       <section class="card"><div class="card-head"><h2>${badge('check', 'green')}Erledigte Aufgaben</h2></div>${bars(s.todos, 0, '', 'g')}${dayLbl}</section>
-      <section class="card"><div class="card-head"><h2>${badge('dumbbell', 'amber')}Protein gegessen</h2></div>${bars(s.protein, state.meals.goalProtein, ' g', 'a')}${dayLbl}</section>
+      <section class="card"><div class="card-head"><h2>${badge('utensils', 'orange')}Protein gegessen</h2></div>${bars(s.protein, state.meals.goalProtein, ' g', 'a')}${dayLbl}</section>
       <section class="card"><div class="card-head"><h2>${badge('drop', 'blue')}Wasser</h2></div>${bars(s.water, state.water.goal, '', 'b')}${dayLbl}</section>
-      ${stu ? `<section class="card"><div class="card-head"><h2>${badge('grad', 'violet')}Lernzeit</h2><span class="muted small">${hm(stu)}</span></div>${bars(s.study, 0, '', 'b')}${dayLbl}</section>` : ''}
+      ${stu ? `<section class="card"><div class="card-head"><h2>${badge('grad', 'indigo')}Lernzeit</h2><span class="muted small">${hm(stu)}</span></div>${bars(s.study, 0, '', 'b')}${dayLbl}</section>` : ''}
       ${sp ? `<section class="card"><div class="card-head"><h2>${badge('wallet', 'green')}Ausgaben</h2><span class="muted small">${eur(sp)}</span></div>${bars(s.spend.map(v => Math.round(v)), 0, '', 'g')}${dayLbl}</section>` : ''}
-      <section class="card"><div class="card-head"><h2>${badge('target', 'pink')}Gewohnheiten</h2></div>
+      <section class="card"><div class="card-head"><h2>${badge('habit', 'teal')}Gewohnheiten</h2></div>
         ${s.habits.length ? `<ul class="list">${s.habits.map(({ h, n }) => `<li><div class="grow"><div class="title">${esc(h.name)}</div><div class="bar" style="margin-top:6px"><i style="width:${Math.round(n / 7 * 100)}%"></i></div></div><span class="muted small">${n}/7</span></li>`).join('')}</ul>` : '<div class="empty">Noch keine Gewohnheiten. <a href="#/habits">Anlegen</a></div>'}
       </section>
     </div>`;

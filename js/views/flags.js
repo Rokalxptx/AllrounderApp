@@ -186,7 +186,7 @@ function homeHtml() {
     return `<div class="fq-prow"><span>${l}</span><div class="bar"><i style="width:${m / all.length * 100}%"></i></div><span class="small muted">${m}/${all.length}</span></div>`;
   }).join('');
   return `<div class="page-head"><div><h1>Flaggen-Quiz</h1><p class="sub">${states.length} Länder · ${mAll} gemeistert</p></div>
-      <div class="row" style="gap:6px"><button class="btn ghost sm" data-flex>${icon('grid', 15)} Alle Flaggen</button><a class="btn ghost sm" href="#/quiz">${icon('grad', 15)} Allgemeinwissen</a></div></div>
+      <div class="row" style="gap:6px"><button class="btn ghost sm" data-flex>${icon('grid', 15)} Alle Flaggen</button><a class="btn ghost sm" href="#/quiz">${icon('quiz', 15)} Allgemeinwissen</a></div></div>
     ${levelCard('flags')}
     <div class="md-chips fq-regions">${Object.entries(REGIONS).map(([k, l]) => chip(k, l)).join('')}</div>
     <div class="fq-opts card">
