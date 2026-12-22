@@ -67,7 +67,7 @@ function others(f, list, n = 3, near = true) {
 // ---------- Spiele mit Fragen ----------
 const GAMES = {
   cap: {
-    t: 'Hauptstädte', d: '197 Länder', ico: 'pin', tone: 'blue', region: true,
+    t: 'Hauptstädte', d: '197 Länder', ico: 'landmark', tone: 'blue', region: true,
     modes: {
       classic: { t: 'Land → Stadt', d: '10 Fragen, 4 Antworten', n: 10 },
       reverse: { t: 'Stadt → Land', d: 'Zu welchem Land gehört sie?', n: 10 },
@@ -77,7 +77,7 @@ const GAMES = {
     },
   },
   shape: {
-    t: 'Länderumrisse', d: '182 Länder', ico: 'compass', tone: 'green', region: true,
+    t: 'Länderumrisse', d: '182 Länder', ico: 'map', tone: 'green', region: true,
     modes: {
       classic: { t: 'Klassisch', d: '10 Umrisse erkennen', n: 10 },
       time: { t: 'Zeitrennen', d: '60 Sekunden', time: 60 },
@@ -86,21 +86,21 @@ const GAMES = {
     },
   },
   pairs: {
-    t: 'Paare', d: 'Flaggen-Memory', ico: 'logo', tone: 'pink', region: true, levels: ['6 Paare', '8 Paare', '10 Paare'],
+    t: 'Paare', d: 'Flaggen-Memory', ico: 'cards', tone: 'pink', region: true, levels: ['6 Paare', '8 Paare', '10 Paare'],
     modes: {
       flag: { t: 'Flagge & Flagge', d: 'Zwei gleiche Flaggen finden', pairs: true },
       name: { t: 'Flagge & Name', d: 'Flagge zum Ländernamen finden', pairs: true },
     },
   },
   mem: {
-    t: 'Zahlen merken', d: 'Wie viele Ziffern?', ico: 'eye', tone: 'green',
+    t: 'Zahlen merken', d: 'Wie viele Ziffern?', ico: 'digits', tone: 'teal',
     modes: {
       classic: { t: 'Vorwärts', d: 'Jede Runde eine Ziffer mehr, 3 Leben', lives: 3 },
       rev: { t: 'Rückwärts', d: 'Ziffern rückwärts eintippen, 3 Leben', lives: 3 },
     },
   },
   math: {
-    t: 'Kopfrechnen', d: '3 Stufen', ico: 'plus', tone: 'amber', levels: ['Leicht', 'Mittel', 'Schwer'],
+    t: 'Kopfrechnen', d: '3 Stufen', ico: 'math', tone: 'orange', levels: ['Leicht', 'Mittel', 'Schwer'],
     modes: {
       classic: { t: '10 Aufgaben', d: 'Ruhig rechnen', n: 10 },
       time: { t: 'Zeitrennen', d: '60 Sekunden', time: 60 },
@@ -108,7 +108,7 @@ const GAMES = {
     },
   },
   think: {
-    t: 'Denksport', d: 'Reihen & Logik', ico: 'sparkle', tone: 'violet',
+    t: 'Denksport', d: 'Reihen & Logik', ico: 'puzzle', tone: 'violet',
     modes: {
       classic: { t: 'Training', d: '10 gemischte Aufgaben', n: 10 },
       survive: { t: 'Überleben', d: '3 Leben, wird schwerer', lives: 3 },
@@ -458,7 +458,7 @@ function wordHtml() {
       <div class="row" style="gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap"><button class="btn plain" data-wshare>${icon('share', 16)} Teilen</button><button class="btn" data-wfree>${icon('shuffle', 16)} Freies Spiel</button><button class="btn plain" data-ghome>Zu den Spielen</button></div></div>` : '';
   return `<div class="gm-sub"><div class="page-head"><div><button class="btn plain sm fq-back" data-ghome>${icon('left', 16)} Spiele</button><h1>Wortjagd</h1>
       <p class="sub">${W.daily ? 'Wort des Tages' : 'Freies Spiel'} · 5 Buchstaben, 6 Versuche, nur echte Wörter</p></div>
-      ${W.done ? '' : `<button class="btn ghost sm" data-whint>${icon('eye', 15)} Tipp</button>`}</div>
+      ${W.done ? '' : `<button class="btn ghost sm" data-whint>${icon('bulb', 15)} Tipp</button>`}</div>
     <div class="wj-grid">${rows.join('')}</div>${hintTxt}
     ${end || `<div class="wj-kb">${kb}</div><p class="small muted wj-legend"><i class="g"></i>richtig <i class="y"></i>kommt vor <i class="x"></i>nicht drin</p>`}</div>`;
 }
@@ -613,9 +613,9 @@ async function wordShare() {
 function dailyCard(kind) {
   const d = S().daily[kind], k = today(), done = d?.date === k && d.done;
   const C = {
-    word: ['Wortjagd', 'edit', 'green', done ? (d.win ? `Gelöst in ${d.guesses.length} Versuchen` : 'Heute nicht gelöst') : d?.date === k && d.guesses?.length ? `${d.guesses.length} von 6 Versuchen` : 'Finde das Wort des Tages'],
+    word: ['Wortjagd', 'letter', 'green', done ? (d.win ? `Gelöst in ${d.guesses.length} Versuchen` : 'Heute nicht gelöst') : d?.date === k && d.guesses?.length ? `${d.guesses.length} von 6 Versuchen` : 'Finde das Wort des Tages'],
     target: ['Zielzahl', 'target', 'amber', done ? (d.win ? 'Zielzahl erreicht' : 'Aufgelöst') : 'Rechne dich zur Zielzahl'],
-    think: ['Denk-Test', 'sparkle', 'violet', done ? `Denk-Score ${d.score} · ${d.s}/${d.n} richtig` : '10 Aufgaben, jeden Tag neu'],
+    think: ['Denk-Test', 'puzzle', 'violet', done ? `Denk-Score ${d.score} · ${d.s}/${d.n} richtig` : '10 Aufgaben, jeden Tag neu'],
   }[kind];
   return `<button type="button" class="gm-day ${done ? 'done' : ''}" data-gday="${kind}">${badge(C[1], C[2])}<div class="grow"><b>${C[0]}</b><span class="small muted">${esc(C[3])}</span></div>${done ? `<span class="gm-ok">${icon('check', 16)}</span>` : `<span class="gm-go">${icon('right', 16)}</span>`}</button>`;
 }
@@ -629,14 +629,14 @@ function homeHtml() {
     ${levelCard('games')}
     <div class="group-label">Heute</div>
     <div class="gm-days">${dailyCard('word')}${dailyCard('target')}${dailyCard('think')}
-      <a class="gm-day ${qd ? 'done' : ''}" href="#/quiz">${badge('grad', 'blue')}<div class="grow"><b>Tagesquiz</b><span class="small muted">${qd ? 'Heute erledigt' : '5 Fragen Allgemeinwissen'}</span></div>${qd ? `<span class="gm-ok">${icon('check', 16)}</span>` : `<span class="gm-go">${icon('right', 16)}</span>`}</a></div>
+      <a class="gm-day ${qd ? 'done' : ''}" href="#/quiz">${badge('quiz', 'orange')}<div class="grow"><b>Tagesquiz</b><span class="small muted">${qd ? 'Heute erledigt' : '5 Fragen Allgemeinwissen'}</span></div>${qd ? `<span class="gm-ok">${icon('check', 16)}</span>` : `<span class="gm-go">${icon('right', 16)}</span>`}</a></div>
     <div class="group-label">Wissen</div>
     <div class="fq-modes" style="margin-top:0">${tile('cap')}${tile('shape')}${tile('pairs')}
-      <button type="button" class="fq-mode" data-ghref="#/flags">${badge('flag', 'pink')}<b>Flaggen</b><span class="small muted">6 Spielmodi</span></button>
-      <button type="button" class="fq-mode" data-ghref="#/quiz">${badge('grad', 'blue')}<b>Allgemeinwissen</b><span class="small muted">Quiz & Schätzfragen</span></button></div>
+      <button type="button" class="fq-mode" data-ghref="#/flags">${badge('globe', 'blue')}<b>Flaggen</b><span class="small muted">6 Spielmodi</span></button>
+      <button type="button" class="fq-mode" data-ghref="#/quiz">${badge('quiz', 'orange')}<b>Allgemeinwissen</b><span class="small muted">Quiz & Schätzfragen</span></button></div>
     <div class="group-label">Kopf & Zahlen</div>
     <div class="fq-modes" style="margin-top:0">${tile('math')}${tile('think')}${tile('mem')}
-      <button type="button" class="fq-mode" data-wfree>${badge('edit', 'green')}<b>Wortjagd frei</b><span class="small muted">Beliebig viele Wörter</span></button>
+      <button type="button" class="fq-mode" data-wfree>${badge('letter', 'green')}<b>Wortjagd frei</b><span class="small muted">Beliebig viele Wörter</span></button>
       <button type="button" class="fq-mode" data-zfree>${badge('target', 'amber')}<b>Zielzahl frei</b><span class="small muted">Neues Rätsel</span></button></div>
     <p class="small muted" style="margin:14px 2px 0">Jedes Spiel bringt XP für dein Spiele-Level. Tagesrätsel geben Extra-XP, mehr noch mit Serie. Länderumrisse: Natural Earth (gemeinfrei).</p>`;
 }

@@ -31,7 +31,7 @@ export function render(el) {
     <div class="page-head"><div><h1>Gewohnheiten</h1><p class="sub">Kleine Dinge, jeden Tag</p></div>
       <button class="btn" data-new>${icon('plus', 17)} Gewohnheit</button></div>
     <section class="card" style="margin-bottom:14px">
-      <div class="card-head"><h2>${badge('drop', 'blue')}Wasser heute</h2><span class="muted small">${glasses} / ${w.goal} Gläser (à 250 ml)</span></div>
+      <div class="card-head"><h2>${badge('drop', 'cyan')}Wasser heute</h2><span class="muted small">${glasses} / ${w.goal} Gläser (à 250 ml)</span></div>
       <div class="water">${[...Array(w.goal)].map((_, i) => `<button data-water="${i + 1}" class="${i < glasses ? 'on' : ''}" aria-label="${i + 1} Gläser"></button>`).join('')}</div>
       <div class="row" style="margin-top:12px">
         <label class="row nowrap small muted">Ziel <input type="number" min="1" max="20" value="${w.goal}" data-goal style="width:64px;padding:6px 8px"></label>
@@ -41,7 +41,7 @@ export function render(el) {
     <section class="card">
       ${state.habits.length ? `<ul class="list">${state.habits.map(h => `
         <li style="flex-wrap:wrap">
-          ${badge(habitIcon(h), 'pink').replace('class="ib', 'class="ib lg')}
+          ${badge(habitIcon(h), 'teal').replace('class="ib', 'class="ib lg')}
           <div class="grow" data-edit="${h.id}" style="cursor:pointer"><div class="title">${esc(h.name)}</div><div class="meta meta-ico">${icon('flame', 13)} ${streak(h)} Tage in Folge</div></div>
           <div class="habit-days">${days.map(d => { const dk = dkey(d); return `<button data-hday="${h.id}:${dk}" class="${h.log[dk] ? 'on' : ''}" title="${dk}">${DOW[(d.getDay() + 6) % 7]}</button>`; }).join('')}</div>
           ${monthHtml(h)}

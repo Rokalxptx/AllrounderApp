@@ -23,7 +23,7 @@ export function render(el) {
 
 // ---------- Heute ----------
 function presetPicker(title = 'Wähle einen Trainingsplan') {
-  return `<section class="card"><div class="card-head"><h2>${badge('dumbbell', 'amber')}${title}</h2></div>
+  return `<section class="card"><div class="card-head"><h2>${badge('dumbbell', 'indigo')}${title}</h2></div>
     <p class="small muted" style="margin-top:0">Du kannst Übungen, Tage und Wiederholungen danach jederzeit anpassen.</p>
     <div class="preset-list">${Object.entries(PRESETS).map(([k, p]) => `<button class="preset-pick" data-preset="${k}"><b>${esc(p.label)}</b><span class="small muted">${esc(p.sub)}</span>
       <span class="small">${Object.values(p.workouts).map(([n]) => esc(n)).join(' · ')}</span></button>`).join('')}</div></section>`;
@@ -54,7 +54,7 @@ function todayView() {
 let override = null; // gewähltes Training an einem Ruhetag
 function workoutCard(w) {
   return `<section class="card" style="margin-bottom:14px">
-    <div class="card-head"><h2>${badge('dumbbell', 'amber')}${esc(w.name)}</h2><span class="muted small">${w.exercises.length} Übungen</span></div>
+    <div class="card-head"><h2>${badge('dumbbell', 'indigo')}${esc(w.name)}</h2><span class="muted small">${w.exercises.length} Übungen</span></div>
     <form data-session="${w.id}">
       <ul class="list ex-list">${w.exercises.map((x, i) => { const lw = lastWeight(x.name); return `<li>
         <div class="grow"><div class="title">${esc(x.name)}</div><div class="meta">${x.sets} × ${esc(x.reps)}${lw != null ? ` · zuletzt ${n1(lw)} kg` : ''}</div></div>
@@ -83,7 +83,7 @@ function planView() {
   if (!f.workouts.length) return presetPicker();
   return `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('calendar')}Wochenplan</h2><span class="muted small">Tippe einen Tag zum Ändern</span></div>
       <ul class="list">${[1, 2, 3, 4, 5, 6, 0].map(d => { const w = workoutById(f.plan[d]); return `<li data-pday="${d}" style="cursor:pointer"><span class="grow"><b>${DOW_LONG[(d + 6) % 7]}</b></span><span class="${w ? '' : 'muted'}">${esc(w ? w.name : 'Ruhetag')}</span>${icon('right', 16)}</li>`; }).join('')}</ul></section>
-    <section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('dumbbell', 'amber')}Trainings</h2><button class="btn ghost sm" data-wnew>${icon('plus', 15)} Neu</button></div>
+    <section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('dumbbell', 'indigo')}Trainings</h2><button class="btn ghost sm" data-wnew>${icon('plus', 15)} Neu</button></div>
       <ul class="list">${f.workouts.map(w => `<li data-wedit="${w.id}" style="cursor:pointer"><div class="grow"><div class="title">${esc(w.name)}</div><div class="meta">${w.exercises.map(x => esc(x.name)).join(', ')}</div></div>${icon('right', 16)}</li>`).join('')}</ul></section>
     <details class="card"><summary class="small muted" style="cursor:pointer">Anderen fertigen Plan wählen</summary><div style="margin-top:10px">${presetPicker('Fertige Pläne').replace('<section class="card">', '<div>').replace(/<\/section>$/, '</div>')}</div></details>`;
 }
@@ -144,7 +144,7 @@ function bodyView() {
       ${has.length > 1 ? `<div class="chips">${has.map(k => `<button class="chip ${chartField === k ? 'on' : ''}" data-cf="${k}">${FIELDS[k][0]}</button>`).join('')}</div>` : ''}
       ${has.length ? `<div class="group-label" style="margin-top:4px">${lbl} (${unit})</div>${lineChart(pts, unit)}` : ''}
     </section>
-    ${w ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('dumbbell', 'amber')}Protein passend zum Gewicht</h2></div>
+    ${w ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('dumbbell', 'indigo')}Protein passend zum Gewicht</h2></div>
       <p class="small" style="margin-top:0">Für Muskelaufbau werden meist <b>1,6 bis 2,2 g Protein pro kg</b> Körpergewicht empfohlen, bei dir also etwa <b>${lo} bis ${hi} g</b> am Tag. Dein Ziel liegt bei <b>${state.meals.goalProtein} g</b>.</p>
       ${Math.abs(state.meals.goalProtein - rec) >= 5 ? `<button class="btn ghost sm" data-setprot="${rec}">Ziel auf ${rec} g setzen (2 g pro kg)</button>` : '<p class="small muted" style="margin:0">Dein Ziel passt gut.</p>'}</section>` : ''}
     ${list.length ? `<section class="card"><div class="card-head"><h2>${badge('note', 'gray')}Einträge</h2></div>

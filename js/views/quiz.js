@@ -127,7 +127,7 @@ function homeHtml() {
   const o = opt(), z = Z(), n = pool(o).length, seenN = Object.keys(z.seen).length;
   const right = QUIZ.length ? Math.round((seenN / QUIZ.length) * 100) : 0;
   return `<div class="page-head"><div><h1>Allgemeinwissen</h1><p class="sub">${QUIZ.length} Fragen · ${seenN ? `${right}\u00a0% schon gesehen` : '9 Kategorien'}</p></div>
-      <a class="btn ghost sm" href="#/flags">${icon('flag', 15)} Flaggen-Quiz</a></div>
+      <a class="btn ghost sm" href="#/flags">${icon('globe', 15)} Flaggen-Quiz</a></div>
     ${levelCard('quiz')}
     ${dailyCard()}
     <div class="qz-cats">${[['all', ['Alles gemischt', 'shuffle', 'blue']], ...Object.entries(CATS)].map(([k, [l, ic, tone]]) => `<button type="button" class="qz-cat ${o.cat === k ? 'on' : ''}" data-qcat="${k}">${badge(ic, tone)}<span>${l}</span></button>`).join('')}</div>

@@ -59,20 +59,20 @@ const ROUTES = {
   stocks: { mod: stocks, label: 'Aktien', ico: 'trend' },
   mail: { mod: mail, label: 'E-Mails', ico: 'mail' },
   notes: { mod: notes, label: 'Notizen', ico: 'note' },
-  habits: { mod: habits, label: 'Gewohnheiten', ico: 'target' },
+  habits: { mod: habits, label: 'Gewohnheiten', ico: 'habit' },
   fitness: { mod: fitness, label: 'Fitness', ico: 'dumbbell' },
   news: { mod: news, label: 'News', ico: 'news' },
   study: { mod: study, label: 'Studium', ico: 'grad' },
   money: { mod: money, label: 'Finanzen', ico: 'wallet' },
-  goals: { mod: goals, label: 'Ziele', ico: 'flag' },
+  goals: { mod: goals, label: 'Ziele', ico: 'goal' },
   birthdays: { mod: birthdays, label: 'Geburtstage', ico: 'cake' },
   pantry: { mod: pantry, label: 'Vorrat', ico: 'pantry' },
-  focus: { mod: focus, label: 'Fokus', ico: 'clock' },
+  focus: { mod: focus, label: 'Fokus', ico: 'timer' },
   media: { mod: media, label: 'Anime', ico: 'tv' },
-  games: { mod: games, label: 'Spiele', ico: 'sparkle' },
-  journal: { mod: journal, label: 'Tagebuch', ico: 'heart' },
-  flags: { mod: flags, label: 'Flaggen', ico: 'flag' },
-  quiz: { mod: quiz, label: 'Quiz', ico: 'grad' },
+  games: { mod: games, label: 'Spiele', ico: 'gamepad' },
+  journal: { mod: journal, label: 'Tagebuch', ico: 'journal' },
+  flags: { mod: flags, label: 'Flaggen', ico: 'globe' },
+  quiz: { mod: quiz, label: 'Quiz', ico: 'quiz' },
   review: { mod: review, label: 'Rückblick', ico: 'chart' },
   search: { mod: search, label: 'Suche', ico: 'search' },
   settings: { mod: settings, label: 'Einstellungen', ico: 'settings' },
@@ -193,7 +193,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyMode)
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 function quickAdd() {
   if (document.querySelector('.sheet-backdrop')) return;
-  const opts = [['todo', 'check', 'green', 'Aufgabe'], ['event', 'calendar', '', 'Termin'], ['shop', 'cart', 'blue', 'Einkauf'], ['note', 'note', 'amber', 'Notiz'], ['expense', 'wallet', 'green', 'Ausgabe'], ['bday', 'cake', 'pink', 'Geburtstag']];
+  const opts = [['todo', 'check', 'green', 'Aufgabe'], ['event', 'calendar', 'red', 'Termin'], ['shop', 'cart', 'blue', 'Einkauf'], ['note', 'note', 'amber', 'Notiz'], ['expense', 'wallet', 'green', 'Ausgabe'], ['bday', 'cake', 'pink', 'Geburtstag']];
   openSheet('Hinzufügen', `<form class="capture" data-cap>
       <div class="cap-row"><input id="cap-in" type="text" autocomplete="off" enterkeyhint="done" placeholder="Einfach eintippen … z. B. „Zahnarzt Freitag 15 Uhr“ oder „12 € Döner“" autofocus>${SR ? `<button type="button" class="mic" data-mic aria-label="Spracheingabe">${icon('mic', 20)}</button>` : ''}</div>
       <div class="chips recent-cap" id="cap-recent"></div>
@@ -395,8 +395,10 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.21u';
+const APP_VERSION = '2026.12.22a';
 const WHATS_NEW = [
+  ['sparkle', 'violet', 'Alle Symbole neu gezeichnet', 'Jeder Bereich hat jetzt sein eigenes Symbol in zwei Tönen und seine eigene Farbe. In der Leiste unten ist das Symbol gefüllt, wo du gerade bist. Lieber dezenter? Einstellungen > Design > Symbol-Kacheln > Zart.'],
+  ['sun', 'orange', 'Ruhigeres Design', 'Hinweise und Filter sind neutral statt rot, Schnee fällt nur noch oben im Bild, Meldungen verdecken den Plus-Knopf nicht mehr, und das Muster „Höhenlinien“ läuft ohne sichtbare Kanten durch.'],
   ['star', 'pink', 'Spiele: Paare, Zahlen merken, Fehler üben', 'Neu unter Spiele: „Paare“ (Flaggen-Memory, auch Flagge zum Namen), „Zahlen merken“ vorwärts und rückwärts, und bei Hauptstädten und Umrissen „Fehler üben“ mit genau den Ländern, die du verfehlt hast. Zeitrennen starten mit 3-2-1, Wortjagd zeigt deine Versuchs-Statistik und lässt sich teilen. Die Werkzeuge-Seite ist wieder raus.'],
   ['sparkle', 'violet', 'Eigenes Hintergrundfoto', 'Unter Einstellungen > Design > Hintergrund kannst du ein eigenes Foto wählen, abdunkeln und weichzeichnen. Dazu sechs neue Farben, drei neue Stile, Symbole in fein oder kräftig und Überschriften im Farbverlauf.'],
   ['heart', 'pink', 'Neu: Tagebuch', 'Unter Mehr: jeden Tag mit einem Tipp deine Stimmung festhalten, Stichworte wie Sport oder Freunde antippen und ein paar Zeilen schreiben. Mit „Jahr in Pixeln“, Auswertung nach Wochentag und was deine Stimmung hebt.'],

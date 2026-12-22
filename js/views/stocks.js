@@ -379,13 +379,13 @@ function depotCard({ full = false } = {}) {
   const priv = privacyOn();
   const eyeBtn = `<button class="icon-btn ${priv ? 'on' : ''}" data-priv aria-pressed="${priv}" aria-label="${priv ? 'Beträge einblenden' : 'Beträge ausblenden'}" title="${priv ? 'Beträge einblenden' : 'Beträge ausblenden'}">${icon(priv ? 'eyeoff' : 'eye', 18)}</button>`;
   const scanBtn = `<div class="row" style="gap:6px">${eyeBtn}<button class="btn ghost sm" data-scan>${icon('upload', 15)} Screenshot</button></div>`;
-  if (!d.pos.length) return `<section class="card depot-empty"><div class="card-head"><h2>${badge('chart', 'green')}Mein Depot</h2>${scanBtn}</div>
+  if (!d.pos.length) return `<section class="card depot-empty"><div class="card-head"><h2>${badge('briefcase', 'teal')}Mein Depot</h2>${scanBtn}</div>
     <p class="muted small" style="margin:0">Mach in deiner Broker-App (z. B. Trade Republic) einen Screenshot von deinem Depot und tippe auf „Screenshot“: Die App erkennt deine Positionen automatisch. Oder öffne eine Aktie und trag deine Käufe unter „Mein Bestand“ ein.</p>${full ? closedHtml() : ''}</section>`;
   const dr = DEPOT_RANGES.find(r => r[0] === pf.depot) || DEPOT_RANGES[0];
   const ser = depotSeries(dr[1]);
   const chg = ser ? (ser[ser.length - 1].v - ser[0].v) / ser[0].v * 100 : null;
   const Q = S().quotes;
-  return `<section class="card"><div class="card-head"><h2>${badge('chart', 'green')}Mein Depot</h2>${scanBtn}</div>
+  return `<section class="card"><div class="card-head"><h2>${badge('briefcase', 'teal')}Mein Depot</h2>${scanBtn}</div>
     <div class="kpis">
       <div><div class="meta">Wert</div><div class="kpi">${amt(`${fmtNum(d.total, d.total >= 10000 ? 0 : 2)}\u00a0${d.cur}`)}</div></div>
       <div><div class="meta">Seit Kauf</div><div class="kpi ${tone(d.pl)}">${priv ? signPct(d.plPct) : `${signNum(d.pl)} <span class="small">(${signPct(d.plPct)})</span>`}</div></div>
@@ -617,7 +617,7 @@ function overview() {
       ${mm.up.length ? `<div class="group-label">Größte Gewinner</div><div class="slist">${mm.up.map(x => row(x, 'd', { add: true })).join('')}</div>` : ''}
       ${mm.down.length ? `<div class="group-label">Größte Verlierer</div><div class="slist">${mm.down.map(x => row(x, 'd', { add: true })).join('')}</div>` : ''}
     </section>` : ''}
-    <section class="card"><div class="card-head"><h2>${badge('note', 'blue')}Schlagzeilen</h2><button class="btn ghost sm" data-tab="news">Alle</button></div>${newsList(allNews(), 4) || '<div class="empty">News werden geladen …</div>'}</section>`;
+    <section class="card"><div class="card-head"><h2>${badge('news', 'red')}Schlagzeilen</h2><button class="btn ghost sm" data-tab="news">Alle</button></div>${newsList(allNews(), 4) || '<div class="empty">News werden geladen …</div>'}</section>`;
 }
 
 function searchResults() {
@@ -1088,7 +1088,7 @@ function detail(sym) {
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('bell', 'amber')}Kursalarm</h2></div>${alarmForm(sym)}</section>
     <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('note', 'pink')}Meine Notiz</h2><span class="muted small" id="sd-note-st"></span></div>
       <textarea id="sd-note" rows="3" placeholder="Warum beobachtest du die Aktie? Dein Plan, z. B. „Nachkaufen unter 300 €“ …">${esc(drafts[sym]?.note ?? s.notes?.[sym] ?? '')}</textarea></section>
-    <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('note', 'blue')}News zu ${esc(shortName(sym, q))}</h2></div>
+    <section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('news', 'red')}News zu ${esc(shortName(sym, q))}</h2></div>
       <div id="sd-news">${newsList(news, 6, false) || `<div class="empty">${stockNewsNow() && Object.keys(stockNewsNow()).length ? 'Gerade keine aktuellen Meldungen.' : 'News werden geladen …'}</div>`}</div></section>
     ${sim.length ? `<section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('compass', 'amber')}Ähnliche Werte</h2><span class="muted small">${esc(sectorOf(sym))}</span></div>
       <div class="slist">${sim.map(x => row(x, 'd', { add: true })).join('')}</div></section>` : ''}`;
