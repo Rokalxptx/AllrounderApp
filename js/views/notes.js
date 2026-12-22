@@ -1,6 +1,6 @@
 import { state, save, uid } from '../store.js';
 import { esc, timeAgo, on } from '../util.js';
-import { formSheet } from '../ui.js';
+import { formSheet, redrawAround } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 
@@ -42,7 +42,7 @@ export function render(el) {
   on(el, 'click', '[data-new]', () => editNote(null));
   on(el, 'click', '[data-more]', () => { limit += 100; refresh(); });
   on(el, 'click', '[data-newlist]', () => editNote(null, { body: '- [ ] \n- [ ] \n- [ ] ' }));
-  on(el, 'input', '#note-q', (e, t) => { q = t.value; limit = 40; refresh(); });
+  on(el, 'input', '#note-q', (e, t) => { q = t.value; limit = 40; redrawAround(el, render, t); });
   on(el, 'click', '[data-ncheck]', (e, t) => {
     e.preventDefault(); e.stopPropagation();
     const [id, idx] = t.dataset.ncheck.split(':');

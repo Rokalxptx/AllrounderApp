@@ -1,8 +1,8 @@
 // News: allgemeine Schlagzeilen, Börse und Meldungen zu deinen Aktien an einem Ort
 import { esc, timeAgo, on } from '../util.js';
 import { icon } from '../icons.js';
-import { refresh } from '../app.js';
-import { tip, toast } from '../ui.js';
+import { refresh, refreshBg } from '../app.js';
+import { tip, toast, redrawAround } from '../ui.js';
 import { state, save } from '../store.js';
 import { newsFeed, loadNews, NEWS_LABELS, markRead, isRead, dedupeNews } from '../services/news.js';
 import { loadStockNews, stockNewsNow } from '../services/stocks.js';
@@ -45,14 +45,14 @@ export function render(el) {
       ${items.length > n ? `<div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost sm" data-nmore>Weitere Meldungen</button></div>` : ''}
     </section>
     <p class="small muted" style="margin-top:10px">${hidden ? `${hidden} gelesene ausgeblendet · ` : ''}Quellen: tagesschau.de, sportschau.de, heise.de, Google News, Yahoo Finance. Artikel öffnen sich beim jeweiligen Anbieter.</p>`;
-  if (!f) loadNews().then(() => { if (location.hash.startsWith('#/news')) refresh(); });
-  if (!Object.keys(stockNewsNow()).length) loadStockNews().then(d => { if (d && location.hash.startsWith('#/news') && ['mine', 'boerse'].includes(cat)) refresh(); });
+  if (!f) loadNews().then(() => refreshBg('news'));
+  if (!Object.keys(stockNewsNow()).length) loadStockNews().then(d => { if (d && location.hash.startsWith('#/news') && ['mine', 'boerse'].includes(cat)) refreshBg('news'); });
   if (el.dataset.bound) return;
   el.dataset.bound = '1';
   on(el, 'click', '[data-cat]', (e, t) => { cat = t.dataset.cat; n = 15; refresh(); scrollTo({ top: 0 }); });
   on(el, 'click', '[data-nmore]', () => { n += 15; refresh(); });
   on(el, 'click', '[data-nhide]', () => { P().hideRead = !P().hideRead; save({ touch: false }); refresh(); });
-  on(el, 'input', '#news-q', (e, t) => { q = t.value; n = 15; const pos = t.selectionStart; refresh(); const i = el.querySelector('#news-q'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch { /* */ } } });
+  on(el, 'input', '#news-q', (e, t) => { q = t.value; n = 15; redrawAround(el, render, t); });
   on(el, 'click', '[data-read]', (e, t) => { markRead(t.dataset.read); setTimeout(() => t.classList.add('read'), 300); });
   on(el, 'click', '[data-nrefresh]', async () => {
     loading = true; refresh();
