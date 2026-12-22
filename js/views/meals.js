@@ -171,8 +171,8 @@ export function openRecipe(id) {
   const s = slotOf(r);
   openSheet(r.name, `
     <div class="row" style="margin-bottom:12px">
-      <span class="chip green">${r.protein} g Protein</span><span class="chip">${r.kcal} kcal</span>
-      <span class="chip">${r.carbs} g KH</span><span class="chip">${r.fat} g Fett</span><span class="chip">${r.time} Min.</span>${r.veg ? '<span class="chip green">Vegetarisch</span>' : ''}
+      <span class="chip green">${r.protein} g Protein</span><span class="chip gray">${r.kcal} kcal</span>
+      <span class="chip gray">${r.carbs} g KH</span><span class="chip gray">${r.fat} g Fett</span><span class="chip gray">${r.time} Min.</span>${r.veg ? '<span class="chip green">Vegetarisch</span>' : ''}
     </div>
     <div class="group-label">Zutaten für ${sv} Portion${sv > 1 ? 'en' : ''}</div>
     <ul class="list">${r.ingredients.map(i => `<li><span class="grow">${esc(i.name)}</span><span class="muted">${esc(fmtQty(Math.round(i.qty * sv * 100) / 100, i.unit))}</span></li>`).join('')}</ul>

@@ -7,7 +7,7 @@ import { todaysMeals, dayBalance, isEaten, toggleEaten } from '../services/meals
 import { senderName } from '../services/gmail.js';
 import { refresh, quickAddType } from '../app.js';
 import { openSheet, longPress, actionMenu, toast } from '../ui.js';
-import { weekCard } from './review.js';
+import { weekCard, yearCard } from './review.js';
 import { importantHtml } from './importantCard.js';
 import { icon, badge } from '../icons.js';
 import { openRecipe } from './meals.js';
@@ -209,7 +209,7 @@ export function render(el) {
     ${backupHint()}
     <div class="grid cols-2" id="dash-grid">
       ${briefCard()}
-      ${weekCard()}
+      ${yearCard() || weekCard()}
       ${fitnessCard()}
       ${newsCard()}
       ${moneyCard()}

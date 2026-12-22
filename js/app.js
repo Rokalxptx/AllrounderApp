@@ -131,7 +131,7 @@ function renderView() {
     view.querySelector('[data-reload]').onclick = () => location.reload();
   }
   const name = routeName();
-  if (!isTab(name) && name !== 'more' && !location.hash.includes('?') && matchMedia('(max-width: 899px)').matches) {
+  if (!isTab(name) && name !== 'more' && (!location.hash.includes('?') || name === 'review') && matchMedia('(max-width: 899px)').matches) {
     view.insertAdjacentHTML('afterbegin', `<a class="back" href="#/more">${icon('left', 20)} Mehr</a>`);
   }
   markPressed(view);
@@ -188,7 +188,16 @@ window.addEventListener('scroll', () => {
   const y = window.scrollY, show = y > 72 && !!miniText;
   scrollMemo[routeKey()] = y;
   if (show !== miniShown) { miniShown = show; $('#minihead').classList.toggle('show', show); }
+  fabFollow(y);
 }, { passive: true });
+// Plus-Knopf: beim Runterscrollen aus dem Weg (er verdeckt sonst Tasten), beim Hochscrollen, oben und ganz unten wieder da
+let fabY = 0, fabAway = false;
+function fabFollow(y) {
+  if (Math.abs(y - fabY) < 12 && y > 40) return;
+  const away = y > fabY && y > 120 && y + innerHeight < document.documentElement.scrollHeight - 30;
+  fabY = y;
+  if (away !== fabAway) { fabAway = away; $('#fab').classList.toggle('away', away); }
+}
 let miniText = '', miniShown = false;
 function miniTitle() {
   const h = view.querySelector('.page-head h1, .hero h1');
@@ -217,7 +226,7 @@ function navigate() {
   if (document.documentElement.dataset.motion !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     view.classList.add('enter'); setTimeout(() => view.classList.remove('enter'), 450);
   }
-  miniTitle();
+  miniTitle(); fabY = window.scrollY; fabAway = false; $('#fab').classList.remove('away');
   document.title = name ? `${current.label} · Hub` : 'Hub';
   try { localStorage.setItem('hub.last', name); } catch { /* */ }
 }
@@ -457,9 +466,11 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.22g';
+const APP_VERSION = '2026.12.22h';
 const newsItem = ([ic, tone, t, d]) => `<li>${badge(ic, tone)}<div><b>${t}</b><span class="small muted">${d}</span></div></li>`;
 const WHATS_NEW = [
+  ['sparkle', 'amber', 'Dein Jahr 2026', 'Unter Rückblick gibt es jetzt neben der Woche auch das ganze Jahr: Aufgaben, Ziele, Trainings, Stimmung, Lernzeit und Ausgaben. Rund um Silvester steht es auch auf der Startseite. Teilen geht ohne die Ausgaben.'],
+  ['check', 'green', 'Aufgaben und Notizen', 'Überfälliges legst du mit „Alle auf heute“ auf einen Schlag um, und Titel haben mehr Platz. In Notizen machst du mit einer Taste aus einer Zeile eine Checkliste, Enter setzt sie fort.'],
   ['mic', 'violet', 'Schnelleingabe versteht mehr', '„Montagmorgen 9 Uhr“, „jeden Abend lesen“, „in 30 Minuten Wäsche“ und „Miete am 5.“ werden richtig erkannt. Beim Einkauf landet Apfelsaft bei den Getränken statt beim Obst, und die Liste merkt sich, wenn du einen Artikel selbst umsortierst. Auch Ausgaben werden besser einsortiert.'],
   ['dumbbell', 'blue', 'Training läuft weiter', 'Eingetippte Gewichte bleiben stehen, wenn du zwischendurch woanders hinwechselst oder die App neu startet. Der Fokus-Timer darf jetzt auch auf dem iPhone klingeln, solange die App offen ist.'],
   ['heart', 'green', 'Robuster', 'Ein beschädigter oder unvollständiger Eintrag, zum Beispiel aus einem alten Backup, lässt die App nicht mehr leer. Klappt ein Bereich nicht, zeigt er einen Hinweis und der Rest läuft weiter. „Rückgängig“ nimmt nur noch die eine Aktion zurück und lässt stehen, was du danach eingetragen hast.'],

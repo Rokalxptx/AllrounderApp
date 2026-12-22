@@ -64,7 +64,7 @@ export function parseExpense(text) {
   return { amount, note, cat: cat || guessCat(note) };
 }
 
-export const eur = (n, d = 2) => `${fmtNum(n, d)} €`;
+export const eur = (n, d = 2) => `${fmtNum(n, d)}\u00a0€`;
 export const ymOf = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 export const ymLabel = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }); };
 export const ymShift = (ym, n) => { const [y, m] = ym.split('-').map(Number); return ymOf(new Date(y, m - 1 + n, 1)); };

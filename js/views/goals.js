@@ -17,7 +17,7 @@ export function render(el) {
   const all = G().filter(g => g.year === year);
   const open = all.filter(g => !g.done), done = all.filter(g => g.done);
   const yp = yearProgress(year);
-  const carry = year >= nowYear() ? G().filter(g => g.year === year - 1 && !g.done) : [];
+  const carry = year >= nowYear() ? G().filter(g => g.year === year - 1 && !g.done && !G().some(x => x.year === year && x.title === g.title)) : [];
   const avg = all.length ? all.reduce((a, g) => a + pct(g), 0) / all.length : 0;
   const nowY = new Date().getFullYear();
   const yearChips = [...new Set([...years, ...(new Date().getMonth() >= 10 ? [nowY + 1] : [])])];
@@ -30,7 +30,7 @@ export function render(el) {
       <div class="card"><div class="meta">Fortschritt</div><div class="kpi">${Math.round(avg * 100)} %</div><span class="small muted">im Schnitt</span></div></div>` : ''}
     ${open.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('goal', 'green')}Offen</h2></div><ul class="list goal-list">${open.map(g => goalRow(g, yp)).join('')}</ul></section>` : ''}
     ${done.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('check', 'green')}Erreicht</h2></div><ul class="list goal-list">${done.map(g => goalRow(g, yp)).join('')}</ul></section>` : ''}
-    ${!all.length && carry.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('repeat', 'amber')}Aus ${year - 1} offen</h2></div>
+    ${carry.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('repeat', 'amber')}Aus ${year - 1} offen</h2></div>
       <p class="small muted" style="margin:-4px 0 10px">${carry.map(g => esc(g.title)).join(' · ')}</p>
       <button class="btn" data-gcarry>${icon('plus', 15)} ${carry.length === 1 ? 'Ziel' : `${carry.length} Ziele`} nach ${year} übernehmen</button></section>` : ''}
     ${!all.length ? `<section class="card"><div class="empty empty-cta">Noch keine Ziele für ${year}. Was möchtest du dieses Jahr schaffen?

@@ -9,6 +9,7 @@ const { parseNatural } = await import('../../js/services/natural.js');
 const { guessCategory, addItem, frequent, learnCategory, convert, splitItems } = await import('../../js/services/shopping.js');
 const { guessCat, chargesIn, nextCharge, monthSummary, subsTotal } = await import('../../js/services/money.js');
 const { getWeek, weekKey, dayBalance, generateWeek } = await import('../../js/services/meals.js');
+const { yearStats, reviewYears } = await import('../../js/services/yearreview.js');
 const { recipeById } = await import('../../js/data/recipes.js');
 const { findDate } = await import('../../js/services/gmail.js');
 const { fromToday } = await import('../../js/services/weather.js');
@@ -189,4 +190,33 @@ test('Datum in E-Mails: Vergangenes und halbe Jahreszahlen sind kein Termin', ()
   const y = new Date().getFullYear() + 1;
   assert.equal(findDate(`Treffen am 24.12.${y} um 10`), `${y}-12-24`); assert.equal(findDate(`am 3.2.${String(y).slice(2)}`), `${y}-02-03`);
   assert.equal(findDate('Rechnung vom 03.01.2020'), null); assert.equal(findDate('Nr. 24.12.202'), null); assert.equal(findDate(`31.4.${y}`), null);
+});
+
+test('Jahresrückblick zählt nur das gewählte Jahr', () => {
+  const at = k => new Date(`${k}T12:00:00`).getTime();
+  Object.assign(state, {
+    todos: [{ id: 1, done: true, doneAt: at('2025-03-04') }, { id: 2, done: true, doneAt: at('2025-03-09') }, { id: 5, done: true, doneAt: at('2025-07-09') }, { id: 3, done: true, doneAt: at('2024-12-31') }, { id: 4, done: false }],
+    goals: [{ id: 1, title: 'A', year: 2025, done: true }, { id: 2, title: 'B', year: 2025, done: false }, { id: 3, title: 'C', year: 2024, done: true }],
+    habits: [{ id: 1, name: 'Lesen', log: { '2025-01-01': true, '2025-01-02': true, '2024-01-01': true } }],
+    journal: { e: { '2024-12-31': { m: 1 }, '2025-01-01': { m: 4 }, '2025-01-02': { m: 5, t: ['Sport'] }, '2025-01-03': { m: 5 }, '2025-02-01': { m: 3 }, '2025-02-03': { m: 3 }, '2025-02-05': { m: 4 } } },
+    water: { goal: 8, log: { '2025-01-01': 8, '2024-01-01': 4 } }, focus: { sessions: { '2025-05-05': 3 } }, study: { subjects: [], links: [], log: { '2025-05-05': { x: 30, y: 45 } } },
+    fitness: { sessions: [{ date: '2025-06-01' }], body: [{ date: '2025-01-01', weight: 80 }, { date: '2025-09-01', weight: 78 }] },
+    money: { budget: null, subs: [], expenses: [{ id: 1, amount: 20, cat: 'fun', date: '2025-02-02' }, { id: 2, amount: 10, cat: 'food', date: '2025-03-02' }, { id: 3, amount: 99, cat: 'food', date: '2024-03-02' }] },
+  });
+  const y = yearStats(2025);
+  assert.equal(y.todos.n, 3); assert.equal(y.todos.top, 2); assert.deepEqual(y.goals, { n: 2, done: ['A'] });
+  assert.deepEqual(y.habits, { n: 2, best: { name: 'Lesen', n: 2 } });
+  assert.equal(y.journal.mood, 4); assert.equal(y.journal.best, 0); assert.equal(y.journal.streak, 3);
+  assert.equal(y.water, 2); assert.equal(y.study, 75); assert.equal(y.focus, 3); assert.deepEqual(y.weight, { from: 80, to: 78 });
+  assert.equal(y.money.n, 30); assert.equal(y.money.avg, 15); assert.equal(y.money.topCat.key, 'fun');
+  assert.deepEqual(reviewYears().slice(0, 2), [2024, 2025]);
+});
+
+test('Checkliste: Enter setzt fort, leere Zeile beendet, Taste schaltet um', async () => {
+  const { nextLine, toggleCheck } = await import('../../js/services/checklist.js');
+  assert.deepEqual(nextLine('- [x] Milch', 11), { text: '- [x] Milch\n- [ ] ', pos: 18 });
+  assert.deepEqual(nextLine('- [ ] A\n- [ ] \nB', 14), { text: '- [ ] A\n\nB', pos: 8 });
+  assert.equal(nextLine('Text', 4), null); assert.equal(nextLine('- [ ] A', 0), null);
+  assert.deepEqual(toggleCheck('A\nBrot', 6), { text: 'A\n- [ ] Brot', pos: 12 });
+  assert.deepEqual(toggleCheck('A\n- [ ] Brot', 12), { text: 'A\nBrot', pos: 6 });
 });

@@ -37,7 +37,7 @@ export function render(el) {
     <div class="row nowrap"><div class="seg">${[['month', 'Monat'], ['week', 'Woche'], ['list', 'Liste']].map(([k, l]) => `<button data-mode="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <button class="btn ghost" data-ics aria-label="Import und Export">${icon('download', 17)}</button>
     <button class="btn" data-add aria-label="Neuer Termin">${icon('plus', 17)}<span class="hide-sm"> Termin</span></button></div></div>`;
-  const quick = `<form class="quick-add" data-qev style="margin-bottom:4px"><input id="ev-quick" type="text" autocomplete="off" placeholder="Termin eintippen … z. B. „Friseur Samstag 10 Uhr“"><button class="btn" aria-label="Termin speichern">${icon('plus', 18)}</button></form><div class="nl-preview inline" id="ev-prev"></div>`;
+  const quick = `<form class="quick-add" data-qev><input id="ev-quick" type="text" autocomplete="off" placeholder="Termin eintippen … z. B. „Friseur Samstag 10 Uhr“"><button class="btn" aria-label="Termin speichern">${icon('plus', 18)}</button></form><div class="nl-preview inline" id="ev-prev"></div>`;
   el.innerHTML = head + quick + tip('calendar', 'Tippe auf einen Tag, um seine Termine zu sehen, und auf <b>+</b>, um dort etwas einzutragen. Aufgaben mit Datum erscheinen automatisch. Termine aus Google oder Apple importierst du über das Download-Symbol.') + (mode === 'month' ? monthView() : mode === 'week' ? weekView() : listView());
   bind(el);
 }

@@ -9,7 +9,6 @@ import { icon, badge } from '../icons.js';
 let filter = 'today';
 let cat = '';
 const PRIO = { 0: 'Keine', 1: 'Niedrig', 2: 'Mittel', 3: 'Hoch' };
-const PRIO_CHIP = { 1: '', 2: 'amber', 3: 'red' };
 
 export function categories() {
   return [...new Set(state.todos.map(t => t.category).filter(Boolean))].sort();
@@ -145,7 +144,7 @@ export function render(el) {
     <div class="chips">${[['today', 'Heute'], ['upcoming', 'Geplant'], ['all', 'Alle offenen'], ['done', 'Erledigt']].map(([k2, l]) => `<button class="chip ${filter === k2 ? 'on' : ''}" data-filter="${k2}">${l}</button>`).join('')}</div>
     ${cats.length ? `<div class="chips"><button class="chip ${!cat ? 'on' : ''}" data-cat="">Alle Kategorien</button>${cats.map(c => `<button class="chip ${cat === c ? 'on' : ''}" data-cat="${esc(c)}">#${esc(c)}</button>`).join('')}</div>` : ''}
     <section class="card">
-      ${items.length ? gk.map(g => `<div class="group-label" style="${g === 'Überfällig' ? 'color:var(--bad-t)' : ''}">${esc(g)}</div>
+      ${items.length ? gk.map(g => `<div class="group-label ${g === 'Überfällig' ? 'late' : ''}">${esc(g)}${g === 'Überfällig' && groups[g].length > 1 ? `<button class="snooze" data-lateall>Alle auf heute</button>` : ''}</div>
         <ul class="list">${groups[g].map(itemHtml).join('')}</ul>`).join('')
         : filter === 'done' ? '<div class="empty">Noch nichts erledigt.</div>' : `<div class="empty empty-cta">${filter === 'today' ? 'Für heute ist nichts offen.' : 'Keine Aufgaben hier.'}<button class="btn ghost sm" data-new>${icon('plus', 15)} Aufgabe anlegen</button></div>`}
       ${cut ? `<button class="btn ghost sm more-btn" data-more>${icon('arrowdown', 15)} ${cut} weitere anzeigen</button>` : ''}
@@ -162,6 +161,7 @@ function itemHtml(t) {
     <div class="grow" data-edit="${t.id}" style="cursor:pointer">
       <div class="title">${esc(t.title)}</div>
       <div class="meta row" style="gap:6px;margin-top:2px">
+        ${t.priority ? `<span class="meta-ico prio p${t.priority}">${icon('flag', 13)} ${PRIO[t.priority]}</span>` : ''}
         ${t.due ? `<span class="meta-ico">${icon('calendar', 13)} ${esc(relDay(t.due))}</span>` : ''}
         ${t.note ? `<span class="meta-ico">${icon('note', 13)} Notiz</span>` : ''}
         ${t.repeat && t.repeat !== 'none' ? `<span class="meta-ico">${icon('repeat', 13)} ${REPEAT_LABELS[t.repeat]}</span>` : ''}
@@ -170,7 +170,6 @@ function itemHtml(t) {
       </div>
       ${subs.length && !t.done ? `<ul class="list" style="margin-top:4px">${subs.map(s => `<li style="padding:5px 0;border:0" class="${s.done ? 'done' : ''}"><input type="checkbox" class="check" style="width:18px;height:18px" data-sub="${t.id}:${s.id}" ${s.done ? 'checked' : ''} aria-label="${esc(s.title)}"><span class="title small">${esc(s.title)}</span></li>`).join('')}</ul>` : ''}
     </div>
-    ${t.priority ? `<span class="chip ${PRIO_CHIP[t.priority]}">${PRIO[t.priority]}</span>` : ''}
     ${!t.done && t.due && t.due <= today() ? `<button class="snooze" data-later="${t.id}" aria-label="Auf morgen verschieben">Morgen</button>` : ''}
   </li>`;
 }
@@ -213,6 +212,10 @@ function bind(el) {
   el.addEventListener('touchend', e => { clearTimeout(lpT); lpT = null; if (lpFired && e.cancelable) e.preventDefault(); });
   el.addEventListener('click', e => { if (lpFired) { e.stopPropagation(); e.preventDefault(); lpFired = false; } }, true);
   el.addEventListener('contextmenu', e => { const li = e.target.closest('[data-swipe^="todo:"]'); if (!li || e.target.closest('input')) return; e.preventDefault(); todoMenu(li.dataset.swipe.slice(5)); });
+  on(el, 'click', '[data-lateall]', () => {
+    const k = today(), late = state.todos.filter(t => !t.done && t.due && t.due < k && (!cat || t.category === cat));
+    withUndo(`${late.length} Aufgaben auf heute verschoben`, () => late.forEach(t => moveTodo(t, k))); refresh();
+  });
   on(el, 'click', '[data-later]', (e, t) => { e.stopPropagation(); snoozeTodo(t.dataset.later); });
   on(el, 'click', '[data-edit]', (e, t) => editTodo(state.todos.find(x => x.id === t.dataset.edit)));
   on(el, 'click', '[data-new]', () => editTodo(null));

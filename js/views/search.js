@@ -38,6 +38,7 @@ const PAGES = [
   ['Jahresziele', 'ziel ziele vorsatz vorsätze jahr', '#/goals', 'flag'],
   ['Vorrat', 'vorrat vorräte zuhause kühlschrank haltbar mhd ablauf', '#/pantry', 'pantry'],
   ['Wochenrückblick', 'rückblick statistik woche zahlen', '#/review', 'chart'],
+  ['Jahresrückblick', 'rückblick statistik jahr zahlen', `#/review?y=${new Date().getFullYear() - (new Date().getMonth() === 0 ? 1 : 0)}`, 'sparkle'],
   ['Fokus-Timer', 'fokus timer pomodoro konzentration', '#/focus', 'clock'],
   ['Gewohnheiten und Wasser', 'gewohnheit habit wasser trinken', '#/habits', 'target'],
   ['Kalender', 'kalender termin termine monat woche', '#/calendar', 'calendar'],
@@ -91,10 +92,13 @@ function remember(v) {
   try { localStorage.setItem(RS, JSON.stringify([v, ...recent().filter(x => x.toLowerCase() !== v.toLowerCase())].slice(0, 6))); } catch { /* */ }
 }
 
+// Ohne Suchwort: Bereiche, die oft gesucht und nicht in der Leiste sind
+const JUMP = `<div class="group-label">Schnell hin</div><div class="chips" style="flex-wrap:wrap">${['Notizen', 'Finanzen und Budget', 'Fitness und Training', 'Geburtstage', 'Vorrat', 'Tagebuch', 'Wochenrückblick', 'Backup und Sync', 'Design und Farben'].map(n => { const p = PAGES.find(x => x[0] === n); return `<button class="chip" data-hit="page:${p[2]}">${icon(p[3], 13)} ${n}</button>`; }).join('')}</div>`;
+
 function listHtml() {
   const r = results(q);
-  if (!q.trim() && recent().length) return `<div class="group-label" style="margin-top:0">Zuletzt gesucht</div><div class="chips">${recent().map((x, i) => `<button class="chip" data-rs="${i}">${icon('search', 13)} ${esc(x)}</button>`).join('')}<button class="chip" data-rs-clear>Leeren</button></div>`;
-  if (!q.trim()) return '<div class="empty">Termine, Aufgaben, Einkauf, Vorrat, Notizen, Rezepte, Geburtstage, Ziele, Ausgaben, Aktien, Mails und Einstellungen durchsuchen. Tipp: „/“ öffnet die Suche.</div>';
+  if (!q.trim() && recent().length) return `<div class="group-label" style="margin-top:0">Zuletzt gesucht</div><div class="chips">${recent().map((x, i) => `<button class="chip" data-rs="${i}">${icon('search', 13)} ${esc(x)}</button>`).join('')}<button class="chip" data-rs-clear>Leeren</button></div>${JUMP}`;
+  if (!q.trim()) return `<div class="empty">Durchsucht Termine, Aufgaben, Einkauf, Notizen, Rezepte, Ausgaben, Aktien, Einstellungen und alles andere.${matchMedia('(hover: hover)').matches ? ' Tipp: „/“ öffnet die Suche.' : ''}</div>${JUMP}`;
   if (!r.length) return '<div class="empty">Nichts gefunden.</div>';
   return `<ul class="list">${r.map(x => `<li data-hit="${x.type}:${x.id}" style="cursor:pointer">${badge(...x.ico)}<div class="grow"><div class="title">${esc(x.title)}</div><div class="meta title">${esc(x.meta || '')}</div></div></li>`).join('')}</ul>`;
 }
@@ -110,7 +114,7 @@ export function render(el) {
   on(el, 'input', '#search-q', debounce((e, t) => { q = t.value; el.querySelector('#search-results').innerHTML = listHtml(); }, 120));
   on(el, 'click', '[data-rs]', (e, t) => { q = recent()[Number(t.dataset.rs)] || ''; const i = el.querySelector('#search-q'); i.value = q; el.querySelector('#search-results').innerHTML = listHtml(); i.focus(); });
   on(el, 'click', '[data-rs-clear]', () => { localStorage.removeItem(RS); el.querySelector('#search-results').innerHTML = listHtml(); });
-  on(el, 'keydown', '#search-q', e => { if (e.key === 'Enter') { remember(q); el.querySelector('[data-hit]')?.click(); } });
+  on(el, 'keydown', '#search-q', e => { if (e.key === 'Enter' && q.trim()) { remember(q); el.querySelector('[data-hit]')?.click(); } });
   on(el, 'click', '[data-hit]', (e, t) => {
     remember(q);
     const i = t.dataset.hit.indexOf(':'); const type = t.dataset.hit.slice(0, i), id = t.dataset.hit.slice(i + 1);

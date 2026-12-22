@@ -135,13 +135,16 @@ async function flows() {
     await go(p, 'money'); await type('#exp-quick', '12,50 Döner'); s = await saved(); want(s.money.expenses.some(x => x.amount === 12.5 && x.cat === 'eat'), 'Ausgabe falsch gespeichert');
     await go(p, 'calendar'); await type('#ev-quick', 'Probetermin morgen 15 Uhr'); s = await saved(); want(s.events.some(x => x.title === 'Probetermin' && x.time === '15:00'), 'Termin falsch gespeichert');
     await go(p, 'journal'); await p.click('[data-jm="4"]'); await p.fill('[data-jx]', 'Probetext'); await go(p, 'notes'); // sofort wegwechseln: darf nichts verlieren
-    await p.click('[data-new]'); await p.fill('.sheet [name=title]', 'Probenotiz'); await p.click('.sheet [type=submit]'); await p.waitForTimeout(400);
+    await p.click('[data-new]'); await p.fill('.sheet [name=title]', 'Probenotiz'); await p.focus('.sheet textarea'); await p.keyboard.type('Eier'); await p.click('[data-mkcheck]'); await p.keyboard.press('Enter'); await p.keyboard.type('Mehl'); want(await p.inputValue('.sheet textarea') === '- [ ] Eier\n- [ ] Mehl', 'Checkliste in der Notiz läuft nicht weiter'); await p.click('.sheet [type=submit]'); await p.waitForTimeout(400);
     await p.reload(); await p.waitForSelector('#view h1'); await p.waitForTimeout(400); want((await text()).includes('Probenotiz'), 'Notiz ist nach dem Neuladen weg');
     want(Object.values((await saved()).journal.e).some(e => e.x === 'Probetext' && e.m === 4), 'Tagebuch verliert Text beim Wegwechseln');
     await go(p, 'fitness'); await p.click('[data-preset]'); await p.waitForTimeout(400); if (await p.$('[data-start]')) await p.click('[data-start]');
     await p.fill('[data-session] input', '82.5'); await go(p, 'todos'); await p.reload(); await p.waitForSelector('#view h1'); await go(p, 'fitness');
     want(await p.inputValue('[data-session] input') === '82.5', 'getipptes Trainingsgewicht geht beim Wechseln verloren');
     await p.click('[data-session] button:not([type=button])'); await p.waitForTimeout(400); want((await saved()).fitness.sessions.length === 1 && (await text()).includes('erledigt'), 'Training wird nicht gespeichert');
+    await go(p, 'review'); await p.click('[data-rmode=year]'); await p.waitForTimeout(300); want(/Dein Jahr/.test(await text()) && (await text()).includes('1 Training'), 'Jahresrückblick fehlt oder zählt falsch'); for (const x of await p.evaluate(inspect, true)) found.add(`Jahresrückblick: ${x}`); await p.click('[data-rmode=week]');
+    if (!EMPTY) { await go(p, 'todos'); await p.click('[data-lateall]'); await p.waitForTimeout(400); want(!(await text()).includes('Überfällig'), '„Alle auf heute“ lässt Überfälliges stehen'); await p.click('#toast button'); await p.waitForTimeout(400); want((await text()).includes('Überfällig'), '„Alle auf heute“ lässt sich nicht zurücknehmen');
+      await p.evaluate(() => scrollTo(0, 500)); await p.waitForTimeout(400); want(await p.$('.fab.away'), 'Plus-Knopf weicht beim Scrollen nicht aus'); await p.evaluate(() => scrollTo(0, 300)); await p.waitForTimeout(400); want(!await p.$('.fab.away'), 'Plus-Knopf kommt nicht zurück'); }
     await go(p, 'search'); await p.fill('#search-q', 'probe termin'); await p.waitForTimeout(500); want((await text()).includes('Probetermin'), 'Suche findet den Termin nicht');
   } catch (e) { found.add(`Ablauf: bricht ab, ${e.message.split('\n').slice(0, 2).join(' ')}`); }
   await p.context().close();
