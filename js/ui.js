@@ -154,6 +154,22 @@ export function flatFields(fields) {
   return fields.flatMap(f => f.type === 'row' ? f.fields : [f]);
 }
 
+// Suche beim Tippen: alles um das Eingabefeld herum neu zeichnen, das Feld selbst bleibt stehen
+// (sonst springt der Cursor ans Ende, Akzente gehen verloren und die iPhone-Tastatur flackert)
+export function redrawAround(el, render, input) {
+  const next = el.cloneNode(false); // data-bound wird mitkopiert: keine doppelten Listener
+  render(next);
+  let a = input, b = next.querySelector('#' + input.id);
+  if (!b) return;
+  while (a !== el) {
+    const pa = a.parentNode, pb = b.parentNode;
+    for (const x of [...pa.childNodes]) if (x !== a && !x.classList?.contains('back')) x.remove();
+    let before = true;
+    for (const x of [...pb.childNodes]) { if (x === b) before = false; else if (before) pa.insertBefore(x, a); else pa.append(x); }
+    a = pa; b = pb;
+  }
+}
+
 // ---------- Tipps (einmalig, wegklickbar) ----------
 export function tip(id, html) {
   const seen = state.settings.tipsSeen || [];

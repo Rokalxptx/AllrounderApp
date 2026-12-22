@@ -1,3 +1,8 @@
+/* Schrift liegt in der App (kein Umweg über Google, funktioniert auch offline sofort) */
+@font-face { font-family: Inter; font-style: normal; font-weight: 100 900; font-display: swap; src: url("fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: Inter; font-style: normal; font-weight: 100 900; font-display: swap; src: url("fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 :root {
   --bg: #f4f5f7;
   --bg-2: #eef0f3;
@@ -35,6 +40,7 @@
   --accent: #8b95ff;
   --hero: #171a22;
   --c-green: #45c57f; --c-teal: #35c2b6; --c-cyan: #43bde8; --c-blue: #5f9ffb; --c-indigo: #8b90ff; --c-violet: #b188ff;
+  --bad: #f25a5a; --good: #22b45a; --warn: #e8923a;
   --c-pink: #f277b4; --c-red: #fa7278; --c-orange: #fb8f4c; --c-amber: #e7b340; --c-gray: #9aa1af;
   --shadow: none;
   color-scheme: dark;
@@ -134,7 +140,7 @@ h2 { font-size: 15.5px; margin: 0; letter-spacing: -.015em; font-weight: 650; di
 .hero .sub { color: rgba(255,255,255,.72); margin: 0; }
 .hero h1 { font-size: 28px; margin-top: 10px; }
 .hero .stats { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-.hero .stat { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 500; display: inline-flex; gap: 6px; align-items: center; backdrop-filter: blur(6px); }
+.hero .stat { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: 5px 11px; font-size: 13px; font-weight: 500; display: inline-flex; gap: 6px; align-items: center; }
 .hero .wx { text-align: right; margin-left: 10px; }
 .hero .wx .t { font-size: 22px; font-weight: 600; line-height: 1.1; letter-spacing: -.02em; }
 .hero .deco { position: absolute; right: -14px; bottom: -22px; opacity: .16; pointer-events: none; color: #fff; }
@@ -195,6 +201,7 @@ label.field > span, div.field > span { display: block; font-size: 13px; color: v
   display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 3px 9px;
   border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap;
 }
+button.chip { border: 0; cursor: pointer; }
 .chip.red { background: rgba(220,38,38,.12); color: var(--bad); }
 .chip.green { background: rgba(22,163,74,.12); color: var(--good); }
 .chip.amber { background: rgba(217,119,6,.13); color: var(--warn); }
@@ -269,9 +276,9 @@ label.field > span, div.field > span { display: block; font-size: 13px; color: v
 .note h3 { margin: 0 0 4px; font-size: 15.5px; }
 
 /* Sheet (Modal) */
-.sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 50; display: flex; align-items: flex-end; justify-content: center; animation: fade .15s; }
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 50; display: flex; align-items: flex-end; justify-content: center; animation: dim .2s; }
 .sheet {
-  background: var(--card); width: 100%; max-width: 560px; max-height: 92vh; overflow: auto;
+  background: var(--card); width: 100%; max-width: 560px; max-height: 92vh; max-height: 92dvh; overflow: auto; overscroll-behavior: contain;
   border-radius: 24px 24px 0 0; padding: 18px 18px calc(18px + var(--safe-b)); animation: up .2s ease-out;
 }
 @media (min-width: 700px) { .sheet-backdrop { align-items: center; } .sheet { border-radius: 24px; } }
@@ -279,6 +286,8 @@ label.field > span, div.field > span { display: block; font-size: 13px; color: v
 .sheet h2 { margin-bottom: 12px; font-size: 20px; }
 .sheet .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
+/* nur die Farbe blenden: mit opacity würde die Unschärfe des Fensters erst am Ende aufspringen */
+@keyframes dim { from { background-color: transparent; } }
 @keyframes fade { from { opacity: 0; } }
 
 #toast {
@@ -289,14 +298,15 @@ label.field > span, div.field > span { display: block; font-size: 13px; color: v
 #toast.show { opacity: 1; transform: translateX(-50%); }
 
 /* Saison-Ebene */
-#season-layer { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; contain: strict; clip-path: inset(0); }
+#season-layer { position: fixed; top: 0; left: 0; right: 0; height: 38vh; pointer-events: none; z-index: 0; overflow: hidden; contain: strict; }
 #season-layer .p {
   position: absolute; top: -20px; user-select: none; will-change: transform; border-radius: 50%;
   animation: fall linear infinite;
 }
 @keyframes fall {
-  0% { transform: translate3d(0, -20px, 0) rotate(0deg); }
-  100% { transform: translate3d(var(--drift, 30px), 105vh, 0) rotate(360deg); }
+  0% { transform: translate3d(0, -20px, 0); }
+  50% { opacity: var(--o, .5); }
+  100% { transform: translate3d(var(--drift, 30px), 38vh, 0); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { #season-layer { display: none; } }
 
@@ -491,14 +501,15 @@ i.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; marg
 :root[data-mode="dark"][data-bg="tint"] { --bg: color-mix(in srgb, var(--accent) 9%, #0b0c0f); --bg-2: color-mix(in srgb, var(--accent) 10%, #17191f); --card: color-mix(in srgb, var(--accent) 4%, #121419); }
 /* Verlauf und Polarlicht liegen auf einer festen Ebene (#bg-fx): als Body-Hintergrund würden sie sich beim Scrollen
    wiederholen und harte Kanten bilden */
+/* Farbflecken laufen in mehreren Stufen weich aus, ein einfacher Verlauf endet in einem sichtbaren Rand */
 #bg-fx { display: none; position: fixed; left: 0; right: 0; top: 0; height: 100lvh; z-index: -2; pointer-events: none; }
 :root[data-bg="gradient"] #bg-fx, :root[data-bg="aurora"] #bg-fx { display: block; }
 :root[data-bg="gradient"] #bg-fx {
   background:
-    radial-gradient(70vw 50vh at 100% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
-    radial-gradient(60vw 50vh at 0% 30%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 70%);
+    radial-gradient(70vw 50vh at 100% 0%, color-mix(in srgb, var(--accent) 16%, transparent), color-mix(in srgb, var(--accent) 11.5%, transparent) 18%, color-mix(in srgb, var(--accent) 6.4%, transparent) 36%, color-mix(in srgb, var(--accent) 2.2%, transparent) 55%, transparent 76%),
+    radial-gradient(60vw 50vh at 0% 30%, color-mix(in srgb, var(--accent-2) 12%, transparent), color-mix(in srgb, var(--accent-2) 8.6%, transparent) 18%, color-mix(in srgb, var(--accent-2) 4.8%, transparent) 36%, color-mix(in srgb, var(--accent-2) 1.7%, transparent) 55%, transparent 76%);
 }
-:root[data-bg="gradient"] .card { background: color-mix(in srgb, var(--card) 86%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+:root[data-bg="gradient"] .card { background: color-mix(in srgb, var(--card) 86%, transparent); }
 
 /* Dichte */
 :root[data-density="compact"] .card { padding: 12px; }
@@ -557,7 +568,7 @@ body.offline .offline-pill { display: block; }
 .note .nbody > div { white-space: pre-wrap; }
 .hero a.stat { color: #fff; text-decoration: none; }
 .next-up { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 12px; border-radius: 12px; border: 0; cursor: pointer; text-align: left; color: #fff; font-size: 14px;
-  background: rgba(255,255,255,.12); backdrop-filter: blur(6px); max-width: 100%; position: relative; z-index: 1; }
+  background: rgba(255,255,255,.12); max-width: 100%; position: relative; z-index: 1; }
 .next-up span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Kochmodus */
@@ -702,8 +713,8 @@ a.btn { text-decoration: none; }
 /* Mitlaufender Titel oben (Handy) */
 #minihead { position: fixed; top: 0; left: 0; right: 0; z-index: 19; padding: calc(var(--safe-t) + 10px) 16px 10px; text-align: center; font-weight: 700; font-size: 15px;
   background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px);
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); transform: translateY(-100%); opacity: 0; transition: transform .22s, opacity .22s; pointer-events: none; }
-#minihead.show { transform: none; opacity: 1; }
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); opacity: 0; visibility: hidden; transition: opacity .18s, visibility .18s; pointer-events: none; }
+#minihead.show { opacity: 1; visibility: visible; }
 @media (min-width: 900px) { #minihead { display: none; } }
 /* Tagesfortschritt im Kopf */
 .day-ring { display: inline-flex; align-items: center; gap: 8px; }
@@ -763,26 +774,25 @@ a.btn { text-decoration: none; }
   --glass-hi: inset 0 1px 0 rgba(255,255,255,.07);
   --glass-shadow: 0 10px 34px rgba(0,0,0,.35);
 }
+/* Mit Muster sind die Karten etwas dichter, damit die Linien nicht durch den Text laufen */
+:root[data-glass="on"][data-pattern] { --glass: color-mix(in srgb, var(--card) var(--g-op2, 80%), transparent); }
 /* weicher Farbhintergrund hinter dem Glas */
 :root[data-glass="on"] body { background: var(--bg); }
 :root[data-glass="on"] body::before {
   content: ''; position: fixed; inset: -10vmax; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(42vmax 42vmax at 88% 8%, color-mix(in srgb, var(--accent) 17%, transparent), transparent 70%),
-    radial-gradient(38vmax 38vmax at 6% 38%, color-mix(in srgb, var(--accent-2) 13%, transparent), transparent 70%),
-    radial-gradient(46vmax 40vmax at 70% 92%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%);
+    radial-gradient(42vmax 42vmax at 88% 8%, color-mix(in srgb, var(--accent) 17%, transparent), color-mix(in srgb, var(--accent) 12.2%, transparent) 18%, color-mix(in srgb, var(--accent) 6.8%, transparent) 36%, color-mix(in srgb, var(--accent) 2.4%, transparent) 55%, transparent 76%),
+    radial-gradient(38vmax 38vmax at 6% 38%, color-mix(in srgb, var(--accent-2) 13%, transparent), color-mix(in srgb, var(--accent-2) 9.4%, transparent) 18%, color-mix(in srgb, var(--accent-2) 5.2%, transparent) 36%, color-mix(in srgb, var(--accent-2) 1.8%, transparent) 55%, transparent 76%),
+    radial-gradient(46vmax 40vmax at 70% 92%, color-mix(in srgb, var(--accent) 16%, transparent), color-mix(in srgb, var(--accent) 11.5%, transparent) 18%, color-mix(in srgb, var(--accent) 6.4%, transparent) 36%, color-mix(in srgb, var(--accent) 2.2%, transparent) 55%, transparent 76%);
   opacity: min(1, var(--g-glow, 1));
 }
 /* mehr als 100 % Schimmer: zweite, kräftigere Ebene */
 :root[data-glass="on"] body::after {
   content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: max(0, calc(var(--g-glow, 1) - 1));
-  background: radial-gradient(50vmax 50vmax at 80% 15%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%), radial-gradient(45vmax 45vmax at 10% 70%, color-mix(in srgb, var(--accent-2) 28%, transparent), transparent 70%);
+  background: radial-gradient(50vmax 50vmax at 80% 15%, color-mix(in srgb, var(--accent) 30%, transparent), color-mix(in srgb, var(--accent) 21.6%, transparent) 18%, color-mix(in srgb, var(--accent) 12%, transparent) 36%, color-mix(in srgb, var(--accent) 4.2%, transparent) 55%, transparent 76%), radial-gradient(45vmax 45vmax at 10% 70%, color-mix(in srgb, var(--accent-2) 28%, transparent), color-mix(in srgb, var(--accent-2) 20.2%, transparent) 18%, color-mix(in srgb, var(--accent-2) 11.2%, transparent) 36%, color-mix(in srgb, var(--accent-2) 3.9%, transparent) 55%, transparent 76%);
 }
 :root[data-glass="on"][data-mode="dark"] body::before { filter: saturate(1.2) brightness(1.25); }
 :root[data-glass="on"][data-mode="dark"] .tabbar, :root[data-glass="on"][data-mode="dark"] #minihead { background: color-mix(in srgb, var(--card) 90%, transparent); }
-:root[data-glass="on"][data-motion="on"] body::before, :root[data-glass="on"]:not([data-motion]) body::before { animation: glassDrift 28s ease-in-out infinite alternate; }
-@keyframes glassDrift { to { transform: translate3d(3vmax, -2vmax, 0) scale(1.06); } }
-@media (prefers-reduced-motion: reduce) { :root[data-glass="on"] body::before { animation: none !important; } }
 
 /* Flächen aus mattem Glas */
 :root[data-glass="on"] .card,
@@ -791,7 +801,8 @@ a.btn { text-decoration: none; }
 :root[data-glass="on"] .sresults .srow,
 :root[data-glass="on"] .preset-row button {
   background: var(--glass);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  /* Keine Unschärfe je Karte: dahinter liegt nur ein weicher Farbverlauf, der weichgezeichnet genauso aussieht.
+     Sie musste aber bei jedem Scroll-Bild für jede Karte neu berechnet werden (Ruckeln auf dem iPhone). */
   border: 1px solid var(--glass-edge);
   box-shadow: var(--glass-hi), var(--glass-shadow);
 }
@@ -811,12 +822,12 @@ a.btn { text-decoration: none; }
   :root[data-glass="on"] .tabbar a.active { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
 }
 @media (min-width: 900px) {
-  :root[data-glass="on"] .sidebar { background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-right: 1px solid var(--glass-edge); }
+  :root[data-glass="on"] .sidebar { background: var(--glass); border-right: 1px solid var(--glass-edge); }
   :root[data-glass="on"] .sidebar a.active { background: var(--glass-strong); box-shadow: var(--glass-hi); }
 }
 
 /* Fenster */
-:root[data-glass="on"] .sheet-backdrop { background: rgba(0,0,0,.22); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+:root[data-glass="on"] .sheet-backdrop { background: rgba(0,0,0,.4); }
 :root[data-glass="on"] .sheet {
   background: var(--glass-strong); -webkit-backdrop-filter: saturate(180%) blur(calc(var(--g-blur, 22px) + 8px)); backdrop-filter: saturate(180%) blur(calc(var(--g-blur, 22px) + 8px));
   border: 1px solid var(--glass-edge); border-bottom: 0; box-shadow: var(--glass-hi), 0 -10px 40px rgba(0,0,0,.12);
@@ -843,7 +854,7 @@ a.btn { text-decoration: none; }
   border: 1px solid rgba(255,255,255,.14);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 14px 40px color-mix(in srgb, var(--accent) 22%, rgba(0,0,0,.15));
 }
-:root[data-glass="on"] .hero .stat { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+:root[data-glass="on"] .hero .stat { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.18); }
 
 /* Glas-Regler */
 .glass-ctl { margin: 6px 0 14px; padding: 12px; border-radius: var(--radius-s); background: color-mix(in srgb, var(--accent) 6%, transparent); }
@@ -945,13 +956,13 @@ a.btn { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .chart-dot { animation: none !important; } }
 .chart-axis { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .chart-empty { height: 210px; display: grid; place-items: center; text-align: center; padding: 0 20px; }
-.perf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.perf-c { background: var(--bg-2); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.perf { display: flex; flex-wrap: wrap; gap: 8px; }
+.perf-c { background: var(--bg-2); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; flex: 1 0 auto; min-width: 70px; }
 .perf-c b { font-size: 14.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .perf-c.up b { color: var(--good); } .perf-c.down b { color: var(--bad); }
 .perf-c .meta, .stats .meta, .hold-sum .meta { font-size: 12px; color: var(--muted); }
 .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; margin-top: 4px; }
-@media (min-width: 700px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .perf { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+@media (min-width: 700px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .perf-c { flex-basis: 0; } }
 .stats > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .stats b { font-size: 15px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .range52.day { background: linear-gradient(90deg, color-mix(in srgb, var(--bad) 70%, var(--muted)), var(--muted) 50%, color-mix(in srgb, var(--good) 70%, var(--muted))); }
@@ -959,7 +970,7 @@ a.btn { text-decoration: none; }
 .hold-sum > div { display: flex; flex-direction: column; min-width: 0; }
 .hold-sum b { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root[data-glass="on"] .sugg-item { background: color-mix(in srgb, var(--bg-2) 55%, transparent); }
-:root[data-glass="on"] .itile { background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi); }
+:root[data-glass="on"] .itile { background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-hi); }
 :root[data-glass="on"] .perf-c, :root[data-glass="on"] .hold-sum, :root[data-glass="on"] .srow-edit .icon-btn { background: color-mix(in srgb, var(--bg-2) 55%, transparent); }
 :root[data-glass="on"] .chart-mark { background: transparent; }
 :root[data-radius="sharp"] .itile, :root[data-radius="sharp"] .sugg-item, :root[data-radius="sharp"] .perf-c { border-radius: 6px; }
@@ -1138,9 +1149,8 @@ input.flash { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transp
 .fixbuy { margin: 0 0 12px; padding: 10px 12px; border-radius: 14px; background: var(--accent-soft); }
 .fixall-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .fix-in { width: 110px; flex: none; text-align: right; }
-/* flüssiges Scrollen: Hintergrund-Animationen pausieren, solange gescrollt wird */
-html.scrolling body::before, html.scrolling #season-layer .p { animation-play-state: paused !important; }
-html.scrolling .card, html.scrolling .tile { transition: none !important; }
+/* flüssiges Scrollen: Schnee pausiert, solange gescrollt wird */
+#season-layer.still .p { animation-play-state: paused; }
 
 /* Depot-Check */
 .ds-head { display: flex; align-items: center; gap: 14px; }
@@ -1298,9 +1308,9 @@ b.good { color: var(--good); } b.mid { color: var(--warn); } b.bad { color: var(
 /* Hintergrund: Polarlicht (farbige Schleier, ohne Animation) */
 :root[data-bg="aurora"] #bg-fx {
   background:
-    radial-gradient(60vmax 40vmax at 85% -5%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 70%),
-    radial-gradient(50vmax 45vmax at -10% 35%, color-mix(in srgb, var(--accent-2) 26%, transparent), transparent 70%),
-    radial-gradient(55vmax 40vmax at 60% 105%, color-mix(in srgb, #22d3ee 18%, transparent), transparent 70%);
+    radial-gradient(60vmax 40vmax at 85% -5%, color-mix(in srgb, var(--accent) 30%, transparent), color-mix(in srgb, var(--accent) 21.6%, transparent) 18%, color-mix(in srgb, var(--accent) 12%, transparent) 36%, color-mix(in srgb, var(--accent) 4.2%, transparent) 55%, transparent 76%),
+    radial-gradient(50vmax 45vmax at -10% 35%, color-mix(in srgb, var(--accent-2) 26%, transparent), color-mix(in srgb, var(--accent-2) 18.7%, transparent) 18%, color-mix(in srgb, var(--accent-2) 10.4%, transparent) 36%, color-mix(in srgb, var(--accent-2) 3.6%, transparent) 55%, transparent 76%),
+    radial-gradient(55vmax 40vmax at 60% 105%, color-mix(in srgb, #22d3ee 18%, transparent), color-mix(in srgb, #22d3ee 13%, transparent) 18%, color-mix(in srgb, #22d3ee 7.2%, transparent) 36%, color-mix(in srgb, #22d3ee 2.5%, transparent) 55%, transparent 76%);
 }
 /* Hintergrund: Tiefschwarz (spart Akku auf OLED-iPhones im Dunkelmodus) */
 :root[data-mode="dark"][data-bg="oled"] { --bg: #000; --bg-2: #0d0d0f; --card: #0b0b0d; }
@@ -1333,11 +1343,8 @@ b.good { color: var(--good); } b.mid { color: var(--warn); } b.bad { color: var(
 
 /* ================= Flüssiger ================= */
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
-/* Der Farbhintergrund hinter dem Glas bewegt sich nicht mehr: sonst muss jede Glasfläche in jedem Bild neu weichgezeichnet werden */
-:root[data-glass="on"] body::before { animation: none !important; will-change: auto; }
 /* Saison-Deko vor den Karten statt dahinter: Glas muss dann nicht ständig neu berechnet werden */
 #season-layer { z-index: 15; }
-#season-layer .p { opacity: .55; }
 /* neue Farbthemen */
 :root[data-theme="kirsche"] { --accent: #dc2626; --accent-2: #f43f5e; --accent-soft: rgba(220,38,38,.11); --hero: #220b0d; }
 :root[data-theme="mitternacht"] { --accent: #1e3a8a; --accent-2: #6366f1; --accent-soft: rgba(30,58,138,.11); --hero: #0b1024; }
@@ -1390,7 +1397,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .fq-mode b { font-size: 15.5px; margin-top: 6px; }
 .fq-mode.dis { opacity: .5; }
 .fq-best { margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-:root[data-glass="on"] .fq-mode { background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-edge); }
+:root[data-glass="on"] .fq-mode { background: var(--glass); border: 1px solid var(--glass-edge); }
 .fq-prow { display: grid; grid-template-columns: 96px 1fr 52px; align-items: center; gap: 10px; margin: 8px 0; font-size: 14px; }
 .fq-prow .bar { height: 8px; border-radius: 99px; background: var(--bg-2); overflow: hidden; }
 .fq-prow .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 99px; }
@@ -1706,7 +1713,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 :root[data-mode="light"] #bg-photo::after { background: #fff; }
 :root[data-bg="photo"] body { background: transparent; }
 :root[data-bg="photo"] { background: var(--bg); }
-:root[data-bg="photo"] .card { background: color-mix(in srgb, var(--card) 84%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+:root[data-bg="photo"] .card { background: color-mix(in srgb, var(--card) 84%, transparent); }
 .ph-ctl { margin: -4px 0 14px; }
 .ph-prev { height: 90px; border-radius: 12px; background: center / cover no-repeat; margin-bottom: 10px; border: 1px solid var(--line); }
 .ph-ctl label.btn { cursor: pointer; }
@@ -1785,8 +1792,6 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .water button { width: 32px; height: 40px; border: 1.75px solid color-mix(in srgb, var(--c-cyan) 55%, transparent); border-top-color: transparent; border-radius: 3px 3px 11px 11px; }
 .water button.on { border-color: transparent; background: linear-gradient(180deg, color-mix(in srgb, var(--c-cyan) 60%, #fff), var(--c-cyan)); }
 
-/* Schnee und andere Deko nur oben am Rand, damit nichts über dem Text liegt */
-:root[data-glass="on"] #season-layer { -webkit-mask: linear-gradient(#000, transparent 34vh); mask: linear-gradient(#000, transparent 34vh); }
 .hero .deco { opacity: .1; right: -26px; bottom: -34px; }
 .hero .deco .i { stroke-width: 1.1; }
 /* Einzelne letzte Kachel füllt auf dem Handy die ganze Zeile statt ein Loch zu lassen */
@@ -1801,3 +1806,33 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
   #toast { left: 14px; max-width: calc(100vw - 100px); bottom: calc(92px + var(--safe-b)); transform: translateY(20px); border-radius: 18px; text-align: left; }
   #toast.show { transform: none; }
 }
+
+/* ================= Feinschliff 2026-12-22: Anzeigefehler ================= */
+/* Dunkel: gewählte Taste hebt sich ab, statt dunkler als ihre Umgebung zu sein */
+:root[data-mode="dark"] .seg button.on { background: color-mix(in srgb, var(--text) 15%, var(--card)); }
+/* Offenes Fenster: die Seite dahinter scrollt auf dem Handy nicht mit */
+@media (hover: none) { html:has(.sheet-backdrop) { overflow: hidden; } }
+/* Kleine Handys und große Schrift: nichts läuft über den Rand */
+.fq-modes, .qz-cats, .dcal { min-width: 0; }
+.fq-mode, .qz-cat { min-width: 0; }
+.fq-mode b, .qz-cat span { overflow-wrap: anywhere; hyphens: auto; }
+@media (max-width: 480px) { .fq-modes, .qz-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dcal { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg::-webkit-scrollbar { display: none; }
+.seg button { flex-shrink: 0; }
+.seg.full button { flex-shrink: 1; }
+.fq-opts .row.nowrap { flex-wrap: wrap; }
+.row.nowrap > .seg { min-width: 0; }
+.row.nowrap > .btn { flex-shrink: 0; }
+.meal-day { grid-template-columns: minmax(0, 1fr); }
+.meal > * { min-width: 0; }
+.meal .ib, .meal .check { min-width: auto; flex: none; }
+.card-head { flex-wrap: wrap; }
+.card-head h2 { min-width: 0; }
+.hero h1 { overflow-wrap: anywhere; }
+.btn[style*="width:100%"] { white-space: normal; }
+.theme-grid button { font-size: clamp(10.5px, 3vw, 12.5px); min-width: 0; }
+.kpis { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+@media (max-width: 360px) { .kpi { font-size: 17px; } .earn-list .meta { white-space: normal; } }
+@media (max-width: 360px) { .page-head .row.nowrap { flex-wrap: wrap; } }

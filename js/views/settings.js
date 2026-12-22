@@ -343,6 +343,6 @@ function openColorPicker() {
       paint();
     },
     // Ohne „Übernehmen“ zurück zur vorherigen Farbe
-    onClose() { if (!done) applyDesign(); },
+    onClose() { if (!done) applyDesign({ force: true }); },
   });
 }

@@ -61,9 +61,15 @@ export const GLASS_STYLES = {
   neon: { label: 'Neon', glassT: 55, glassBlur: 24, glassGlow: 200 },
 };
 
-export function applyDesign() {
+let photoRev = 0;
+// Läuft nach jedem Speichern: nur etwas tun, wenn sich am Design wirklich etwas geändert hat
+let appliedKey = '';
+export function applyDesign({ force = false } = {}) {
   const s = state.settings, r = document.documentElement;
   const d = { ...designDefaults, ...(s.design || {}) };
+  const key = JSON.stringify(d) + photoRev;
+  if (!force && key === appliedKey) return;
+  appliedKey = key;
   const set = (k, v, def) => { if (v === def) delete r.dataset[k]; else r.dataset[k] = v; };
   set('theme', d.theme, 'standard');
   // Eigene Farbe: Akzent, zweite Farbe (Farbton verschoben), dunkler Kopf
@@ -131,7 +137,8 @@ export function customVars(hex) {
 
 // ---------- Eigenes Hintergrundfoto (liegt getrennt vom übrigen Speicher, damit das Speichern schnell bleibt) ----------
 export const PHOTO_KEY = 'hub.bgphoto';
-export const getPhoto = () => { try { return localStorage.getItem(PHOTO_KEY) || ''; } catch { return ''; } };
+let photoCache = null; // das Foto ist bis zu 1,4 MB groß: nur einmal aus dem Speicher lesen
+export const getPhoto = () => { if (photoCache == null) { try { photoCache = localStorage.getItem(PHOTO_KEY) || ''; } catch { photoCache = ''; } } return photoCache; };
 let photoUrl = '';
 function applyPhoto(d) {
   const r = document.documentElement, on = d.bg === 'photo' && !!getPhoto();
@@ -155,10 +162,10 @@ export function storePhoto(file) {
       const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h);
       let q = 0.8, data = c.toDataURL('image/jpeg', q);
       while (data.length > 1_400_000 && q > 0.4) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
-      try { localStorage.setItem(PHOTO_KEY, data); resolve(data); } catch { reject(new Error('Bild zu groß für den Speicher')); }
+      try { localStorage.setItem(PHOTO_KEY, data); photoCache = data; photoRev++; resolve(data); } catch { reject(new Error('Bild zu groß für den Speicher')); }
     };
     img.onerror = () => { URL.revokeObjectURL(u); reject(new Error('Bild konnte nicht gelesen werden')); };
     img.src = u;
   });
 }
-export function clearPhoto() { try { localStorage.removeItem(PHOTO_KEY); } catch { /* */ } }
+export function clearPhoto() { photoCache = ''; photoRev++; try { localStorage.removeItem(PHOTO_KEY); } catch { /* */ } }

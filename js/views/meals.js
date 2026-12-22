@@ -1,6 +1,6 @@
 import { state, save, uid } from '../store.js';
 import { esc, today, addDays, DOW_LONG, fmtDate, on } from '../util.js';
-import { openSheet, formSheet, toast, withUndo, tip } from '../ui.js';
+import { openSheet, formSheet, toast, withUndo, tip, redrawAround } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { allRecipes, MEAL_SLOTS, recipeById, slotOf } from '../data/recipes.js';
@@ -158,7 +158,7 @@ function bind(el) {
     { name: 'name', label: 'Was?', placeholder: 'z. B. Hähnchen-Wrap', autofocus: true, required: true },
     { type: 'row', fields: [{ name: 'protein', label: 'Protein (g)', type: 'number', value: '' }, { name: 'kcal', label: 'Kalorien', type: 'number', value: '' }] },
   ], d => { if (!d.name) return false; addExtra(today(), { name: d.name, protein: d.protein || 0, kcal: d.kcal || 0 }); refresh(); }, { submitLabel: 'Hinzufügen' }));
-  on(el, 'input', '#recipe-q', (e, t) => { rq = t.value; refresh(); });
+  on(el, 'input', '#recipe-q', (e, t) => { rq = t.value; redrawAround(el, render, t); });
   on(el, 'click', '[data-rf]', (e, t) => { rf = t.dataset.rf; refresh(); });
   on(el, 'click', '[data-newrecipe]', () => editRecipe(null));
 }

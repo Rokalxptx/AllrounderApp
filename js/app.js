@@ -142,6 +142,22 @@ export function refresh() {
   window.scrollTo(0, scroll);
 }
 
+// Neu zeichnen, weil im Hintergrund etwas geladen wurde (Kurse, News, Sync): nie mitten in einer Bewegung oder Eingabe,
+// sonst springt die Seite beim Scrollen oder getippter Text geht verloren
+let bgPending = null, touching = false, bgT = 0;
+const typing = () => { const a = document.activeElement; return !!a && view.contains(a) && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea, select'); };
+function flushBg() {
+  if (!bgPending) return;
+  clearTimeout(bgT);
+  if (scrolling || touching || typing()) return; // der jeweilige Schluss-Handler meldet sich wieder
+  bgT = setTimeout(() => { const ok = bgPending; if (!ok || scrolling || touching || typing()) return; bgPending = null; if (ok.has(routeName()) || ok.has('*')) refresh(); }, 60);
+}
+// names: Bereiche wie 'stocks' ('' = Start); ohne Angabe jede Seite
+export function refreshBg(...names) { bgPending = new Set([...(bgPending || []), ...(names.length ? names : ['*'])]); flushBg(); }
+addEventListener('touchstart', () => { touching = true; }, { passive: true });
+for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, e => { touching = e.touches.length > 0; if (!touching) flushBg(); }, { passive: true });
+document.addEventListener('focusout', () => setTimeout(flushBg, 250));
+
 // Verlauf innerhalb der App (volle Adresse, damit z. B. Liste → Aktie → Liste die Position behält)
 const trail = [];
 const scrollMemo = {};
@@ -151,14 +167,17 @@ const routeKey = () => location.hash || '#/';
 export function replaceRoute(h) { if (trail[trail.length - 1] === routeKey()) trail.pop(); location.replace(h); }
 export const cameFrom = () => (trail[trail.length - 1] === routeKey() ? trail[trail.length - 2] : trail[trail.length - 1]) || null;
 window.addEventListener('scroll', () => {
-  scrollMemo[routeKey()] = window.scrollY;
-  $('#minihead')?.classList.toggle('show', window.scrollY > 72 && !!$('#minihead').textContent);
+  const y = window.scrollY, show = y > 72 && !!miniText;
+  scrollMemo[routeKey()] = y;
+  if (show !== miniShown) { miniShown = show; $('#minihead').classList.toggle('show', show); }
 }, { passive: true });
+let miniText = '', miniShown = false;
 function miniTitle() {
   const h = view.querySelector('.page-head h1, .hero h1');
   const m = $('#minihead'); if (!m) return;
-  m.textContent = h ? h.textContent.trim() : '';
-  m.classList.toggle('show', window.scrollY > 72 && !!m.textContent);
+  m.textContent = miniText = h ? h.textContent.trim() : '';
+  miniShown = window.scrollY > 72 && !!miniText;
+  m.classList.toggle('show', miniShown);
 }
 
 function navigate() {
@@ -285,8 +304,12 @@ $('#tabbar').addEventListener('click', e => {
   if (a.getAttribute('href') === (location.hash || '#/') && window.scrollY > 0) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 });
 $('#fab').addEventListener('click', quickAdd);
-// Beim Scrollen bewegte Hintergründe (Glas-Schimmer, Schnee) kurz anhalten: das Glas muss dann nicht ständig neu weichgezeichnet werden
-{ let st = 0; addEventListener('scroll', () => { const r = document.documentElement; if (!r.classList.contains('scrolling')) r.classList.add('scrolling'); clearTimeout(st); st = setTimeout(() => r.classList.remove('scrolling'), 220); }, { passive: true }); }
+// Beim Scrollen kurz anhalten: Schnee und andere Deko. Nur an der Deko-Ebene, damit der Browser nicht die ganze Seite neu berechnet
+let scrolling = false;
+{ let st = 0; addEventListener('scroll', () => {
+  if (!scrolling) { scrolling = true; $('#season-layer').classList.add('still'); }
+  clearTimeout(st); st = setTimeout(() => { scrolling = false; $('#season-layer').classList.remove('still'); flushBg(); }, 180);
+}, { passive: true }); }
 // Langes Drücken auf die Leiste: Bereich verschieben, entfernen oder Leiste anpassen
 longPress($('#tabbar'), 'a', a => {
   const k = (a.getAttribute('href') || '').replace(/^#\/?/, '');
@@ -337,14 +360,14 @@ applyDesign();
 applySeason();
 navigate();
 setAlertHook(() => checkAlerts(notify));
-setPlanHook(n => { toast(n === 1 ? 'Sparplan ausgeführt: 1 Kauf eingetragen' : `Sparpläne ausgeführt: ${n} Käufe eingetragen`); if (current && (current.mod === stocks || current.mod === dashboard)) refresh(); });
-startStockScheduler(() => { try { depotScore(); } catch { /* */ } if (current && (current.mod === stocks || current.mod === dashboard)) refresh(); });
+setPlanHook(n => { toast(n === 1 ? 'Sparplan ausgeführt: 1 Kauf eingetragen' : `Sparpläne ausgeführt: ${n} Käufe eingetragen`); refreshBg('stocks', ''); });
+startStockScheduler(() => { try { depotScore(); } catch { /* */ } refreshBg('stocks', ''); });
 startReminders();
 // Nachrichten laden und alle 20 Min. prüfen
-const newsTick = () => loadNews().then(() => { if (current && (current.mod === news || current.mod === dashboard)) refresh(); });
+const newsTick = () => loadNews().then(() => { refreshBg('news', ''); });
 newsTick(); setInterval(newsTick, 20 * 60 * 1000);
 focus.startFocusTicker();
-startSync(() => { applySeason(); applyMode(); applyDesign(); refresh(); });
+startSync(() => { applySeason(); applyMode(); applyDesign(); refreshBg(); });
 
 // Nach unten ziehen = alles neu laden
 initPullToRefresh(async () => {
@@ -373,14 +396,19 @@ addEventListener('hub:savefail', () => { if (saveWarned) return; saveWarned = tr
 
 // Service Worker + Hinweis auf neue Version
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  // Die App startet aus dem Speicher (schnell). Kommt direkt nach dem Start eine neue Version, still neu laden, sonst fragen.
+  const hadSw = !!navigator.serviceWorker.controller; let touched = false, reloaded = false;
+  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { touched = true; }, { once: true, passive: true });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadSw || reloaded) return; reloaded = true;
+    if (!touched && !document.hidden && performance.now() < 15000) location.reload();
+    else toast('Neue Version verfügbar', { action: 'Neu laden', onAction: () => location.reload(), ms: 15000 });
+  });
   navigator.serviceWorker.register('sw.js').then(reg => {
-    reg.addEventListener('updatefound', () => {
-      const w = reg.installing;
-      w?.addEventListener('statechange', () => {
-        if (w.state === 'installed' && navigator.serviceWorker.controller) toast('Neue Version verfügbar', { action: 'Neu laden', onAction: () => location.reload(), ms: 15000 });
-      });
-    });
-    setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+    const look = () => reg.update().catch(() => {});
+    setInterval(look, 60 * 60 * 1000);
+    // iPhone holt die App oft nur aus dem Hintergrund zurück, ohne sie neu zu laden: dann auch nachsehen
+    addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
   }).catch(() => {});
 }
 
@@ -395,8 +423,10 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.22a';
+const APP_VERSION = '2026.12.22b';
 const WHATS_NEW = [
+  ['sparkle', 'amber', 'Flüssiger und schneller', 'Der Kartenstil „Glas“ ruckelt beim Scrollen nicht mehr, die App startet aus dem Speicher statt jede Datei neu abzufragen, und neue Kurse oder News laden erst nach, wenn du gerade nicht scrollst oder tippst.'],
+  ['check', 'green', 'Anzeigefehler behoben', 'Farbflecken im Hintergrund laufen weicher aus, Prozentwerte bei Aktien werden nicht mehr abgeschnitten, Rot ist im Dunkelmodus besser lesbar, gewählte Tasten heben sich dort klarer ab, und mit großer Schrift läuft nichts mehr über den Rand. In den Suchfeldern springt der Cursor beim Tippen nicht mehr ans Ende.'],
   ['sparkle', 'violet', 'Alle Symbole neu gezeichnet', 'Jeder Bereich hat jetzt sein eigenes Symbol in zwei Tönen und seine eigene Farbe. In der Leiste unten ist das Symbol gefüllt, wo du gerade bist. Lieber dezenter? Einstellungen > Design > Symbol-Kacheln > Zart.'],
   ['sun', 'orange', 'Ruhigeres Design', 'Hinweise und Filter sind neutral statt rot, Schnee fällt nur noch oben im Bild, Meldungen verdecken den Plus-Knopf nicht mehr, und das Muster „Höhenlinien“ läuft ohne sichtbare Kanten durch.'],
   ['star', 'pink', 'Spiele: Paare, Zahlen merken, Fehler üben', 'Neu unter Spiele: „Paare“ (Flaggen-Memory, auch Flagge zum Namen), „Zahlen merken“ vorwärts und rückwärts, und bei Hauptstädten und Umrissen „Fehler üben“ mit genau den Ländern, die du verfehlt hast. Zeitrennen starten mit 3-2-1, Wortjagd zeigt deine Versuchs-Statistik und lässt sich teilen. Die Werkzeuge-Seite ist wieder raus.'],
