@@ -8,12 +8,13 @@ import { refresh, cameFrom, replaceRoute, refreshBg } from '../app.js';
 import { icon, badge } from '../icons.js';
 import {
   refreshStocks, getUniverse, universeNow, giants, syncGiants, fmtCap, TRILLION, privacyOn, amt, curSym, quoteCur, depot, toEur, POPULAR,
-  loadHistory, historyNow, loadStockNews, stockNewsNow, newsForSym, lotsOf, setLots, isDust,
+  loadHistory, historyNow, historyTried, loadStockNews, stockNewsNow, newsForSym, lotsOf, setLots, isDust,
   loadEarnings, earningsNow, myEarnings, earnTimeTxt,
-  realizedYear, dividendInfo, divTTM, divsOf, runPlans, plansOf, nextPlanDate, eurAt,
+  taxYear, dividendInfo, divTTM, plansOf, nextPlanDate, eurAt, roundPx, dayWord, dayChange, quoteDay, pendingSplit, applySplit, heldBefore, feedInfo,
 } from '../services/stocks.js';
 import { briefingHtml } from './briefingCard.js';
-import { marketOpen } from '../services/briefing.js';
+import { marketStatus } from '../services/markethours.js';
+import { depotSeries, benchSeries, seriesNeeds } from '../services/depotseries.js';
 import { depotScore, scoreTrend, gradeTxt } from '../services/depotscore.js';
 
 let loading = false;
@@ -80,6 +81,8 @@ const signNum = (n, d = 2) => `${n >= 0 ? '+' : '−'}${fmtNum(Math.abs(n), d)}`
 const tone = n => n == null || !Number.isFinite(n) ? '' : n >= 0 ? 'up' : 'down';
 const fmtBig = n => n == null ? '–' : n >= 1e9 ? `${fmtNum(n / 1e9, 1)}\u00a0Mrd.` : n >= 1e6 ? `${fmtNum(n / 1e6, 1)}\u00a0Mio.` : n >= 1e4 ? `${fmtNum(n / 1e3, 0)}\u00a0Tsd.` : fmtNum(n, 0);
 const hue = sym => [...sym].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+// Farbe einer Depot-Position: gleichmäßig über den Farbkreis verteilt, damit sich auch Nachbarn unterscheiden
+const posHue = sym => { const i = Object.keys(S().holdings || {}).sort().indexOf(sym); return i < 0 ? hue(sym) : Math.round((215 + i * 137.5) % 360); };
 const pctOf = (q, r) => !q ? null : r === 'w' ? q.weekPct : r === 'm' ? q.monthPct : r === 'y' ? q.yearPct : q.pct;
 const fmtTime = ms => new Date(ms).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 const DAY_F = [new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }), new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })];
@@ -110,23 +113,10 @@ function sparkFor(q, r) {
 }
 const sparkHtml = (q, r, o = {}) => spark(sparkFor(q, r), { ...o, up: (pctOf(q, r) ?? 0) >= 0, base: r === 'd' && q?.day?.c?.length > 1 ? q.prevClose : undefined });
 
-// ---------- Börsenzeiten ----------
-let BERLIN_FMT = null;
-function berlinNow(d = new Date()) {
-  const p = (BERLIN_FMT ||= new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false })).formatToParts(d);
-  const g = t => p.find(x => x.type === t)?.value || '';
-  return { wd: g('weekday').replace('.', ''), mins: Number(g('hour')) * 60 + Number(g('minute')) };
-}
-export function marketStatus(d = new Date()) {
-  const { wd, mins } = berlinNow(d);
-  const weekend = ['Sa', 'So'].includes(wd);
-  return { weekend, xetra: !weekend && mins >= 540 && mins < 1050, us: marketOpen(d) };
-}
-
 // ---------- Bausteine ----------
 function row(sym, r, { add = false, edit = false, i = 0, n = 0, reason = '' } = {}) {
   const s = S(), q = s.quotes[sym], hold = s.holdings?.[sym], p = pctOf(q, r);
-  const alert = s.alerts?.[sym] && (s.alerts[sym].above || s.alerts[sym].below);
+  const al = s.alerts?.[sym], alert = al && ((al.above && !al.firedAbove) || (al.below && !al.firedBelow));
   const inList = s.watchlist.includes(sym);
   const sub = reason || [sym, q?.marketCap >= TRILLION ? fmtCap(q.marketCap) : '', hold?.qty && !privacyOn() ? `${fmtQty(hold.qty)} Stk` : ''].filter(Boolean).join(' · ');
   const tail = edit
@@ -220,63 +210,9 @@ function indexStrip() {
       <div class="row" style="justify-content:space-between;align-items:center;gap:6px"><span class="small ${tone(q.pct)}" style="font-weight:700">${signPct(q.pct)}</span>${sparkHtml(q, q.day?.c?.length > 1 ? 'd' : 'm', { w: 56, h: 22 })}</div></div>`; }).join('')}</div>`;
 }
 
-// Depot-Verlauf: heutige Stückzahlen × frühere Kurse (in Euro mit dem aktuellen Wechselkurs)
 const DEPOT_RANGES = [['1T', 'day'], ['1W', 'week'], ['1M', 30], ['6M', 182], ['1J', 365]];
-// 1T/1W: aus den Minuten-/Stundenkursen der einzelnen Werte (Start 1T = Schlusskurs Vortag, wie „Heute“)
-const intraOf = (q, field) => {
-  const o = q?.[field]; if (!(o?.c?.length > 1)) return null;
-  return { t: o.t.map(m => (o.t0 + m * 60) * 1000), c: o.c, base: field === 'day' ? (q.prevClose ?? (q.price - (q.change || 0))) : o.c[0] };
-};
-function depotIntraday(field) {
-  const h = S().holdings || {}, Q = S().quotes, syms = Object.keys(h).filter(k => h[k].qty > 0);
-  if (!syms.length) return null;
-  const ser = syms.map(x => ({ x, d: intraOf(Q[x], field), f: toEur(1, quoteCur(x)) ?? 1, qty: h[x].qty, px: Q[x]?.price }));
-  if (!ser.some(z => z.d)) return null;
-  let times = [...new Set(ser.flatMap(z => z.d ? z.d.t : []))].sort((a, b) => a - b);
-  if (times.length > 140) { const st = times.length / 140; times = Array.from({ length: 140 }, (_, i) => times[Math.floor(i * st)]).concat(times[times.length - 1]); }
-  const valAt = tm => ser.reduce((sum, z) => {
-    if (!z.d) return sum + (z.px ?? 0) * z.qty * z.f;
-    let v = z.d.base; for (let i = 0; i < z.d.t.length && z.d.t[i] <= tm; i++) v = z.d.c[i];
-    return sum + v * z.qty * z.f;
-  }, 0);
-  const pts = [{ t: times[0] - 60e3, v: ser.reduce((sum, z) => sum + (z.d ? z.d.base : (z.px ?? 0)) * z.qty * z.f, 0) }, ...times.map(t => ({ t, v: valAt(t) }))];
-  pts[pts.length - 1].v = depot().total;
-  return pts.length > 2 ? pts : null;
-}
-function depotSeries(days) {
-  if (typeof days === 'string') return depotIntraday(days);
-  const h = S().holdings || {}, syms = Object.keys(h).filter(k => h[k].qty > 0);
-  if (!syms.length || syms.some(x => !historyNow(x)?.y1?.c?.length)) return null;
-  const ser = syms.map(x => ({ x, t: historyNow(x).y1.t, c: historyNow(x).y1.c, f: toEur(1, quoteCur(x)) ?? 1 }));
-  const lastDay = Math.max(...ser.map(z => z.t[z.t.length - 1]));
-  const days0 = [...new Set(ser.flatMap(z => z.t))].filter(d => d >= lastDay - days).sort((a, b) => a - b);
-  const pts = days0.map(d => ({ t: d * 864e5, v: ser.reduce((sum, z) => {
-    let v = null; for (let i = 0; i < z.t.length && z.t[i] <= d; i++) v = z.c[i];
-    return sum + (v ?? z.c[0]) * h[z.x].qty * z.f;
-  }, 0) }));
-  const d = depot();
-  if (pts.length) pts[pts.length - 1].v = d.total; // Ende = aktueller Wert
-  return pts.length > 2 ? pts : null;
-}
-// Vergleich: MSCI World (iShares Core MSCI World, in Euro) auf denselben Startwert wie dein Depot gesetzt
-const BENCH = 'EUNL.DE';
-function benchSeries(ser, field) {
-  if (field) {
-    const q = S().quotes[BENCH], d = intraOf(q, field); if (!d || !ser?.length) return null;
-    const at = tm => { let v = d.base; for (let i = 0; i < d.t.length && d.t[i] <= tm; i++) v = d.c[i]; return v; };
-    const out = ser.map((p, i) => (i === 0 ? d.base : at(p.t)) / d.base * ser[0].v);
-    if (q?.price) out[out.length - 1] = q.price / d.base * ser[0].v;
-    return out;
-  }
-  const h = historyNow(BENCH)?.y1; if (!h?.t?.length || !ser?.length) return null;
-  const at = ms => { const d = Math.floor(ms / 864e5); let v = null; for (let i = 0; i < h.t.length && h.t[i] <= d; i++) v = h.c[i]; return v ?? h.c[0]; };
-  const b0 = at(ser[0].t); if (!b0) return null;
-  const out = ser.map(p => at(p.t) / b0 * ser[0].v);
-  const q = S().quotes[BENCH]; if (q?.price) out[out.length - 1] = q.price / b0 * ser[0].v;
-  return out;
-}
-function depotChart(ser, field) {
-  const w = 320, h = 70, v = ser.map(p => p.v), b = benchSeries(ser, field);
+function depotChart(ser, range) {
+  const w = 320, h = 70, v = ser.map(p => p.v), b = benchSeries(ser, range);
   const all = b ? [...v, ...b] : v, min = Math.min(...all), max = Math.max(...all), r = max - min || 1;
   const pts = a => a.map((x, i) => `${(i / (a.length - 1) * w).toFixed(1)},${(h - 2 - (x - min) / r * (h - 4)).toFixed(1)}`).join(' ');
   const up = v[v.length - 1] >= v[0];
@@ -326,7 +262,7 @@ function dividendCard() {
       <div class="grow"><div class="title">${esc(shortName(e.sym, Q[e.sym]))}</div><div class="meta">${fmtNum(e.perShare, e.perShare >= 0.1 ? 2 : 4)}\u00a0${curSym(e.cur)} je Aktie</div></div>
       ${e.eur != null ? `<b class="pos-tone">${priv ? '' : `+${fmtNum(e.eur)}\u00a0€`}</b>` : ''}</li>`).join('')}</ul>` : ''}
     <div class="group-label">Nach Wert</div><div class="pos-list">${d.pos.slice(0, 8).map(p => `<div class="pos" data-open="${esc(p.sym)}" role="link" tabindex="0">
-      <i class="dot" style="background:hsl(${hue(p.sym)} 55% 52%)"></i>
+      <i class="dot" style="background:hsl(${posHue(p.sym)} 55% 52%)"></i>
       <div class="sname"><b>${esc(shortName(p.sym, Q[p.sym]))}</b><span class="muted small">${p.n}× im Jahr · ${p.yield != null ? `${fmtNum(p.yield)}\u00a0% Rendite` : ''}</span></div>
       <div class="sval"><b>${amt(`${fmtNum(p.yearEur)}\u00a0€`)}</b><span class="small muted">pro Jahr</span></div></div>`).join('')}</div>
     <p class="small muted" style="margin:8px 0 0">Hochgerechnet aus den Zahlungen der letzten 12 Monate und deiner aktuellen Stückzahl, vor Steuern. Termine sind geschätzt (gleiches Datum wie im Vorjahr).</p></section>`;
@@ -362,17 +298,28 @@ function openScore() {
   });
 }
 function taxCard() {
-  const s = S(), year = new Date().getFullYear(), r = realizedYear(year), d = dividendInfo(0);
-  if (!r.items.length && !d.thisYear) return '';
-  const limit = s.taxLimit || 1000;
-  const used = Math.max(0, r.sum + d.thisYear), pct = Math.min(100, used / limit * 100), priv = privacyOn();
-  const gainPct = Math.max(0, Math.min(100, r.sum / limit * 100));
+  const s = S(), year = new Date().getFullYear(), r = taxYear(year);
+  if (!r.sales && !r.div && !r.missing) return '';
+  const limit = s.taxLimit || 1000, priv = privacyOn();
+  const used = r.used, pct = Math.min(100, used / limit * 100);
+  const gainPct = Math.max(0, Math.min(pct, r.gain / limit * 100));
+  const lossKept = year <= 2027 && r.stock < 0;
   return `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('check', 'blue')}Freibetrag ${year}</h2>
       <div class="seg sm tax-seg"><button data-taxlimit="1000" class="${limit === 1000 ? 'on' : ''}">1.000 €</button><button data-taxlimit="2000" class="${limit === 2000 ? 'on' : ''}">2.000 €</button></div></div>
-    <div class="tax-bar" role="img" aria-label="${fmtNum(pct, 0)} Prozent verbraucht"><i class="tb-gain" style="width:${gainPct}%"></i><i class="tb-div" style="width:${Math.max(0, Math.min(100 - gainPct, d.thisYear / limit * 100))}%"></i></div>
+    <div class="tax-bar" role="img" aria-label="${fmtNum(pct, 0)} Prozent verbraucht"><i class="tb-gain" style="width:${gainPct}%"></i><i class="tb-div" style="width:${Math.max(0, pct - gainPct)}%"></i></div>
     <div class="row small" style="justify-content:space-between;margin-top:6px"><span><b>${fmtNum(pct, 0)}\u00a0%</b> verbraucht</span><span class="muted">${priv ? '' : `noch ${fmtNum(Math.max(0, limit - used))}\u00a0€ frei`}</span></div>
-    ${priv ? '' : `<div class="tax-legend small"><span><i class="tb-gain"></i>Gewinne aus Verkäufen <b class="${tone(r.sum)}">${signNum(r.sum)}\u00a0€</b></span>${d.thisYear ? `<span><i class="tb-div"></i>Dividenden (geschätzt) <b>+${fmtNum(d.thisYear)}\u00a0€</b></span>` : ''}</div>`}
-    <p class="small muted" style="margin:8px 0 0">${used >= limit ? 'Der Freibetrag ist ausgeschöpft: Auf weitere Gewinne fällt Abgeltungssteuer an (ca. 26,4 %). ' : ''}Vereinfacht: ohne Teilfreistellung bei ETFs, Gebühren und Verlustverrechnung deines Brokers. Stell bei deinem Broker einen Freistellungsauftrag, damit der Betrag genutzt wird.</p></section>`;
+    ${priv ? '' : `<div class="tax-legend small"><span><i class="tb-gain"></i>Verkäufe <b class="${tone(r.stock + r.fund)}">${signNum(r.stock + r.fund)}\u00a0€</b></span>${r.div ? `<span><i class="tb-div"></i>Dividenden (geschätzt) <b>+${fmtNum(r.div)}\u00a0€</b></span>` : ''}</div>`}
+    ${lossKept ? `<p class="small muted" style="margin:8px 0 0">Verluste aus Aktien${priv ? '' : ` (${signNum(r.stock)}\u00a0€)`} gleichen nur Gewinne aus Aktien aus, keine Dividenden. Dein Broker merkt sie sich fürs nächste Mal.</p>` : ''}
+    ${r.priv && !priv ? `<p class="small muted" style="margin:8px 0 0">Krypto und Gold zählen extra: <b class="${tone(r.priv)}">${signNum(r.priv)}\u00a0€</b> aus Verkäufen innerhalb eines Jahres (Freigrenze 1.000\u00a0€ im Jahr, nach einem Jahr Haltedauer steuerfrei).</p>` : ''}
+    ${r.missing ? '<p class="small muted" style="margin:8px 0 0">Bei einem Wert fehlt der Euro-Kurs, er ist nicht mitgerechnet.</p>' : ''}
+    <p class="small muted" style="margin:8px 0 0">${used >= limit ? 'Der Freibetrag ist ausgeschöpft: Auf weitere Gewinne fällt Abgeltungssteuer an (ca. 26,4 %). ' : ''}Geschätzt: älteste Käufe zuerst verkauft, bei Aktien-ETFs 30\u00a0% steuerfrei, ohne Gebühren, Vorabpauschale und Verluste aus Vorjahren. Dafür brauchst du einen Freistellungsauftrag bei deinem Broker.</p></section>`;
+}
+const dayLbl = k => { const w = dayWord(k).replace(/^am /, ''); return w[0].toUpperCase() + w.slice(1); };
+// Aktiensplit erkannt: Stückzahl und Kaufkurs mit einem Tipp anpassen
+function splitHint(syms) {
+  const p = syms.map(pendingSplit).find(Boolean); if (!p) return '';
+  const f = p.factor, r = f >= 1 ? `${fmtQty(f)}:1` : `1:${fmtQty(1 / f)}`;
+  return `<div class="scan-hint small split-hint"><span><b>${esc(shortName(p.sym, S().quotes[p.sym]))}</b> hatte am ${fmtDay(new Date(p.date + 'T12:00').getTime())} einen Aktiensplit (${r}). Deine Einträge von davor passen noch nicht zum neuen Kurs.</span><button type="button" class="btn sm" data-split="${esc(p.sym)}">Anpassen</button></div>`;
 }
 function depotCard({ full = false } = {}) {
   const d = depot(), pf = prefs();
@@ -384,24 +331,28 @@ function depotCard({ full = false } = {}) {
   const dr = DEPOT_RANGES.find(r => r[0] === pf.depot) || DEPOT_RANGES[0];
   const ser = depotSeries(dr[1]);
   const chg = ser ? (ser[ser.length - 1].v - ser[0].v) / ser[0].v * 100 : null;
+  // erst später gekauft: der Verlauf beginnt mit dem ersten Kauf
+  const late = ser && typeof dr[1] === 'number' && Date.now() - ser[0].t < (dr[1] - 5) * 864e5;
   const Q = S().quotes;
   return `<section class="card"><div class="card-head"><h2>${badge('briefcase', 'teal')}Mein Depot</h2>${scanBtn}</div>
+    ${splitHint(d.pos.map(p => p.sym))}
     <div class="kpis">
       <div><div class="meta">Wert</div><div class="kpi">${amt(`${fmtNum(d.total, d.total >= 10000 ? 0 : 2)}\u00a0${d.cur}`)}</div></div>
       <div><div class="meta">Seit Kauf</div><div class="kpi ${tone(d.pl)}">${priv ? signPct(d.plPct) : `${signNum(d.pl)} <span class="small">(${signPct(d.plPct)})</span>`}</div></div>
-      <div><div class="meta">Heute</div><div class="kpi ${tone(d.day)}">${priv ? signPct(d.dayPct) : `${signNum(d.day)} <span class="small">(${signPct(d.dayPct)})</span>`}</div></div>
+      <div><div class="meta">${dayLbl(d.dayKey)}</div><div class="kpi ${tone(d.day)}">${priv ? signPct(d.dayPct) : `${signNum(d.day)} <span class="small">(${signPct(d.dayPct)})</span>`}</div></div>
     </div>
     <div class="depot-chart">
-      <div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span class="small muted">Verlauf ${chg != null ? `<b class="${tone(chg)}">${signPct(chg)}</b>` : ''}</span>
+      <div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span class="small muted">Verlauf ${chg != null ? `<b class="${tone(chg)}">${signPct(chg)}</b>` : ''}${late ? ` seit ${fmtDay(ser[1].t)}` : ''}</span>
         <div class="seg sm">${DEPOT_RANGES.map(([k]) => `<button data-depot="${k}" class="${dr[0] === k ? 'on' : ''}">${k}</button>`).join('')}</div></div>
-      ${ser ? depotChart(ser, typeof dr[1] === 'string' ? dr[1] : null) : typeof dr[1] === 'string' ? `<p class="small muted" style="margin:10px 0 4px">Für ${dr[0] === '1T' ? 'heute' : 'diese Woche'} gibt es noch keinen Kursverlauf.</p>` : '<div class="skel" style="height:70px;width:100%;margin-top:6px;border-radius:10px"></div>'}
+      ${ser ? depotChart(ser, dr[1]) : ser === null ? `<p class="small muted" style="margin:10px 0 4px">Für diesen Zeitraum gibt es noch keinen Verlauf.</p>` : '<div class="skel" style="height:70px;width:100%;margin-top:6px;border-radius:10px"></div>'}
+      ${ser && full ? '<p class="small muted" style="margin:6px 0 0">Rendite in Euro. Käufe und Verkäufe selbst verändern die Linie nicht.</p>' : ''}
     </div>
-    <div class="alloc">${d.pos.map(p => `<i style="width:${d.total ? p.value / d.total * 100 : 0}%;background:hsl(${hue(p.sym)} 55% 52%)" title="${esc(p.sym)}"></i>`).join('')}</div>
+    <div class="alloc">${d.pos.map(p => `<i style="width:${d.total ? p.value / d.total * 100 : 0}%;background:hsl(${posHue(p.sym)} 55% 52%)" title="${esc(p.sym)}"></i>`).join('')}</div>
     ${full ? `<div class="pos-list">${d.pos.map(p => { const pl = p.cost ? (p.value - p.cost) / p.cost * 100 : null; return `<div class="pos" data-open="${esc(p.sym)}" role="link" tabindex="0">
-        <i class="dot" style="background:hsl(${hue(p.sym)} 55% 52%)"></i>
+        <i class="dot" style="background:hsl(${posHue(p.sym)} 55% 52%)"></i>
         <div class="sname"><b>${esc(shortName(p.sym, Q[p.sym]))}</b><span class="muted small">${priv ? '' : `${fmtQty(p.qty)} Stk · `}${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0% Anteil</span></div>
         <div class="sval">${priv ? `<b class="${tone(pl)}">${signPct(pl)}</b><span class="small muted">seit Kauf</span>` : `<b>${fmtNum(p.value)}\u00a0${d.cur}</b><span class="small ${tone(pl)}">${signPct(pl)}</span>`}</div></div>`; }).join('')}</div>`
-    : `<div class="row small muted" style="gap:12px;margin-top:6px;flex-wrap:wrap">${d.pos.map(p => `<span data-open="${esc(p.sym)}" role="link" style="cursor:pointer"><i class="dot" style="background:hsl(${hue(p.sym)} 55% 52%)"></i>${esc(shortName(p.sym, Q[p.sym]))} ${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0%</span>`).join('')}</div>`}
+    : `<div class="row small muted" style="gap:12px;margin-top:6px;flex-wrap:wrap">${d.pos.map(p => `<span data-open="${esc(p.sym)}" role="link" style="cursor:pointer"><i class="dot" style="background:hsl(${posHue(p.sym)} 55% 52%)"></i>${esc(shortName(p.sym, Q[p.sym]))} ${d.total ? fmtNum(p.value / d.total * 100, 0) : 0}\u00a0%</span>`).join('')}</div>`}
     ${full ? (r => r ? `<div class="fixall-row" data-score role="button" tabindex="0" style="cursor:pointer"><span class="small">${badge('target', 'green')} Depot-Check <b class="${scoreTone(r.score)}">${r.score}</b><span class="muted">/100 · ${gradeTxt(r.score)}</span></span><span class="small muted">Details ›</span></div>` : '')(depotScore()) : ''}
     ${full && !priv ? `<div class="fixall-row"><span class="small muted">Weicht „Seit Kauf“ von deinem Broker ab?</span><button type="button" class="btn plain sm" data-fixall>Kaufkurse abgleichen</button></div>` : ''}
     ${full ? closedHtml() : ''}
@@ -420,7 +371,7 @@ function closedHtml() {
   const allEur = list.every(x => x.eur != null), tot = allEur ? list.reduce((a, x) => a + x.eur, 0) : null;
   return `<details class="closed"><summary><span>Verkaufte Positionen <span class="muted">(${list.length})</span></span>${tot != null ? `<b class="${tone(tot)}">${priv ? (tot >= 0 ? 'Gewinn' : 'Verlust') : `${signNum(tot)}\u00a0€`}</b>` : ''}</summary>
     ${list.map(x => `<div class="pos" data-open="${esc(x.sym)}" role="link" tabindex="0">
-      <i class="dot" style="background:hsl(${hue(x.sym)} 55% 52%)"></i>
+      <i class="dot" style="background:hsl(${posHue(x.sym)} 55% 52%)"></i>
       <div class="sname"><b>${esc(shortName(x.sym, Q[x.sym]))}</b><span class="muted small">${x.last ? `Verkauft am ${fmtDay(new Date(x.last + 'T12:00').getTime())}` : 'Verkauft'}</span></div>
       <div class="sval"><b class="${tone(x.r)}">${priv ? (x.r >= 0 ? 'Gewinn' : 'Verlust') : `${signNum(x.r)}\u00a0${curSym(x.cur)}`}</b>${!priv && x.cur !== 'EUR' && x.eur != null ? `<span class="small muted">≈ ${signNum(x.eur)}\u00a0€</span>` : ''}</div>
       <button type="button" class="icon-btn" data-delclosed="${esc(x.sym)}" aria-label="Aus der Liste löschen">${icon('trash', 15)}</button></div>`).join('')}
@@ -523,8 +474,9 @@ function head() {
   const s = S(), m = marketStatus();
   // während die Börse offen ist: Stand älter als 75 Min. = veraltet (sonst kommt alle 30 Min. ein Update)
   const stale = (m.xetra || m.us) && s.lastUpdate && Date.now() - new Date(s.lastUpdate).getTime() > 75 * 60e3;
+  const one = (name, open, off, short, end) => `<span class="mkt ${open ? 'on' : ''}"></span>${name} ${open ? `offen${short ? ` bis ${end}` : ''}` : off ? 'zu (Feiertag)' : 'zu'}`;
   const st = m.weekend ? '<span class="mkt"></span>Wochenende, Börsen zu'
-    : `<span class="mkt ${m.xetra ? 'on' : ''}"></span>Xetra ${m.xetra ? 'offen' : 'zu'} · <span class="mkt ${m.us ? 'on' : ''}"></span>USA ${m.us ? 'offen' : 'zu'}`;
+    : `${one('Xetra', m.xetra, m.xetraOff, m.xetraShort, '14 Uhr')} · ${one('USA', m.us, m.usOff, m.usShort, '19 Uhr')}`;
   return `<div class="page-head stk"><div><h1>Aktien</h1>
       <p class="sub">${st}${s.lastUpdate ? `<span class="sub-upd ${stale ? 'stale' : ''}" ${stale ? 'title="Die Kurse werden etwa alle 30 Minuten geholt. Tippe auf Aktualisieren, um nach neuen zu schauen."' : ''}>${stale ? icon('clock', 12) + ' ' : ''}Stand ${timeAgo(s.lastUpdate)}</span>` : ''}</p></div>
       <button class="icon-btn lg" data-refresh ${loading ? 'disabled' : ''} aria-label="Aktualisieren">${loading ? '<span class="spin"></span>' : icon('refresh', 20)}</button></div>`;
@@ -595,10 +547,11 @@ function overview() {
   const w = s.watchlist.filter(x => Q[x]);
   const byPct = [...w].sort((a, b) => (Q[b].pct ?? 0) - (Q[a].pct ?? 0));
   const top = byPct.filter(x => Q[x].pct > 0).slice(0, 3), flop = byPct.filter(x => Q[x].pct < 0).slice(-3).reverse();
-  const mm = marketMovers(3);
+  const mm = marketMovers(3), held = Object.values(s.holdings || {}).some(h => h?.qty > 0);
   return `${tip('stocks3', 'Neu: Tippe auf eine Aktie für die eigene Seite mit großem Chart (1 Tag bis 5 Jahre), Kennzahlen und News. Unter „Entdecken“ findest du über 300 Werte nach Branche.')}
     <div style="margin-bottom:14px">${indexStrip()}</div>
     ${recentHtml()}
+    ${held ? `<div style="margin-bottom:14px">${depotCard()}</div>${scoreCard({ compact: true })}` : ''}
     ${sinceCard()}
     <div style="margin-bottom:14px">${briefingHtml()}</div>
     ${forMeCard()}
@@ -608,8 +561,7 @@ function overview() {
       ${flop.length ? `<div class="group-label">Hinten</div><div class="slist">${flop.map(x => row(x, 'd')).join('')}</div>` : ''}
     </section>` : ''}
     ${earningsCard()}
-    <div style="margin-bottom:14px">${depotCard()}</div>
-    ${scoreCard({ compact: true })}
+    ${held ? '' : `<div style="margin-bottom:14px">${depotCard()}</div>`}
     ${dividendCard()}
     ${taxCard()}
     <div style="margin-bottom:14px">${suggestHtml()}</div>
@@ -627,8 +579,8 @@ function searchResults() {
   const score = u => (u.sym.toLowerCase() === qq ? 0 : u.name.toLowerCase().startsWith(qq) ? 1 : u.sym.toLowerCase().startsWith(qq) ? 2 : 3);
   const hits = U.filter(u => u.sym.toLowerCase().includes(qq) || u.name.toLowerCase().includes(qq) || u.sector.toLowerCase().includes(qq)).sort((a, b) => score(a) - score(b)).slice(0, 10);
   const exact = query.trim().toUpperCase();
-  const custom = /^[A-Z0-9.^=-]{1,12}$/.test(exact) && !hits.some(h => h.sym === exact) && !S().watchlist.includes(exact) ? `<button class="btn ghost sm" data-add="${esc(exact)}">${icon('plus', 16)} „${esc(exact)}“ als Symbol hinzufügen</button>` : '';
-  return `<div class="sresults">${hits.length ? hits.map(h => row(h.sym, 'd', { add: true })).join('') : '<div class="empty">Nichts gefunden. Probier den Firmennamen oder das Börsenkürzel.</div>'}
+  const custom = /^[A-Z0-9.^=-]{1,12}$/.test(exact) && !hits.some(h => h.sym === exact) && !S().watchlist.includes(exact) && S().apiKey && /^[A-Z]{1,5}$/.test(exact) ? `<button class="btn ghost sm" data-add="${esc(exact)}">${icon('plus', 16)} „${esc(exact)}“ als Symbol hinzufügen</button>` : '';
+  return `<div class="sresults">${hits.length ? hits.map(h => row(h.sym, 'd', { add: true })).join('') : '<div class="empty">Nichts gefunden. Probier den Firmennamen oder das Börsenkürzel. Die App kennt rund 300 große Werte, ETFs und Kryptos.</div>'}
     ${custom ? `<div style="padding-top:8px">${custom}</div>` : ''}</div>`;
 }
 
@@ -824,14 +776,15 @@ function chartHtml(sym, range) {
   <div class="chart-axis small muted"><span>${esc(lbl(pts[0].t, true))}</span>${range === '1T' && !cmp ? `<span>Vortag ${fmtPx(base)}</span>` : ''}<span>${esc(lbl(pts[pts.length - 1].t, false))}</span></div>
   ${legend}`;
 }
+const rangeTxt = (sym, range) => (range === '1T' && S().quotes[sym]?.t ? dayWord(quoteDay([sym])) : CHART_TXT[range]);
 function readout(sym, range, i = null) {
   const q = S().quotes[sym], c = chartState?.sym === sym && chartState.range === range ? chartState : null;
   if (!q) return '';
   if (i == null || !c) {
-    if (!c) { const p = q[RANGE_FIELD[range]]; return p == null ? '' : `<b class="${tone(p)}">${signPct(p)}</b> <span class="muted">${CHART_TXT[range]}</span>`; }
+    if (!c) { const p = q[RANGE_FIELD[range]]; return p == null ? '' : `<b class="${tone(p)}">${signPct(p)}</b> <span class="muted">${rangeTxt(sym, range)}</span>`; }
     const v = c.pts[c.pts.length - 1].v, b = c.base;
     const p = b ? (v - b) / b * 100 : null;
-    return `<b class="${tone(p)}">${p == null ? '' : `${signNum(v - b, digits(v))} (${signPct(p)})`}</b> <span class="muted">${CHART_TXT[range]}</span>`;
+    return `<b class="${tone(p)}">${p == null ? '' : `${signNum(v - b, digits(v))} (${signPct(p)})`}</b> <span class="muted">${rangeTxt(sym, range)}</span>`;
   }
   const pt = c.pts[i], p = c.base ? (pt.v - c.base) / c.base * 100 : null;
   const when = pt.t == null ? '' : c.fine ? (range === '1T' ? `${fmtTime(pt.t)} Uhr` : `${fmtDay(pt.t, false)}, ${fmtTime(pt.t)}`) : fmtDay(pt.t);
@@ -967,7 +920,7 @@ function fixAllBuys() {
     },
   });
 }
-const DAY_OPTS = [1, 2, 5, 8, 15, 16, 20, 28];
+const DAY_OPTS = [1, 2, 5, 8, 15, 16, 17, 20, 28];
 function planBox(sym) {
   if (isPoints(sym) || sym.endsWith('=X')) return '';
   const p = plansOf(sym)[0], cur = quoteCur(sym), ed = planEdit === sym;
@@ -975,7 +928,7 @@ function planBox(sym) {
   if (ed) return `<form class="plan-box plan-form" data-plan-form><b class="small">Sparplan</b>
       <div class="frow"><label class="field"><span>Betrag (€)</span><input name="amount" type="number" min="1" step="any" inputmode="decimal" value="${p?.amount ?? 50}" required></label>
       <label class="field"><span>Am Tag</span><select name="day">${[...new Set([...DAY_OPTS, p?.day].filter(Boolean))].sort((a, b) => a - b).map(d => `<option value="${d}" ${(p?.day ?? 2) === d ? 'selected' : ''}>${d}. des Monats</option>`).join('')}</select></label></div>
-      <p class="small muted" style="margin:0 0 8px">Die App trägt jeden Monat an diesem Tag einen Kauf zum Schlusskurs ein${cur !== 'EUR' ? ', umgerechnet in Euro' : ''}. Bei Trade Republic kannst du Sparpläne am 1., 2., 16. oder 17. ausführen lassen.</p>
+      <p class="small muted" style="margin:0 0 8px">Die App trägt jeden Monat an diesem Tag einen Kauf zum aktuellen Kurs ein${cur !== 'EUR' ? ', umgerechnet in Euro' : ''}. Ist die Börse zu, zählt der nächste Handelstag. Bei Trade Republic kannst du Sparpläne am 1., 2., 16. oder 17. ausführen lassen.</p>
       <div class="actions">${p ? '<button type="button" class="btn plain danger" data-plandel>Löschen</button>' : ''}<button type="button" class="btn plain" data-plancancel>Abbrechen</button><span class="spacer"></span><button class="btn">Speichern</button></div></form>`;
   const nx = nextPlanDate(p), n = lotsOf(sym).filter(l => l.plan === p.id).length;
   return `<div class="plan-box ${p.paused ? 'paused' : ''}"><div class="grow"><b>${icon('repeat', 15)} Sparplan: ${fmtNum(p.amount, p.amount % 1 ? 2 : 0)}\u00a0€ am ${p.day}. jeden Monats</b>
@@ -996,17 +949,17 @@ function holdForm(sym) {
   const gCur = inEur && eur != null && costE != null ? '€' : cur;
   const base = gCur === '€' ? costE : hold.price * hold.qty;
   const gp = g != null && base ? g / base * 100 : null;
-  const dayE = hold.qty && q ? (toEur(q.change * hold.qty, qc) ?? q.change * hold.qty) : null;
+  const dk = quoteDay([sym]), dayV = hold.qty && q ? dayChange(sym, dk) : null, dayE = dayV != null ? (toEur(dayV, qc) ?? dayV) : null;
   const avgE = costE != null && hold.qty ? costE / hold.qty : null;
   const fq = fmtQty, by = lotBy(), ac = amtCur(sym);
   // Beträge ausgeblendet: nur Prozente, keine Stückzahlen, Käufe oder Eingabefelder
   if (privacyOn()) return `${hold.qty && q ? `<div class="hold-sum"><div><span class="meta">Wert</span><b>${amt('')}</b></div>
         <div><span class="meta">Seit Kauf</span><b class="${tone(gp)}">${signPct(gp)}</b></div>
-        <div><span class="meta">Heute</span><b class="${tone(q.pct)}">${signPct(q.pct)}</b></div></div>` : ''}
+        <div><span class="meta">${dayLbl(quoteDay([sym]))}</span><b class="${tone(q.pct)}">${signPct(q.pct)}</b></div></div>` : ''}
       <p class="small muted priv-note">${icon('eyeoff', 14)} Beträge sind ausgeblendet. <button type="button" class="btn plain sm" data-priv>Einblenden</button></p>`;
-  return `${g != null ? `<div class="hold-sum"><div><span class="meta">Wert</span><b>${gCur === '€' ? `${fmtNum(eur)}\u00a0€` : `${fmtNum(q.price * hold.qty)}\u00a0${cur}`}</b>${gCur === '€' && cur !== '€' ? `<span class="small muted">≈ ${fmtNum(q.price * hold.qty)}\u00a0${cur}</span>` : `<span class="small muted">${fq(hold.qty)} Stk</span>`}</div>
+  return `${splitHint([sym])}${g != null ? `<div class="hold-sum"><div><span class="meta">Wert</span><b>${gCur === '€' ? `${fmtNum(eur)}\u00a0€` : `${fmtNum(q.price * hold.qty)}\u00a0${cur}`}</b>${gCur === '€' && cur !== '€' ? `<span class="small muted">≈ ${fmtNum(q.price * hold.qty)}\u00a0${cur}</span>` : `<span class="small muted">${fq(hold.qty)} Stk</span>`}</div>
         <div><span class="meta">Seit Kauf</span><b class="${tone(g)}">${signNum(g)}\u00a0${gCur}</b><span class="small ${tone(gp)}">${signPct(gp)}</span></div>
-        <div><span class="meta">Heute</span><b class="${tone(q.change)}">${signNum(dayE)}\u00a0${gCur === '€' ? '€' : cur}</b><span class="small muted">${signPct(q.pct)}</span></div></div>
+        <div><span class="meta">${dayLbl(dk)}</span><b class="${tone(dayV)}">${signNum(dayE)}\u00a0${gCur === '€' ? '€' : cur}</b><span class="small muted">${signPct(q.pct)}</span></div></div>
       <div class="avg-row small"><span class="muted">Ø Kaufkurs <b>${avgE != null ? `${fmtPx(avgE)}\u00a0€` : `${fmtPx(hold.price)}\u00a0${cur}`}</b>${avgE != null && cur !== '€' ? ` (${fmtPx(hold.price)}\u00a0${cur})` : ''} · ${fq(hold.qty)} Stk</span>${avgE != null ? '<button type="button" class="btn plain sm" data-fixbuy>Anpassen</button>' : ''}</div>
       ${fixBuy === sym ? `<form class="fixbuy" data-fixbuy-form><label class="field"><span>Ø Kaufkurs laut deinem Broker (€)</span><input name="avg" type="number" step="any" min="0" inputmode="decimal" value="${avgE != null ? Math.round(avgE * 100) / 100 : ''}" required></label>
         <p class="small muted" style="margin:0 0 8px">In Trade Republic findest du ihn, wenn du die Position öffnest („Ø Kaufkurs“). Danach stimmen „Seit Kauf“ und Gewinn genau mit deinem Broker überein.</p>
@@ -1023,9 +976,9 @@ function holdForm(sym) {
         ${lotKind === 'sell' && hold.qty ? `<div class="chips sell-chips">${[25, 50, 75, 100].map(p => `<button type="button" class="chip" data-sellpct="${p}">${p === 100 ? 'Alles' : p + '\u00a0%'}</button>`).join('')}</div>` : ''}
         <div class="seg sm lot-by" style="margin-bottom:8px"><button type="button" data-lotby="qty" class="${by === 'qty' ? 'on' : ''}">Stückzahl</button><button type="button" data-lotby="amt" class="${by === 'amt' ? 'on' : ''}">Betrag in ${ac}</button></div>
         <div class="frow three">${by === 'amt' ? `<label class="field"><span>Betrag (${ac})</span><input name="amt" type="number" step="any" min="0" inputmode="decimal" value="${val('amt', '')}" placeholder="${lotKind === 'sell' && hold.qty && q ? fmtNum(perShare(q.price, sym) * hold.qty, 0) : '500'}"></label>` : `<label class="field"><span>Anzahl</span><input name="qty" type="number" step="any" min="0" inputmode="decimal" value="${val('qty', '')}" placeholder="${lotKind === 'sell' && hold.qty ? fq(hold.qty) : '0'}"></label>`}
-          <label class="field"><span>Kurs (${cur})</span><input name="price" type="number" step="any" min="0" inputmode="decimal" value="${val('price', q ? Math.round(q.price * 100) / 100 : '')}"></label>
+          <label class="field"><span>Kurs (${cur})</span><input name="price" type="number" step="any" min="0" inputmode="decimal" value="${val('price', q ? roundPx(q.price) : '')}"></label>
           <label class="field"><span>Datum</span><input name="date" type="date" value="${val('date', dkey())}" max="${dkey()}"></label></div>
-        ${by === 'amt' ? `<p class="small muted lot-hint" data-lothint aria-live="polite">${(() => { const a = num(d.amt), px = num(d.price ?? (q ? Math.round(q.price * 100) / 100 : null)); return a && px ? `≈ ${fq(Math.round(a / perShare(px, sym, d.date) * 1e6) / 1e6)} Stück` : ''; })()}</p>` : ''}
+        ${by === 'amt' ? `<p class="small muted lot-hint" data-lothint aria-live="polite">${(() => { const a = num(d.amt), px = num(d.price ?? (q ? roundPx(q.price) : null)); return a && px ? `≈ ${fq(Math.round(a / perShare(px, sym, d.date) * 1e6) / 1e6)} Stück` : ''; })()}</p>` : ''}
         <div class="actions"><span class="spacer"></span><button class="btn">${lotKind === 'sell' ? 'Verkauf eintragen' : 'Kauf eintragen'}</button></div>
       </form>`;
 }
@@ -1033,9 +986,10 @@ function alarmForm(sym) {
   const s = S(), q = s.quotes[sym], cur = unit(sym), al = s.alerts?.[sym] || {}, d = drafts[sym] || {};
   const val = (k, dflt) => esc(String(d[k] ?? dflt ?? ''));
   return `<form data-hold-form>
-      <div class="frow"><label class="field"><span>Über (${cur})</span><input name="above" type="number" step="any" min="0" inputmode="decimal" value="${val('above', al.above)}" placeholder="${q ? (Math.round(q.price * 105) / 100) : ''}"></label>
-        <label class="field"><span>Unter (${cur})</span><input name="below" type="number" step="any" min="0" inputmode="decimal" value="${val('below', al.below)}" placeholder="${q ? (Math.round(q.price * 95) / 100) : ''}"></label></div>
+      <div class="frow"><label class="field"><span>Über (${cur})</span><input name="above" type="number" step="any" min="0" inputmode="decimal" value="${val('above', al.above)}" placeholder="${q ? (roundPx(q.price * 1.05)) : ''}"></label>
+        <label class="field"><span>Unter (${cur})</span><input name="below" type="number" step="any" min="0" inputmode="decimal" value="${val('below', al.below)}" placeholder="${q ? (roundPx(q.price * 0.95)) : ''}"></label></div>
       ${q ? `<div class="chips qa-chips">${[-10, -5, 5, 10].map(p => `<button type="button" class="chip" data-qa="${p}">${p > 0 ? '+' : '−'}${Math.abs(p)}\u00a0%</button>`).join('')}</div>` : ''}
+      ${al.firedAbove || al.firedBelow ? `<p class="small scan-hint" style="margin:6px 0">Schon ausgelöst: ${[al.firedAbove ? `über ${fmtPx(al.above)}` : '', al.firedBelow ? `unter ${fmtPx(al.below)}` : ''].filter(Boolean).join(' und ')}\u00a0${cur}. Trag eine neue Marke ein oder speichere erneut, um den Alarm wieder scharf zu stellen.</p>` : ''}
       <p class="small muted" style="margin:4px 0 0">Du bekommst eine Mitteilung, sobald der Kurs die Marke erreicht (beim nächsten Update, solange die App offen ist).</p>
       <div class="actions">${al.above || al.below ? '<button type="button" class="btn plain" data-clearalarm>Alarm löschen</button>' : ''}<span class="spacer"></span><button class="btn">Alarm speichern</button></div>
     </form>`;
@@ -1072,7 +1026,7 @@ function detail(sym) {
     ${q ? `<div class="sd-price"><span id="sd-px">${money(q.price, sym)}</span><span id="sd-alt" class="sd-alt">${altPx(q.price, sym)}</span></div>
       <div class="sd-sub"><span id="sd-read">${readout(sym, range)}</span></div>
       <div class="small muted" style="margin-top:2px">Stand ${new Date(q.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr</div>`
-    : `<p class="muted" style="margin:12px 0">Für dieses Symbol gibt es noch keinen Kurs. Er kommt mit dem nächsten automatischen Update, sobald es in der Watchlist ist.</p>`}
+    : `<p class="muted" style="margin:12px 0">Für dieses Symbol gibt es keinen Kurs. Es gehört nicht zu den rund 300 Werten, die die App automatisch lädt. US-Aktien kannst du mit einem kostenlosen Finnhub-Schlüssel ergänzen (Aktien, News, ganz unten).</p>`}
     ${q ? `<section class="card sd-chart" style="margin-top:12px">
       <div id="sd-chart-box">${chart}</div>
       <div class="seg full sm" style="margin-top:10px">${CHART_RANGES.map(r => `<button data-crange="${r}" class="${range === r ? 'on' : ''}">${r}</button>`).join('')}</div>
@@ -1167,6 +1121,7 @@ function loadDetailData(sym) {
     const perf = el.querySelector('#sd-perf'); if (perf) perf.innerHTML = perfGrid(sym);
     const st = el.querySelector('#sd-stats'); if (st) st.innerHTML = statsHtml(sym);
     const wi = el.querySelector('#sd-whatif'); if (wi) wi.innerHTML = whatIf(sym);
+    if (pendingSplit(sym) && !el.querySelector('[data-split]')) soonRefresh();
   });
   else { loadHistory(sym); loadHistory(bench); }
   if (!Object.keys(earningsNow()).length) loadEarnings().then(d => { if (stillHere() && d?.items?.[sym]) { const st = el.querySelector('#sd-stats'); if (st) st.innerHTML = statsHtml(sym); } });
@@ -1195,9 +1150,8 @@ export function render(el) {
   const body = pf.tab === 'watch' ? watchTab() : pf.tab === 'discover' ? discoverTab() : pf.tab === 'news' ? newsTab() : overview();
   el.innerHTML = head() + tabs + body;
   bind(el);
-  const held = Object.keys(S().holdings || {}).filter(k => S().holdings[k].qty > 0 && !historyNow(k));
-  if (Object.keys(S().holdings || {}).length && !historyNow(BENCH) && !held.includes(BENCH)) held.push(BENCH);
-  if (held.length && ['overview', 'watch'].includes(pf.tab)) Promise.all(held.map(loadHistory)).then(() => { if (viewEl === el && el.isConnected && !routeSym() && held.some(k => historyNow(k))) soonRefresh(); });
+  const need = ['overview', 'watch'].includes(pf.tab) ? seriesNeeds().filter(k => !historyNow(k) && !historyTried(k)) : [];
+  if (need.length) Promise.all(need.map(loadHistory)).then(() => { if (viewEl === el && el.isConnected && !routeSym()) soonRefresh(); });
   if (!earningsNow() || !Object.keys(earningsNow()).length) loadEarnings().then(d => { if (d && Object.keys(d.items || {}).length && viewEl === el && el.isConnected && !routeSym() && prefs().tab === 'overview' && myEarnings(45).length) soonRefresh(); });
   if (!Object.keys(stockNewsNow()).length) loadStockNews().then(d => { if (d && Object.keys(d.items || {}).length && viewEl === el && el.isConnected && !routeSym() && ['news', 'overview'].includes(prefs().tab)) soonRefresh(); });
 }
@@ -1206,7 +1160,11 @@ export function render(el) {
 const num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 0 ? n : null; };
 async function doRefresh() {
   loading = true; refresh();
-  try { await Promise.all([refreshStocks(), loadStockNews()]); toast('Kurse und News aktualisiert'); }
+  const before = feedInfo()?.updated;
+  try {
+    await Promise.all([refreshStocks(), loadStockNews()]);
+    toast(S().apiKey || feedInfo()?.updated !== before ? 'Kurse und News aktualisiert' : `Schon aktuell (Stand ${timeAgo(before)}). Neue Kurse kommen etwa alle 30 Minuten.`);
+  }
   catch (e) { toast(e.message); }
   loading = false;
   if (location.hash.startsWith('#/stocks')) refresh();
@@ -1391,7 +1349,7 @@ function reviewScan(mod, parsed, text) {
         if (!q) return;
         const px = toEur(q.price, quoteCur(sym)) ?? q.price;
         if (p.value && !r.querySelector('[data-qty]').value) r.querySelector('[data-qty]').value = Math.round(p.value / px * 10000) / 10000;
-        if (!r.querySelector('[data-buy]').value) r.querySelector('[data-buy]').value = Math.round((mode === 'buy' && p.pct != null ? q.price / (1 + p.pct / 100) : q.price) * 100) / 100;
+        if (!r.querySelector('[data-buy]').value) r.querySelector('[data-buy]').value = roundPx(mode === 'buy' && p.pct != null ? q.price / (1 + p.pct / 100) : q.price);
         r.querySelector('[data-use]').checked = true;
       });
     },
@@ -1507,7 +1465,7 @@ function bind(el) {
   on(el, 'click', '[data-qa]', (e, t) => {
     const sym = routeSym(), q = S().quotes[sym]; if (!q) return;
     const p = Number(t.dataset.qa), name = p > 0 ? 'above' : 'below';
-    const v = Math.round(q.price * (1 + p / 100) * 100) / 100;
+    const v = roundPx(q.price * (1 + p / 100));
     const inp = el.querySelector(`[data-hold-form] input[name=${name}]`); inp.value = v;
     (drafts[sym] ||= {})[name] = String(v);
     inp.classList.add('flash'); setTimeout(() => inp.classList.remove('flash'), 600);
@@ -1518,6 +1476,9 @@ function bind(el) {
     const sym = routeSym(); if (!sym) return;
     const s = S(), f = new FormData(e.target);
     const above = num(f.get('above')), below = num(f.get('below'));
+    const px = s.quotes[sym]?.price;
+    if (px && above && px >= above) { toast(`Der Kurs liegt schon über ${fmtPx(above)} ${unit(sym)}`); return; }
+    if (px && below && px <= below) { toast(`Der Kurs liegt schon unter ${fmtPx(below)} ${unit(sym)}`); return; }
     s.alerts ||= {};
     if (above || below) s.alerts[sym] = { above, below }; else delete s.alerts[sym];
     if ((above || below) && !s.watchlist.includes(sym)) s.watchlist.push(sym);
@@ -1555,6 +1516,7 @@ function bind(el) {
     if (lotKind === 'sell') {
       // leicht über dem Bestand (Rundung) oder winziger Rest danach → komplett verkaufen
       if (qty > have * 1.005 + 1e-9) { toast(byAmt ? `Du hast nur ${fmtQty(have)} Stück (≈ ${fmtNum(perShare(price, sym, date) * have)} ${amtCur(sym)})` : `Du hast nur ${fmtQty(have)} Stück`); return; }
+      if (date) { const then = heldBefore(sym, dkey(new Date(new Date(date + 'T12:00').getTime() + 864e5))); if (Math.min(qty, have) > then * 1.005 + 1e-9) { toast(`Am ${fmtDay(new Date(date + 'T12:00').getTime())} hattest du laut deinen Einträgen erst ${fmtQty(then)} Stück`); return; } }
       if (qty >= have || isDust(have - qty, have, price)) qty = have;
       qty = -qty;
     }
@@ -1580,6 +1542,12 @@ function bind(el) {
     toast('Ø Kaufkurs übernommen', { action: 'Rückgängig', onAction: () => { S().holdings[sym] = before; save(); refresh(); } });
   });
   on(el, 'click', '[data-fixall]', () => fixAllBuys());
+  on(el, 'click', '[data-split]', (e, t) => {
+    const p = pendingSplit(t.dataset.split); if (!p) return;
+    const before = structuredClone(S().holdings[p.sym]);
+    applySplit(p); save(); refresh();
+    toast('Stückzahl und Kaufkurs angepasst', { action: 'Rückgängig', onAction: () => { S().holdings[p.sym] = before; save(); refresh(); } });
+  });
   on(el, 'click', '[data-score]', () => openScore());
   on(el, 'click', '[data-divm]', (e, t) => { divSel = t.dataset.divm; const box = t.closest('[data-dcal]'); if (box) box.outerHTML = divCalendar(privacyOn(), S().quotes); });
   on(el, 'keydown', '[data-score]', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openScore(); } });

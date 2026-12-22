@@ -2,19 +2,11 @@
 import { state } from '../store.js';
 import { fmtNum, dkey, addDays } from '../util.js';
 import { depot, privacyOn, myEarnings, earnTimeTxt } from './stocks.js';
+import { marketOpen } from './markethours.js';
 
 const sign = n => (n >= 0 ? '+' : '−') + fmtNum(Math.abs(n), Math.abs(n) >= 10 ? 1 : 2);
 const pctTxt = n => `${sign(n)}\u00a0%`;
 const label = (sym, q) => (q?.name && q.name !== sym ? q.name.replace(/,?\s+(Inc\.?|Corporation|Corp\.?|Common Stock|Sponsored ADR|SE|AG|Ltd\.?|plc|Holdings|Platforms|Class [A-C])\b\.?/gi, '').trim() || sym : sym);
-
-// US-Börse (NYSE): Mo–Fr 15:30–22:00 Uhr deutscher Zeit
-let BERLIN_FMT = null;
-export function marketOpen(d = new Date()) {
-  const p = (BERLIN_FMT ||= new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false })).formatToParts(d);
-  const wd = p.find(x => x.type === 'weekday').value, h = Number(p.find(x => x.type === 'hour').value), m = Number(p.find(x => x.type === 'minute').value);
-  const mins = h * 60 + m;
-  return !['Sa', 'So'].includes(wd.replace('.', '')) && mins >= 930 && mins < 1320;
-}
 
 export function buildBriefing() {
   const s = state.stocks, Q = s.quotes || {};
@@ -55,8 +47,8 @@ export function buildBriefing() {
 
   const d = depot();
   if (d.pos.length) items.push({ icon: 'briefcase', text: privacyOn()
-    ? `Dein Depot heute: <b class="${d.day >= 0 ? 'up' : 'down'}">${pctTxt(d.dayPct)}</b>. Seit Kauf: <b class="${d.pl >= 0 ? 'up' : 'down'}">${pctTxt(d.plPct)}</b>.`
-    : `Dein Depot heute: <b class="${d.day >= 0 ? 'up' : 'down'}">${sign(d.day)} ${d.cur}</b> (${pctTxt(d.dayPct)}). Seit Kauf: <b class="${d.pl >= 0 ? 'up' : 'down'}">${sign(d.pl)} ${d.cur}</b>.` });
+    ? `Dein Depot ${d.dayTxt}: <b class="${d.day >= 0 ? 'up' : 'down'}">${pctTxt(d.dayPct)}</b>. Seit Kauf: <b class="${d.pl >= 0 ? 'up' : 'down'}">${pctTxt(d.plPct)}</b>.`
+    : `Dein Depot ${d.dayTxt}: <b class="${d.day >= 0 ? 'up' : 'down'}">${sign(d.day)} ${d.cur}</b> (${pctTxt(d.dayPct)}). Seit Kauf: <b class="${d.pl >= 0 ? 'up' : 'down'}">${sign(d.pl)} ${d.cur}</b>.` });
 
   // Quartalszahlen deiner Werte heute oder morgen
   const k0 = dkey(new Date()), k1 = dkey(addDays(new Date(), 1));

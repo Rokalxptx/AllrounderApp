@@ -1,11 +1,12 @@
-// Läuft per GitHub Action alle 2 Stunden (12× täglich). Keine API-Schlüssel nötig:
+// Läuft per GitHub Action etwa alle 30 Minuten. Keine API-Schlüssel nötig:
 // Kurse, Verläufe und Schlagzeilen kommen von Yahoo Finance (serverseitig, daher kein CORS-Problem).
 //
 // Schreibt:
 //   data/markets.json          Kurse aller Werte + Tages-/Wochenverlauf + allgemeine News (jeder Lauf)
 //   data/history/<SYM>.json    1 Jahr täglich + 5 Jahre wöchentlich (etwa einmal am Tag je Wert)
 //   data/stocknews.json        Schlagzeilen je Wert (etwa alle 4 Stunden)
-import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { series, dailySeries, splitsOf, tradeDay } from './lib/daily.mjs';
 
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; HubMarkets/2.0)' };
 const NAMES = { SPY: 'S&P 500 (ETF)', QQQ: 'Nasdaq 100 (ETF)', 'BTC-USD': 'Bitcoin', '^GDAXI': 'DAX' };
@@ -83,13 +84,6 @@ function thin(arr, max) {
   for (let i = 0; i < max; i++) out.push(arr[Math.round(i * (arr.length - 1) / (max - 1))]);
   return out;
 }
-// Zeitreihe aus der Yahoo-Antwort: [[unixSek, close], ...] ohne Lücken
-function series(res) {
-  const t = res?.timestamp || [], c = res?.indicators?.quote?.[0]?.close || [];
-  const out = [];
-  for (let i = 0; i < t.length; i++) if (c[i] != null && Number.isFinite(c[i])) out.push([t[i], c[i]]);
-  return out;
-}
 // letzter Schlusskurs zu oder vor einem Zeitpunkt
 function closeAt(pts, ts) {
   let v = null;
@@ -120,12 +114,13 @@ function intraday(sym, pts) {
 
 // ---------- Kurs + Kennzahlen + Verläufe je Wert ----------
 async function quote(sym) {
-  const daily = await chart(sym, 'range=1y&interval=1d&events=div');
+  const daily = await chart(sym, 'range=1y&interval=1d&events=div,splits');
   const m = daily.meta;
   if (!m.regularMarketPrice) throw new Error(`${sym}: kein Kurs`);
   const price = m.regularMarketPrice;
-  const pts = series(daily);
-  if (pts.length) pts[pts.length - 1][1] = price; // letzter Tagespunkt = aktueller Kurs
+  let intraPts = [];
+  try { intraPts = series(await chart(sym, 'range=5d&interval=15m')); } catch (e) { console.warn('Intraday', e.message); }
+  const pts = dailySeries(daily, intraPts, prev.quotes?.[sym]);
   const lastT = pts.length ? pts[pts.length - 1][0] : Math.floor(Date.now() / 1000);
   const prevClose = pts.length >= 2 ? pts[pts.length - 2][1] : (m.previousClose ?? m.chartPreviousClose ?? price);
   const change = price - prevClose;
@@ -134,18 +129,19 @@ async function quote(sym) {
   const closes = pts.map(p => p[1]);
   const at = days => closeAt(pts, lastT - days * DAY) ?? closes[0];
 
-  let intra = { day: null, week: null };
-  try { intra = intraday(sym, series(await chart(sym, 'range=5d&interval=15m'))); } catch (e) { console.warn('Intraday', e.message); }
+  const intra = intraday(sym, intraPts);
 
   // Dividenden der letzten 12 Monate: [Tag (seit 1970), Betrag je Aktie]
   const divs = Object.values(daily.events?.dividends || {}).filter(d => d?.amount > 0 && d.date)
-    .map(d => [Math.round(d.date / DAY), rd(d.amount, 6)]).sort((a, b) => a[0] - b[0]);
+    .map(d => [tradeDay(d.date, daily), rd(d.amount, 6)]).sort((a, b) => a[0] - b[0]);
+  const splits = splitsOf(daily);
   const hi = closes.length ? Math.max(...closes) : null, lo = closes.length ? Math.min(...closes) : null;
   return {
     price, change: rd(change, 6), pct: prevClose ? rd(change / prevClose * 100) : 0, prevClose: rd(prevClose, 6),
     weekPct: pct(price, at(7)), monthPct: pct(price, at(30)), sixMPct: pct(price, at(182)),
     ytdPct: pct(price, ytdBase), yearPct: pct(price, closes[0]),
     ...(divs.length ? { divs } : {}),
+    ...(splits.length ? { splits } : {}),
     spark: closes.slice(-22).map(r5),
     sparkY: thin(closes, 40).map(r5),
     day: intra.day, week: intra.week,
@@ -159,18 +155,19 @@ async function quote(sym) {
     ...(universe.some(u => u[0] === sym) ? {} : { sector: META[sym]?.sector || '', auto: true }),
     longName: m.longName || m.shortName || null,
     t: (m.regularMarketTime || Date.now() / 1000) * 1000,
-    _daily: pts,
+    _daily: { pts, meta: m },
   };
 }
 
-async function history(sym, dailyPts) {
+const HIST_V = 2; // Aufbau der Dateien; höher zählen, damit alle einmal neu geschrieben werden
+async function history(sym, { pts: dailyPts, meta }) {
   const file = `data/history/${safeName(sym)}.json`;
   const old = await readJson(file, null);
-  if (old && Date.now() - old.updated < HISTORY_MAX_AGE) return false;
-  const wk = series(await chart(sym, 'range=5y&interval=1wk'));
+  if (old && old.v === HIST_V && Date.now() - old.updated < HISTORY_MAX_AGE) return false;
+  const wk = series(await chart(sym, 'range=5y&interval=1wk')), at = { meta };
   if (dailyPts.length < 5 && wk.length < 5) return false;
-  const pack = (arr, max) => { const a = thin(arr, max); return { t: a.map(([t]) => Math.round(t / DAY)), c: a.map(([, c]) => r5(c)) }; };
-  await writeFile(file, JSON.stringify({ sym, updated: Date.now(), y1: pack(dailyPts, 260), y5: pack(wk, 140) }));
+  const pack = (arr, max) => { const a = thin(arr, max); return { t: a.map(([t]) => tradeDay(t, at)), c: a.map(([, c]) => r5(c)) }; };
+  await writeFile(file, JSON.stringify({ sym, v: HIST_V, updated: Date.now(), y1: pack(dailyPts, 260), y5: pack(wk, 140) }));
   return true;
 }
 
@@ -263,7 +260,9 @@ const general = await Promise.all([
   rss('https://www.tagesschau.de/wirtschaft/finanzen/index~rss2.xml', null, 12).then(l => l.map(n => ({ ...n, source: 'tagesschau', lang: 'de' }))),
   rss('https://finance.yahoo.com/news/rssindex', null, 15),
   ...['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA', 'SAP.DE', 'SIE.DE', 'ALV.DE', 'RHM.DE', 'BTC-USD']
-    .map(s => rss(`https://feeds.finance.yahoo.com/rss/2.0/headline?s=${s}&region=US&lang=en-US`, s, 5)),
+    .map(s => rss(`https://feeds.finance.yahoo.com/rss/2.0/headline?s=${s}&region=US&lang=en-US`, s, 5)
+      // der Feed enthält viel Allgemeines: nur zuordnen, wenn die Firma wirklich vorkommt
+      .then(l => l.map(n => (relevant(n, s) ? n : { ...n, sym: null })))),
 ]);
 const seen = new Set();
 const news = dedupe(general.flat().map(n => ({ lang: 'en', ...n })).filter(n => !seen.has(n.url) && seen.add(n.url)).sort((a, b) => b.datetime - a.datetime)).slice(0, 80);

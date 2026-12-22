@@ -433,9 +433,10 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.22d';
+const APP_VERSION = '2026.12.22e';
 const newsItem = ([ic, tone, t, d]) => `<li>${badge(ic, tone)}<div><b>${t}</b><span class="small muted">${d}</span></div></li>`;
 const WHATS_NEW = [
+  ['trend', 'green', 'Aktien rechnen genauer', 'Nachts und morgens zeigte „heute“ oft die Veränderung von zwei Tagen, das stimmt jetzt. Der Depot-Verlauf zeigt deine echte Rendite ab dem ersten Kauf. Der Freibetrag rechnet wie das Finanzamt: älteste Käufe zuerst, Dividenden nur für Aktien, die du schon hattest. Börsenfeiertage und Aktiensplits kennt die App jetzt auch.'],
   ['repeat', 'violet', 'Sync repariert', 'Der Abgleich zwischen Geräten scheiterte, sobald viele Daten da waren. Er läuft jetzt und führt Änderungen von beiden Geräten zusammen, statt eine Seite zu überschreiben.'],
   ['download', 'green', 'Automatische Sicherungen', 'Einmal am Tag merkt sich die App deinen Stand. Unter Einstellungen > Backup holst du einen früheren Tag zurück. Schließt du ein Fenster aus Versehen, bringt „Weiter bearbeiten“ deine Eingaben wieder.'],
   ['calendar', 'red', 'Kalender: Serien, Urlaub, Ort', 'Bei wiederholten Terminen änderst oder löschst du nur einen, alle ab einem Tag oder die ganze Serie. Termine können mehrere Tage dauern, einen Ort haben (öffnet Karten) und an einem Tag enden. Der Import aus Google und Apple versteht jetzt auch Ausnahmen und mehrtägige Termine.'],

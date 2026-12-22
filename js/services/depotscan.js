@@ -1,7 +1,7 @@
 // Depot aus einem Screenshot (z. B. aus der Trade-Republic-App) erkennen.
 // Die Texterkennung (Tesseract) läuft komplett auf dem Gerät: das Bild wird nirgendwohin hochgeladen.
 import { state } from '../store.js';
-import { toEur, quoteCur, universeNow } from './stocks.js';
+import { toEur, quoteCur, universeNow, roundPx } from './stocks.js';
 
 const BASE = new URL('vendor/tesseract/', location.href).href;
 let tessP = null;
@@ -372,6 +372,6 @@ export function toPositions(parsed, { pctMeans = 'buy' } = {}) {
       const invested = it.gain != null ? it.value - it.gain : it.value / (1 + it.pct / 100);
       buy = invested / it.qty / perUnit;
     }
-    return { ...it, qty, buy: buy != null ? Math.round(buy * 100) / 100 : null, cur };
+    return { ...it, qty, buy: buy != null ? roundPx(buy) : null, cur };
   });
 }
