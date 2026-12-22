@@ -18,9 +18,14 @@ export function remaining() {
 }
 const mmss = sec => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 
+// Das iPhone lässt Ton nur zu, wenn er beim Tippen freigeschaltet wurde: deshalb schon beim Start vorbereiten
+let ctx = null;
+function unlockSound() {
+  try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); } catch { /* kein Ton */ }
+}
 function beep() {
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    unlockSound();
     [0, .25, .5].forEach(t => {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
@@ -103,6 +108,7 @@ export function render(el) {
   if (el.dataset.bound) return;
   el.dataset.bound = '1';
   on(el, 'click', '[data-toggle]', () => {
+    unlockSound();
     const s2 = f();
     if (s2.running) { s2.remaining = remaining(); s2.running = false; s2.endAt = null; }
     else { s2.endAt = Date.now() + remaining() * 1000; s2.running = true; s2.remaining = null; }
@@ -113,7 +119,7 @@ export function render(el) {
   on(el, 'click', '[data-mode]', (e, t) => { const s2 = f(); s2.mode = t.dataset.mode; s2.running = false; s2.endAt = null; s2.remaining = null; save(); refresh(); });
   on(el, 'change', '[data-dur]', (e, t) => { const s2 = f(); s2[t.dataset.dur] = Math.max(1, Math.min(120, Number(t.value) || 25)); if (!s2.running) s2.remaining = null; save(); refresh(); });
   on(el, 'change', '#focus-subj', (e, t) => { f().subject = t.value; save(); });
-  on(el, 'change', '#focus-task', (e, t) => { f().task = t.value; save(); });
+  on(el, 'input', '#focus-task', (e, t) => { f().task = t.value; save(); });
 }
 
 export const focusRunning = () => f().running;

@@ -135,6 +135,10 @@ async function flows() {
     await p.click('[data-new]'); await p.fill('.sheet [name=title]', 'Probenotiz'); await p.click('.sheet [type=submit]'); await p.waitForTimeout(400);
     await p.reload(); await p.waitForSelector('#view h1'); await p.waitForTimeout(400); want((await text()).includes('Probenotiz'), 'Notiz ist nach dem Neuladen weg');
     want(Object.values((await saved()).journal.e).some(e => e.x === 'Probetext' && e.m === 4), 'Tagebuch verliert Text beim Wegwechseln');
+    await go(p, 'fitness'); await p.click('[data-preset]'); await p.waitForTimeout(400); if (await p.$('[data-start]')) await p.click('[data-start]');
+    await p.fill('[data-session] input', '82.5'); await go(p, 'todos'); await p.reload(); await p.waitForSelector('#view h1'); await go(p, 'fitness');
+    want(await p.inputValue('[data-session] input') === '82.5', 'getipptes Trainingsgewicht geht beim Wechseln verloren');
+    await p.click('[data-session] button:not([type=button])'); await p.waitForTimeout(400); want((await saved()).fitness.sessions.length === 1 && (await text()).includes('erledigt'), 'Training wird nicht gespeichert');
     await go(p, 'search'); await p.fill('#search-q', 'probe termin'); await p.waitForTimeout(500); want((await text()).includes('Probetermin'), 'Suche findet den Termin nicht');
   } catch (e) { found.add(`Ablauf: bricht ab, ${e.message.split('\n').slice(0, 2).join(' ')}`); }
   await p.context().close();

@@ -19,7 +19,7 @@ import { habitIcon } from './habits.js';
 import { marketMood } from '../services/important.js';
 import { myEarnings, earnTimeTxt } from '../services/stocks.js';
 import { topNews, newsFeed, NEWS_LABELS } from '../services/news.js';
-import { F, plannedFor, sessionOn, weekSessions, latestBody } from '../services/fitness.js';
+import { F, plannedFor, sessionOn, weekSessions, latestWeight } from '../services/fitness.js';
 import { monthSummary, eur, M, nextCharge } from '../services/money.js';
 import { upcoming as upcomingBdays, bdaysOn, turning } from '../services/birthdays.js';
 import { G, pct, yearProgress } from '../services/goals.js';
@@ -91,7 +91,7 @@ function briefCard() {
 
 function fitnessCard() {
   const f = F();
-  const b = latestBody();
+  const b = latestWeight();
   if (!f.workouts.length) return `<section class="card" data-card="fitness"><div class="card-head"><h2>${badge('dumbbell', 'indigo')}Fitness</h2><a href="#/fitness">Öffnen</a></div>
     <div class="empty empty-cta">Noch kein Trainingsplan. In einer Minute eingerichtet.<a class="btn ghost sm" href="#/fitness">Plan wählen</a></div></section>`;
   const done = sessionOn(today()), w = plannedFor();

@@ -113,3 +113,27 @@ test('Beschädigte und sehr alte Daten werden ergänzt statt die App leer zu las
   assert.deepEqual(heal(structuredClone(good)), good, 'vollständige Daten bleiben unverändert');
   importData(before);
 });
+
+test('Kalender-Import rechnet fremde Zeitzonen um', async () => {
+  const { importIcs } = await import('../../js/services/ics.js');
+  const ev = (uid, dt) => `BEGIN:VEVENT\nUID:${uid}\nSUMMARY:${uid}\n${dt}\nEND:VEVENT\n`;
+  state.events = [];
+  importIcs(`BEGIN:VCALENDAR\n${ev('ny', 'DTSTART;TZID=America/New_York:20260701T200000')}${ev('hier', `DTSTART;TZID=${Intl.DateTimeFormat().resolvedOptions().timeZone}:20260329T093000`)}${ev('outlook', 'DTSTART;TZID=W. Europe Standard Time:20260701T200000')}END:VCALENDAR`);
+  const at = t => { const e = state.events.find(x => x.title === t); return new Date(`${e.date}T${e.time}`).getTime(); };
+  assert.equal(at('ny'), Date.UTC(2026, 6, 2, 0, 0));
+  assert.equal(at('hier'), new Date('2026-03-29T09:30').getTime());
+  assert.equal(at('outlook'), new Date('2026-07-01T20:00').getTime(), 'unbekannte Zone: Uhrzeit wie angegeben');
+  state.events = [];
+  importIcs(`BEGIN:VCALENDAR\n${ev('serie', 'DTSTART;TZID=Asia/Tokyo:20260706T020000\nRRULE:FREQ=WEEKLY;BYDAY=MO')}END:VCALENDAR`);
+  assert.equal(state.events.length, 1); assert.equal(state.events[0].date, '2026-07-05'); assert.equal(state.events[0].repeat, 'weekly');
+});
+
+test('Fitness: angefangenes Training bleibt, letztes Gewicht auch nach reinem Maß-Eintrag', async () => {
+  const f = await import('../../js/services/fitness.js');
+  f.applyPreset('gk3'); const w = state.fitness.workouts[0];
+  f.saveDraft(w.id, { Kniebeugen: '82.5' });
+  assert.equal(f.draft().w.Kniebeugen, '82.5'); assert.equal(f.draft('2020-01-01'), null, 'gilt nur für heute');
+  f.clearDraft(); assert.equal(f.draft(), null);
+  state.fitness.body = [{ date: '2026-01-01', weight: 80 }, { date: '2026-02-01', waist: 85 }];
+  assert.equal(f.latestWeight().weight, 80);
+});

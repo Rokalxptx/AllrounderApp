@@ -50,6 +50,14 @@ export function finishSession(w, weights = {}, k = today()) {
   save();
 }
 
+// Angefangenes Training: getippte Gewichte bleiben, auch wenn man zwischendurch woanders hinwechselt oder die App neu startet
+const DRAFT = 'hub.training';
+export function draft(k = today()) {
+  try { const d = JSON.parse(localStorage.getItem(DRAFT)); return d?.date === k && workoutById(d.id) ? d : null; } catch { return null; }
+}
+export function saveDraft(id, w = {}, k = today()) { try { localStorage.setItem(DRAFT, JSON.stringify({ date: k, id, w })); } catch { /* Speicher voll */ } }
+export function clearDraft() { localStorage.removeItem(DRAFT); }
+
 export function undoSession(k = today()) { const f = F(); f.sessions = f.sessions.filter(s => s.date !== k); save(); }
 
 export function weekSessions(ref = new Date()) {
@@ -68,7 +76,9 @@ export function weekStreak() {
   return n;
 }
 
-export const latestBody = () => [...F().body].sort((a, b) => a.date.localeCompare(b.date)).at(-1) || null;
+export const latestBody = () => bodySorted().at(-1) || null;
+// Letztes Gewicht, auch wenn danach nur Maße eingetragen wurden
+export const latestWeight = () => bodySorted().filter(b => b.weight != null).at(-1) || null;
 export const bodySorted = () => [...F().body].sort((a, b) => a.date.localeCompare(b.date));
 export function addBody(entry) {
   const f = F();

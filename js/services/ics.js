@@ -11,13 +11,24 @@ const unescText = s => s.replace(/\\([nN,;\\])/g, (m, c) => (c === 'n' || c === 
 const shift = (k, n) => dkey(addDays(parseKey(k), n));
 const days = (a, b) => Math.round((parseKey(b) - parseKey(a)) / 864e5);
 
+// Uhrzeit in einer anderen Zeitzone (z. B. ein Flug ab New York) in die Zeit hier umrechnen. Unbekannte Zonen: null
+function fromZone(wall, timeZone) {
+  try {
+    const f = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+    const off = t => { const p = Object.fromEntries(f.formatToParts(t).map(x => [x.type, +x.value])); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - t; };
+    return new Date(wall - off(wall - off(wall))); // zweimal, damit es auch am Tag der Zeitumstellung stimmt
+  } catch { return null; }
+}
+
 function parseDt(value, params = '') {
   // 20261224 | 20261224T183000 | 20261224T173000Z
   const m = value.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?/);
   if (!m) return null;
   if (!m[4] || /VALUE=DATE(?!-)/.test(params)) return { date: `${m[1]}-${m[2]}-${m[3]}`, time: '', allDay: true };
-  const d = m[7] ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])) : new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
-  return { date: dkey(d), time: `${pad(d.getHours())}:${pad(d.getMinutes())}`, allDay: false };
+  const utc = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]), zone = !m[7] && params.match(/TZID="?([^";:]+)/)?.[1];
+  const d = m[7] ? new Date(utc) : (zone && fromZone(utc, zone)) || new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  // moved: liegt der Termin hier an einem anderen Tag, müssen die Wochentage einer Serie mitwandern
+  return { date: dkey(d), time: `${pad(d.getHours())}:${pad(d.getMinutes())}`, allDay: false, moved: days(`${m[1]}-${m[2]}-${m[3]}`, dkey(d)) };
 }
 
 // ---------- Wiederholungen ----------
@@ -153,6 +164,7 @@ export function importIcs(text) {
   for (const c of list) {
     if (c.cancelled) continue;
     const { span, endTime } = endOf(c), title = c.title || 'Ohne Titel';
+    if (c.rule && c.start.moved) c.rule.byday = c.rule.byday.map(b => ({ ...b, wd: (b.wd + c.start.moved + 7) % 7 }));
     const skipAll = c.rid ? [] : [...new Set([...c.ex, ...(moved.get(c.uid) || [])])];
     for (const p of plan(c.start.date, c.rid ? null : c.rule)) {
       if (p.repeat === 'none' && skipAll.includes(p.date)) continue;
