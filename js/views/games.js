@@ -7,7 +7,7 @@ import { icon, badge } from '../icons.js';
 import { FLAGS } from '../data/flags.js';
 import { capitalOf, capitalAlts } from '../data/capitals.js';
 import { WORDS } from '../data/words.js';
-import { nameOf, REGIONS, norm, lev } from './flags.js';
+import { nameOf, REGIONS, norm, lev, TWIN } from './flags.js';
 import { addXp, answerXp, levelCard, levelGain, xpOf } from '../services/quizlevel.js';
 
 const S = () => {
@@ -550,7 +550,8 @@ const pairsKey = p => `pairs:${p.mode}:${p.o.region}:${p.o.level}`;
 function pairsStart(mode) {
   const o = opt(), n = PAIRS_N[(o.level || 1) - 1] || 8;
   R = Math.random;
-  const pool = shuffle(STATES.filter(f => inRegion(f, o.region)));
+  // fast gleiche Flaggen (z. B. Indonesien und Monaco) nie zusammen auslegen
+  const pool = shuffle(STATES.filter(f => inRegion(f, o.region))).filter((f, i, a) => !a.slice(0, i).some(x => x[0] === TWIN[f[0]]));
   if (pool.length < n) { toast('Zu wenige Länder in dieser Auswahl'); return; }
   const codes = pool.slice(0, n).map(f => f[0]);
   codes.forEach(c => { const i = new Image(); i.src = `flags/${c.toLowerCase()}.svg`; });

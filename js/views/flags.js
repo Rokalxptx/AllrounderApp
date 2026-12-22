@@ -37,7 +37,7 @@ const ALIAS = {
   NL: ['holland'], CD: ['dr kongo', 'kongo kinshasa', 'drk'], CG: ['kongo', 'kongo brazzaville'], MK: ['mazedonien'], AE: ['vae', 'emirate', 'arabische emirate'],
   VA: ['vatikan'], BA: ['bosnien', 'bosnien herzegowina'], VC: ['st vincent'], KN: ['st kitts'], DO: ['dom rep', 'dominikanische rep'], CF: ['zentralafrika', 'zentralafrikanische republik'],
   PS: ['palastinensische autonomiegebiete'], KP: ['nordkorea'], KR: ['sudkorea', 'korea'], RU: ['russische foderation'], VN: ['viet nam'], LA: ['laos'], FM: ['mikronesien'],
-  GQ: ['aquatorial guinea'], ST: ['sao tome'], TT: ['trinidad'], AG: ['antigua'], HK: ['hong kong'], DE: ['brd'], CH: ['schweiz'],
+  NR: ['naoero'], GQ: ['aquatorial guinea'], ST: ['sao tome'], TT: ['trinidad'], AG: ['antigua'], HK: ['hong kong'], DE: ['brd'], CH: ['schweiz'],
 };
 export const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/\bsankt\b/g, 'st').replace(/[^a-z0-9]+/g, ' ').trim();
 export function lev(a, b) {
@@ -45,30 +45,41 @@ export function lev(a, b) {
   for (let i = 1; i <= a.length; i++) { let prev = p[0]; p[0] = i; for (let j = 1; j <= b.length; j++) { const t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; } }
   return p[b.length];
 }
-// Eingetippten Namen prüfen: kleine Tippfehler sind erlaubt
+const namesOf = code => [norm(nameOf(code)), ...(ALIAS[code] || [])];
+// Eingetippten Namen prüfen: kleine Tippfehler sind erlaubt, der richtige Name eines anderen Landes aber nicht (Irland/Island, Gambia/Sambia)
 export function nameMatches(code, input) {
   const x = norm(input); if (!x) return false;
-  const cands = [norm(nameOf(code)), ...(ALIAS[code] || [])];
-  return cands.some(c => c === x || (c.length >= 5 && lev(c, x) <= (c.length > 9 ? 2 : 1)));
+  const cands = namesOf(code);
+  if (cands.includes(x)) return true;
+  if (FLAGS.some(f => f[0] !== code && namesOf(f[0]).includes(x))) return false;
+  return cands.some(c => c.length >= 5 && lev(c, x) <= (c.length > 9 ? 2 : 1));
 }
 
 // ---------- Auswahl ----------
 // Fällt auf die GitHub-Seite zurück, falls die Flaggen am aktuellen Ort fehlen
 const FB = `if(!this.dataset.f){this.dataset.f=1;this.src='https://rokalxptx.github.io/AllrounderApp/'+this.getAttribute('src')}`;
-const flagImg = (code, cls = '', sync = false) => `<img class="flg ${cls}" src="flags/${code.toLowerCase()}.svg" alt="" decoding="${sync ? 'sync' : 'async'}" draggable="false" onerror="${FB}">`;
-const pool = o => FLAGS.filter(f => (o.terr || !f[2]) && (o.region === 'all' || f[1] === o.region));
+// Diese Gebiete führen offiziell die französische Flagge: nur im Lexikon, im Quiz wären sie nicht zu unterscheiden
+const SAME = { GF: 'FR', GP: 'FR', RE: 'FR', YT: 'FR', MF: 'FR', BL: 'FR', PM: 'FR', WF: 'FR' };
+// Staaten mit (fast) gleicher Flagge: nie zusammen als Antwort, beim Eintippen zählt beides
+export const TWIN = { ID: 'MC', MC: 'ID', RO: 'TD', TD: 'RO' };
+const FILE = { SH: 'sh-hl' };
+const srcOf = code => `flags/${FILE[code] || code.toLowerCase()}.svg`;
+const flagImg = (code, cls = '', sync = false) => `<img class="flg ${cls}" src="${srcOf(code)}" alt="" decoding="${sync ? 'sync' : 'async'}" draggable="false" onerror="${FB}">`;
+const pool = o => FLAGS.filter(f => !SAME[f[0]] && (o.terr || !f[2]) && (o.region === 'all' || f[1] === o.region));
 const byCode = new Map(FLAGS.map(f => [f[0], f]));
+const wrongs = () => F().wrong.filter(c => byCode.has(c) && !SAME[c]);
 const pop = m => { let n = 0; while (m) { n += m & 1; m >>= 1; } return n; };
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function distractors(f, o) {
-  let cand = pool(o).filter(x => x[0] !== f[0]);
-  if (cand.length < 6) cand = FLAGS.filter(x => x[0] !== f[0] && (o.terr || !x[2]));
+  const no = x => x[0] === f[0] || x[0] === TWIN[f[0]];
+  let cand = pool(o).filter(x => !no(x));
+  if (cand.length < 6) cand = pool({ ...o, region: 'all' }).filter(x => !no(x));
   if (!o.hard) return shuffle(cand).slice(0, 3);
   // schwer: ähnliche Farben, gleicher Kontinent
   const sc = x => pop(x[3] & f[3]) / Math.max(1, pop(x[3] | f[3])) + (x[1] === f[1] ? 0.3 : 0) + Math.random() * 0.25;
   return shuffle(cand.map(x => [x, sc(x)]).sort((a, b) => b[1] - a[1]).slice(0, 7).map(x => x[0])).slice(0, 3);
 }
-const preload = codes => codes.forEach(c => { const i = new Image(); i.src = `flags/${c.toLowerCase()}.svg`; });
+const preload = codes => codes.forEach(c => { const i = new Image(); i.src = srcOf(c); });
 
 // ---------- Spiel ----------
 let G = null, viewEl = null, timer = null, advanceT = null, sub = 'home', lexQ = '', lexR = 'all';
@@ -78,7 +89,7 @@ function start(mode) {
   stopTimers();
   const o = opt();
   let list;
-  if (mode === 'review') list = shuffle(F().wrong.map(c => byCode.get(c)).filter(Boolean));
+  if (mode === 'review') list = shuffle(wrongs().map(c => byCode.get(c)));
   else list = shuffle(pool(o).slice());
   if (!list.length) { toast(mode === 'review' ? 'Keine Fehler zum Üben. Stark!' : 'Keine Flaggen in dieser Auswahl'); return; }
   if (['classic', 'reverse', 'type'].includes(mode) && o.len !== 'all') list = list.slice(0, o.len);
@@ -177,7 +188,7 @@ const draw = () => { if (viewEl?.isConnected) render(viewEl); };
 
 function mastered(code) { const s = F().st[code]; return !!s && s[0] >= 3 && s[0] >= s[1] * 3; }
 function homeHtml() {
-  const o = opt(), p = pool(o), nW = F().wrong.length;
+  const o = opt(), p = pool(o), nW = wrongs().length;
   const states = FLAGS.filter(f => !f[2]);
   const mAll = states.filter(f => mastered(f[0])).length;
   const chip = (k, l) => `<button type="button" class="chip ${o.region === k ? 'on' : ''}" data-freg="${k}">${l}</button>`;
@@ -236,7 +247,7 @@ function doneHtml() {
       ${levelGain('flags', G.xp || 0, G.xp0 ?? xpOf('flags'))}
       <div class="row" style="gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap">
         <button class="btn" data-fagain>${icon('refresh', 16)} Nochmal</button>
-        ${F().wrong.length ? `<button class="btn ghost" data-fmode="review">${icon('repeat', 16)} Fehler üben (${F().wrong.length})</button>` : ''}
+        ${wrongs().length ? `<button class="btn ghost" data-fmode="review">${icon('repeat', 16)} Fehler üben (${wrongs().length})</button>` : ''}
         <button class="btn plain" data-fhome>Zur Übersicht</button></div>
     </div>
     ${miss.length ? `<section class="card" style="margin-top:14px"><div class="card-head"><h2>${badge('repeat', 'pink')}Verwechselt</h2></div>
@@ -264,8 +275,9 @@ function infoSheet(code) {
   const s = F().st[code] || [0, 0];
   openSheet(nameOf(code), `<div class="fq-info">${flagImg(code, 'big')}
     <p class="muted" style="margin:10px 0 4px">${REGIONS[f[1]]}${f[2] ? ' · Gebiet' : ''}</p>
+    ${SAME[code] ? `<p class="small muted">Führt offiziell die Flagge von ${esc(nameOf(SAME[code]))} und kommt deshalb im Quiz nicht vor.</p>` : TWIN[code] ? `<p class="small muted">Sieht fast genauso aus wie die Flagge von ${esc(nameOf(TWIN[code]))}.</p>` : ''}
     <p class="small">${s[0] + s[1] ? `${s[0]}× richtig, ${s[1]}× falsch${mastered(code) ? ' · gemeistert' : ''}` : 'Noch nicht im Quiz gehabt.'}</p>
-    ${F().wrong.includes(code) ? '<p class="small muted">Steht auf deiner Liste „Fehler üben“.</p>' : ''}</div>`);
+    ${wrongs().includes(code) ? '<p class="small muted">Steht auf deiner Liste „Fehler üben“.</p>' : ''}</div>`);
 }
 
 function bind(el) {
@@ -295,9 +307,13 @@ function bind(el) {
     if (!e.target.matches('[data-ftype]')) return;
     e.preventDefault(); if (!G || G.answered) return;
     const v = el.querySelector('#fq-in')?.value || ''; if (!v.trim()) return;
-    const ok = nameMatches(G.q.f[0], v);
+    const c = G.q.f[0], exact = nameMatches(c, v), ok = exact || (!!TWIN[c] && nameMatches(TWIN[c], v));
     el.querySelector('#fq-in').classList.add(ok ? 'right' : 'wrong'); el.querySelector('#fq-in').readOnly = true;
     answer(ok, v.trim());
+    if (ok && !exact) {
+      el.querySelector('.fq-fb')?.insertAdjacentHTML('beforeend', ` · Gesucht war ${esc(nameOf(c))}, die Flaggen sind fast gleich.`);
+      clearTimeout(advanceT); advanceT = setTimeout(() => G?.go?.(), 2200); // Zeit zum Lesen
+    }
   });
 }
 
