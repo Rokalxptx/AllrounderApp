@@ -1,4 +1,4 @@
-import { state, subscribe } from './store.js';
+import { state, subscribe, onOtherWindow } from './store.js';
 import { $, esc, relDay } from './util.js';
 import { applySeason, applyMode } from './seasons.js';
 import { applyDesign } from './design.js';
@@ -8,7 +8,7 @@ import { setUndoHook, openSheet, formSheet, toast, longPress, actionMenu } from 
 import { editTodo } from './views/todos.js';
 import { editEvent } from './views/calendar.js';
 import { editNote } from './views/notes.js';
-import { addItem, parseItem } from './services/shopping.js';
+import { addItem, parseItem, splitItems } from './services/shopping.js';
 import { save } from './store.js';
 import * as dashboard from './views/dashboard.js';
 import * as calendar from './views/calendar.js';
@@ -49,6 +49,7 @@ import { depotScore } from './services/depotscore.js';
 import { STATES } from './services/holidays.js';
 import { setCity } from './services/weather.js';
 import { today as todayKey } from './util.js';
+import { dailySnapshot } from './services/snapshots.js';
 
 const ROUTES = {
   '': { mod: dashboard, label: 'Start', ico: 'home' },
@@ -292,7 +293,7 @@ export function quickAddType(k) {
         else if (k === 'expense') money.editExpense(null);
         else if (k === 'bday') birthdays.editBday(null);
         else formSheet('Auf die Einkaufsliste', [{ name: 'text', label: 'Artikel (mehrere mit Komma trennen)', placeholder: 'z. B. 2 kg Kartoffeln, Milch', autofocus: true }], d => {
-          const parts = d.text.split(/[,;]\s*/).filter(Boolean);
+          const parts = splitItems(d.text);
           parts.forEach(p => addItem(parseItem(p)));
           save(); refresh(); if (parts.length) toast(`${parts.length} Artikel hinzugefügt`);
         }, { submitLabel: 'Hinzufügen' });
@@ -368,6 +369,9 @@ startReminders();
 const newsTick = () => loadNews().then(() => { refreshBg('news', ''); });
 newsTick(); setInterval(newsTick, 20 * 60 * 1000);
 focus.startFocusTicker();
+onOtherWindow(() => { applySeason(); applyMode(); applyDesign(); refreshBg(); });
+// Tägliche Sicherung, und den Browser bitten, die Daten bei Platzmangel nicht zu löschen
+setTimeout(() => { dailySnapshot(); navigator.storage?.persist?.().catch(() => {}); }, 4000);
 startSync(() => { applySeason(); applyMode(); applyDesign(); refreshBg(); });
 
 // Nach unten ziehen = alles neu laden
@@ -386,7 +390,7 @@ setUndoHook(() => { applySeason(); refresh(); });
 
 // Tageswechsel: Ansicht und Saison aktualisieren
 let lastDay = new Date().getDate();
-const tick = () => { if (state.settings.mode === 'time') applyMode(); const d = new Date().getDate(); if (d !== lastDay) { lastDay = d; applySeason(); refresh(); } };
+const tick = () => { if (state.settings.mode === 'time') applyMode(); const d = new Date().getDate(); if (d !== lastDay) { lastDay = d; applySeason(); refresh(); dailySnapshot(); } };
 setInterval(tick, 60_000);
 // Beim Zurückkehren in die App (iPhone pausiert Timer im Hintergrund) sofort auf neuen Tag prüfen
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(); });

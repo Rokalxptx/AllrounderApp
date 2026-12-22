@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
 import { $, esc } from './util.js';
-import { state, save } from './store.js';
+import { state, save, replaceState } from './store.js';
 
 let toastTimer;
 // toast('Text') oder toast('Gelöscht', { action: 'Rückgängig', onAction })
@@ -22,10 +22,7 @@ export function withUndo(label, fn) {
   fn();
   save();
   toast(label, { action: 'Rückgängig', onAction: () => {
-    const data = JSON.parse(snap);
-    for (const k of Object.keys(state)) delete state[k];
-    Object.assign(state, data);
-    save();
+    replaceState(JSON.parse(snap), { touch: true });
     undoHook?.();
   } });
 }
@@ -45,14 +42,29 @@ export function ask(message, { ok = 'OK', danger = false, title = 'Bist du siche
   });
 }
 
+// Offene Fenster. Der Rest der Seite ist so lange nicht bedienbar (Tab-Taste, Vorlesefunktion)
+const sheets = [];
+const setInert = on => { for (const q of ['.shell', '#tabbar', '#fab']) { const e = $(q); if (e) e.inert = on; } };
+// Zurück-Geste oder Seitenwechsel: Fenster der alten Seite schließen
+addEventListener('hashchange', () => { for (const s of [...sheets]) if (s.hash !== location.hash) s.close(); });
+
 // Öffnet ein Bottom-Sheet. body: HTML-String. Gibt {el, close} zurück.
 export function openSheet(title, body, { onMount, onClose } = {}) {
   const root = $('#sheet-root');
   const wrap = document.createElement('div');
   wrap.className = 'sheet-backdrop';
   wrap.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div><h2>${esc(title)}</h2>${body}</div>`;
-  const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); onClose?.(); };
-  const onKey = e => { if (e.key === 'Escape') close(); };
+  const before = document.activeElement;
+  const entry = { hash: location.hash, close: () => close() };
+  const close = () => {
+    const i = sheets.indexOf(entry); if (i < 0) return; // schon zu
+    sheets.splice(i, 1);
+    wrap.remove(); document.removeEventListener('keydown', onKey);
+    if (!sheets.length) { setInert(false); if (before?.isConnected && before !== document.body) before.focus({ preventScroll: true }); }
+    onClose?.();
+  };
+  const onKey = e => { if (e.key === 'Escape' && sheets.at(-1) === entry) close(); };
+  sheets.push(entry); setInert(true);
   wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
   document.addEventListener('keydown', onKey);
   root.appendChild(wrap);
@@ -85,17 +97,25 @@ export function openSheet(title, body, { onMount, onClose } = {}) {
   return { el, close };
 }
 
+// Alle Eingaben eines Formulars als Liste (auch Radios und Zusatzfelder), um sie später wiederherzustellen
+const formValues = form => [...form.elements].map(e => (e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value));
+
 // Formular-Sheet: fields = [{name, label, type, value, options, placeholder}]
-export function formSheet(title, fields, onSubmit, { submitLabel = 'Speichern', onDelete, extra = '' } = {}) {
+// Geht das Fenster ohne Speichern zu, lassen sich getippte Eingaben zurückholen (draft)
+export function formSheet(title, fields, onSubmit, opts = {}) {
+  const { submitLabel = 'Speichern', onDelete, extra = '', draft = null } = opts;
+  let start = '', done = false, formEl = null;
   const html = `<form>${fields.map(fieldHtml).join('')}${extra}
     <div class="actions">
-      ${onDelete ? '<button type="button" class="btn danger" data-del>Löschen</button><span class="spacer"></span>' : ''}
+      ${onDelete || opts.onDeleteAsk ? '<button type="button" class="btn danger" data-del>Löschen</button><span class="spacer"></span>' : ''}
       <button type="button" class="btn ghost" data-close>Abbrechen</button>
       <button type="submit" class="btn">${esc(submitLabel)}</button>
     </div></form>`;
   return openSheet(title, html, {
     onMount(el, close) {
-      const form = el.querySelector('form');
+      const form = formEl = el.querySelector('form');
+      start = JSON.stringify(formValues(form));
+      if (draft) [...form.elements].forEach((e, i) => { if (e.type === 'checkbox' || e.type === 'radio') e.checked = draft[i]; else if (e.type !== 'submit' && e.type !== 'button') e.value = draft[i]; });
       form.addEventListener('submit', e => {
         e.preventDefault();
         const data = {};
@@ -104,11 +124,16 @@ export function formSheet(title, fields, onSubmit, { submitLabel = 'Speichern', 
           if (!input) continue;
           data[f.name] = f.type === 'checkbox' ? input.checked : f.type === 'number' ? (input.value === '' ? null : Number(input.value)) : input.value.trim();
         }
-        if (onSubmit(data, form) !== false) close();
+        if (onSubmit(data, form) !== false) { done = true; close(); }
       });
-      el.querySelector('[data-del]')?.addEventListener('click', () => { close(); withUndo('Gelöscht', onDelete); });
+      el.querySelector('[data-del]')?.addEventListener('click', () => { done = true; close(); if (opts.onDeleteAsk) opts.onDeleteAsk(); else withUndo('Gelöscht', onDelete); });
       markQuickDates(el);
-    }
+    },
+    onClose() {
+      const now = formValues(formEl);
+      if (done || JSON.stringify(now) === start) return;
+      toast('Nicht gespeichert', { action: 'Weiter bearbeiten', ms: 7000, onAction: () => formSheet(title, fields, onSubmit, { ...opts, draft: now }) });
+    },
   });
 }
 
@@ -123,7 +148,7 @@ function fieldHtml(f) {
   if (f.type === 'checkbox') return `<label class="field row nowrap"><input type="checkbox" name="${f.name}" ${v ? 'checked' : ''}> <span style="margin:0">${esc(f.label)}</span></label>`;
   if (f.type === 'qdates') return `<div class="qdates chips" data-qfor="${f.for}">${quickDates(!f.required).map(([k, l]) => `<button type="button" class="chip" data-qd="${k}">${l}</button>`).join('')}</div>`;
   if (f.type === 'row') return `<div class="row nowrap" style="gap:10px">${f.fields.map(x => `<div style="flex:1">${fieldHtml(x)}</div>`).join('')}</div>`;
-  return `<label class="field">${label}<input type="${f.type || 'text'}" name="${f.name}" value="${esc(v)}" placeholder="${esc(f.placeholder || '')}" ${f.autofocus ? 'autofocus' : ''} ${f.step ? `step="${f.step}"` : ''} ${f.required ? 'required' : ''}></label>`;
+  return `<label class="field">${label}<input type="${f.type || 'text'}" name="${f.name}" value="${esc(v)}" placeholder="${esc(f.placeholder || '')}" ${f.autofocus ? 'autofocus' : ''} ${f.step ? `step="${f.step}"` : ''} ${f.type === 'number' ? 'inputmode="decimal"' : ''} ${f.required ? 'required' : ''}></label>`;
 }
 
 // Schnell-Datum: Heute, Morgen, Wochenende, Nächste Woche (+ Ohne)

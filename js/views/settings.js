@@ -10,6 +10,7 @@ import { requestNotifications } from '../services/reminders.js';
 import { STATES } from '../services/holidays.js';
 import { cfg as syncCfg, isSetup as syncOn, setup as syncSetup, disable as syncOff, syncNow, syncStatus, onSyncChange } from '../services/sync.js';
 import { timeAgo } from '../util.js';
+import { listSnapshots, restoreSnapshot, takeSnapshot } from '../services/snapshots.js';
 
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -124,9 +125,12 @@ export function render(el) {
           <label class="btn ghost sm" style="cursor:pointer">${icon('upload', 15)} Importieren<input type="file" accept="application/json,.json" data-import hidden></label>
           <button class="btn danger sm" data-reset>Alles zurücksetzen</button>
         </div>
+        <div class="group-label" style="margin-top:16px">Automatische Sicherungen</div>
+        <p class="small muted" style="margin:0 0 6px">Einmal am Tag merkt sich die App deinen Stand auf diesem Gerät. Wenn etwas verloren geht, holst du ihn hier zurück.</p>
+        <div id="snap-list"></div>
       </section>
 
-      <section class="card">
+      <section class="card" id="set-install">
         <h2 style="margin-bottom:14px">${badge('grid')}Als App installieren</h2>
         ${standalone ? '<p class="small">Läuft bereits als App.</p>' : `
         <p class="small"><b>iPhone/iPad:</b> In Safari auf <b>Teilen</b> tippen → <b>Zum Home-Bildschirm</b>.</p>
@@ -134,7 +138,14 @@ export function render(el) {
         <p class="small"><b>Windows:</b> In Edge oder Chrome auf das Installieren-Symbol in der Adressleiste klicken.</p>`}
       </section>
     </div>`;
+  paintSnaps(el);
   bind(el);
+}
+
+async function paintSnaps(el) {
+  const list = await listSnapshots().catch(() => []);
+  const box = el.querySelector('#snap-list'); if (!box) return;
+  box.innerHTML = list.length ? `<ul class="list">${list.map(s => `<li><div class="grow"><div class="title">${esc(new Date(s.at).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} Uhr</div><div class="meta">${esc(s.why)} · ${s.n} Einträge</div></div><button type="button" class="btn ghost sm" data-snap="${esc(s.key)}">Zurückholen</button></li>`).join('')}</ul>` : '<p class="small muted" style="margin:0">Noch keine Sicherung. Die erste entsteht, sobald du etwas eingetragen hast.</p>';
 }
 
 function designHtml() {
@@ -217,9 +228,9 @@ function syncHtml() {
     </form>`;
 }
 
+onSyncChange(() => { const c = document.getElementById('sync-card'); if (c && !c.querySelector('form')?.contains(document.activeElement)) c.innerHTML = syncHtml(); });
 function bind(el) {
   if (el.dataset.bound) return;
-  onSyncChange(() => { const c = document.getElementById('sync-card'); if (c) c.innerHTML = syncHtml(); });
   on(el, 'submit', '[data-syncform]', async e => {
     e.preventDefault();
     const token = el.querySelector('#sync-token').value.trim(), pass = el.querySelector('#sync-pass').value;
@@ -287,9 +298,13 @@ function bind(el) {
   });
   on(el, 'change', '[data-import]', async (e, t) => {
     const f = t.files[0]; if (!f) return;
-    try { importData(await f.text()); toast('Backup importiert'); refresh(); } catch (e) { toast(e instanceof SyntaxError || !e?.message ? 'Datei konnte nicht gelesen werden' : e.message); }
+    try { const text = await f.text(); await takeSnapshot('Vor dem Import'); importData(text); toast('Backup importiert'); refresh(); } catch (e) { toast(e instanceof SyntaxError || !e?.message ? 'Datei konnte nicht gelesen werden' : e.message); }
   });
-  on(el, 'click', '[data-reset]', async () => { if (await ask('Alle Daten auf diesem Gerät werden gelöscht. Mach vorher am besten ein Backup.', { ok: 'Alles löschen', danger: true })) { resetAll(); refresh(); } });
+  on(el, 'click', '[data-reset]', async () => { if (await ask(`Alle Daten auf diesem Gerät werden gelöscht. ${syncOn() ? 'Der Sync wird dabei ausgeschaltet, deine anderen Geräte behalten alles.' : 'Mach vorher am besten ein Backup.'}`, { ok: 'Alles löschen', danger: true })) { await takeSnapshot('Vor dem Zurücksetzen'); syncOff(); resetAll(); refresh(); } });
+  on(el, 'click', '[data-snap]', async (e, t) => {
+    if (!await ask('Aufgaben, Termine, Notizen, Depot und alles andere werden auf diesen Stand gesetzt. Dein jetziger Stand wird vorher gesichert.', { ok: 'Zurückholen', title: 'Diesen Stand zurückholen?' })) return;
+    try { await restoreSnapshot(t.dataset.snap); applyDesign(); applySeason(); refresh(); toast('Stand zurückgeholt'); } catch (err) { toast(err.message); }
+  });
 }
 
 // Eigene Farbe: eigener Farbwähler (statt des System-Pickers, der auf dem iPhone hakt)

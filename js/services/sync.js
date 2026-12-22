@@ -2,6 +2,10 @@
 // Die Daten werden vorher im Browser mit deinem Passwort verschlüsselt (AES-GCM),
 // GitHub sieht also nur unlesbaren Text.
 import { state, subscribe, replaceState } from '../store.js';
+import { idbGet, idbSet, idbDel } from '../idb.js';
+import { shared, withLocal, merge3, same } from './syncmerge.js';
+import { setLots } from './stocks.js';
+import { takeSnapshot } from './snapshots.js';
 
 const CFG_KEY = 'hub.sync';
 const FILE = 'hub-sync.json';
@@ -20,7 +24,8 @@ const setStatus = (st, error = '') => { status = { state: st, at: st === 'ok' ? 
 
 // ---- Krypto ----
 const enc = new TextEncoder(), dec = new TextDecoder();
-const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+// In Stücken: bei großen Daten sprengt ein einziger Aufruf mit allen Zeichen das Limit des Browsers
+const b64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function key(pass, salt) {
   const base = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
@@ -51,14 +56,41 @@ async function readRemote() {
   if (!f) return null;
   let content = f.content;
   if (f.truncated) content = await (await fetch(f.raw_url)).text();
-  return JSON.parse(content);
+  const box = JSON.parse(content);
+  if (!box.data) return null;
+  const data = await decrypt(box, cfg().pass).catch(() => { throw new Error('Falsches Sync-Passwort'); });
+  return { updated: box.updated || 0, data: shared(data) };
 }
 
-async function writeRemote() {
+async function writeRemote(data, updated) {
   const c = cfg();
-  const box = await encrypt(state, c.pass);
-  const body = { files: { [FILE]: { content: JSON.stringify({ v: 1, updated: state._updated || Date.now(), ...box }) } } };
+  const body = { files: { [FILE]: { content: JSON.stringify({ v: 2, updated, ...(await encrypt(data, c.pass)) }) } } };
   await gh(`/gists/${c.gistId}`, { method: 'PATCH', body: JSON.stringify(body) });
+}
+
+// Abgleich: beide Stände zusammenführen statt den älteren zu überschreiben.
+// BASE ist der letzte gemeinsame Stand, daran ist zu erkennen, welche Seite was geändert oder gelöscht hat.
+const BASE = 'sync:base';
+async function exchange({ join = false } = {}) {
+  const remote = await readRemote();
+  const base = join ? undefined : await idbGet(BASE).catch(() => undefined);
+  if (join && remote) await takeSnapshot('Vor dem Verbinden');
+  const mine = shared(state), at = state._updated || Date.now(); // ab hier ohne Pause bis zum Übernehmen
+  let next = mine;
+  if (remote) {
+    // Neues Gerät: bei Widersprüchen zählen die Einstellungen der schon verbundenen Geräte
+    next = merge3(base, mine, remote.data, join || remote.updated > at ? 'r' : 'l');
+    if (!same(next, mine)) {
+      replaceState(withLocal(next, state));
+      // Käufe von zwei Geräten: Anzahl und Einstand aus den Einzelkäufen neu rechnen
+      for (const [sym, h] of Object.entries(state.stocks.holdings || {})) if (h?.lots && !same(h.lots, mine.stocks?.holdings?.[sym]?.lots)) setLots(sym, h.lots);
+      state._updated = Math.max(at, remote.updated);
+      next = shared(state);
+      onRemoteApplied?.();
+    }
+  }
+  if (!remote || !same(next, remote.data)) await writeRemote(next, state._updated || at);
+  await idbSet(BASE, next).catch(() => {});
 }
 
 // Einrichten: vorhandenes Sync-Gist suchen oder neu anlegen
@@ -71,44 +103,33 @@ export async function setup(token, pass) {
     if (!g) {
       g = await gh('/gists', { method: 'POST', body: JSON.stringify({ description: DESC, public: false, files: { [FILE]: { content: '{}' } } }) });
       setCfg({ token, pass, gistId: g.id });
-      await writeRemote();
+      await exchange({ join: true });
       setStatus('ok');
       return 'created';
     }
     setCfg({ token, pass, gistId: g.id });
-    const remote = await readRemote();
-    if (remote?.data) {
-      const data = await decrypt(remote, pass).catch(() => { throw new Error('Falsches Sync-Passwort'); });
-      // Beim Einrichten gewinnt der neuere Stand
-      if ((remote.updated || 0) > (state._updated || 0)) replaceState(data);
-      else await writeRemote();
-    } else await writeRemote();
+    await exchange({ join: true });
     setStatus('ok');
     return 'joined';
   } catch (e) {
-    if (/Passwort/.test(e.message)) setCfg({ token });
+    setCfg({ token }); // nicht halb eingerichtet lassen
     setStatus('error', e.message);
     throw e;
   }
 }
 
-export function disable() { localStorage.removeItem(CFG_KEY); setStatus('off'); }
+export function disable() { localStorage.removeItem(CFG_KEY); idbDel(BASE).catch(() => {}); setStatus('off'); }
 
-let pushTimer = null, busy = false;
+let pushTimer = null, busy = false, again = false;
 export async function syncNow() {
-  if (!isSetup() || busy) return;
+  if (!isSetup()) return;
+  if (busy) { again = true; return; } // während eines Abgleichs geändert: danach noch einmal
+  if (navigator.onLine === false) return;
   busy = true; setStatus('busy');
-  try {
-    const remote = await readRemote();
-    if (remote?.data && (remote.updated || 0) > (state._updated || 0)) {
-      replaceState(await decrypt(remote, cfg().pass));
-      onRemoteApplied?.();
-    } else if (!remote || (remote.updated || 0) < (state._updated || 0)) {
-      await writeRemote();
-    }
-    setStatus('ok');
-  } catch (e) { setStatus('error', e.message); }
+  try { await exchange(); setStatus('ok'); }
+  catch (e) { setStatus('error', e instanceof TypeError ? 'Keine Verbindung zu GitHub' : e.message); }
   busy = false;
+  if (again) { again = false; syncNow(); }
 }
 
 let onRemoteApplied = null;
@@ -121,5 +142,6 @@ export function startSync(onApplied) {
     pushTimer = setTimeout(syncNow, 4000);
   });
   setInterval(syncNow, 5 * 60 * 1000);
+  addEventListener('online', syncNow);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); else if (pushTimer) { clearTimeout(pushTimer); syncNow(); } });
 }

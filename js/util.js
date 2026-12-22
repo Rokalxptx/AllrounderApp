@@ -22,9 +22,9 @@ export function relDay(k) {
   if (diff === 0) return 'Heute';
   if (diff === 1) return 'Morgen';
   if (diff === -1) return 'Gestern';
-  if (diff < 0) return `vor ${-diff} Tagen`;
+  if (diff < 0) return diff > -14 ? `vor ${-diff} Tagen` : fmtDate(k, { day: 'numeric', month: 'short', ...(k.slice(0, 4) === today().slice(0, 4) ? {} : { year: 'numeric' }) });
   if (diff < 7) return DOW_LONG[(parseKey(k).getDay() + 6) % 7];
-  return fmtDate(k);
+  return k.slice(0, 4) === today().slice(0, 4) || diff < 200 ? fmtDate(k) : fmtDate(k, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function timeAgo(ts) {
@@ -36,37 +36,54 @@ export function timeAgo(ts) {
   return df({ day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
 }
 
-// Prüft, ob ein (ggf. wiederkehrender) Eintrag an einem Tag stattfindet
-export function occursOn(item, k, field = 'date') {
+const lastDay = d => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+const dayDiff = (a, b) => Math.round((b - a) / 864e5); // Tage zwischen zwei Mitternächten (Zeitumstellung gerundet)
+
+// Beginnt ein (ggf. wiederkehrender) Eintrag an diesem Tag? Der 31. rückt in kurzen Monaten auf den letzten Tag.
+function startsOn(item, k, field = 'date') {
   const start = item[field];
-  if (!start) return false;
+  if (!start || k < start || item.skip?.includes(k)) return false;
   if (start === k) return true;
-  if (!item.repeat || item.repeat === 'none' || k < start) return false;
+  if (!item.repeat || item.repeat === 'none') return false;
   if (item.until && k > item.until) return false;
   const a = parseKey(start), b = parseKey(k);
+  const sameDom = b.getDate() === Math.min(a.getDate(), lastDay(b));
   switch (item.repeat) {
     case 'daily': return true;
     case 'weekdays': { const wd = b.getDay(); return wd > 0 && wd < 6; }
     case 'weekly': return a.getDay() === b.getDay();
-    case 'biweekly': return a.getDay() === b.getDay() && Math.round((b - a) / 864e5) % 14 === 0;
-    case 'monthly': return a.getDate() === b.getDate();
-    case 'yearly': return a.getDate() === b.getDate() && a.getMonth() === b.getMonth();
+    case 'biweekly': return dayDiff(a, b) % 14 === 0;
+    case 'monthly': return sameDom;
+    case 'yearly': return sameDom && a.getMonth() === b.getMonth();
     default: return false;
   }
 }
+// Wie viele Tage ein Termin über den ersten hinausgeht (0 = eintägig)
+export const spanOf = item => item.endDate && item.date && item.endDate > item.date ? Math.min(366, dayDiff(parseKey(item.date), parseKey(item.endDate))) : 0;
+// Erster Tag des Termins, der an Tag k läuft, sonst null
+export function occurrenceStart(item, k, field = 'date') {
+  const span = field === 'date' ? spanOf(item) : 0;
+  if (!span) return startsOn(item, k, field) ? k : null;
+  if (!item.repeat || item.repeat === 'none') return k >= item.date && k <= item.endDate ? item.date : null;
+  for (let i = 0, d = parseKey(k); i <= span; i++, d = addDays(d, -1)) { const s = dkey(d); if (startsOn(item, s)) return s; }
+  return null;
+}
+// Prüft, ob ein (ggf. wiederkehrender oder mehrtägiger) Eintrag an einem Tag stattfindet
+export const occursOn = (item, k, field = 'date') => occurrenceStart(item, k, field) !== null;
 
 export const REPEAT_LABELS = { none: 'Nie', daily: 'Täglich', weekdays: 'Werktags', weekly: 'Wöchentlich', biweekly: 'Alle 2 Wochen', monthly: 'Monatlich', yearly: 'Jährlich' };
 
-// Nächstes Fälligkeitsdatum für wiederkehrende Aufgaben
-export function nextDate(k, repeat) {
+// Nächstes Fälligkeitsdatum für wiederkehrende Aufgaben. day: ursprünglicher Tag im Monat (31. → 28. → wieder 31.)
+export function nextDate(k, repeat, day = parseKey(k).getDate()) {
   const d = parseKey(k);
+  const months = n => { const x = new Date(d.getFullYear(), d.getMonth() + n, 1); x.setDate(Math.min(day, lastDay(x))); return dkey(x); };
   switch (repeat) {
     case 'daily': return dkey(addDays(d, 1));
     case 'weekdays': { let x = addDays(d, 1); while (x.getDay() === 0 || x.getDay() === 6) x = addDays(x, 1); return dkey(x); }
     case 'weekly': return dkey(addDays(d, 7));
     case 'biweekly': return dkey(addDays(d, 14));
-    case 'monthly': { const x = new Date(d); x.setMonth(x.getMonth() + 1); return dkey(x); }
-    case 'yearly': { const x = new Date(d); x.setFullYear(x.getFullYear() + 1); return dkey(x); }
+    case 'monthly': return months(1);
+    case 'yearly': return months(12);
     default: return null;
   }
 }
@@ -94,8 +111,9 @@ export const fmtNum = (n, d = 2) => n == null || isNaN(n) ? '–' : nf(d).format
 // Nächstes Datum (ab fromKey, inklusive), an dem ein Eintrag stattfindet
 export function nextOccurrence(item, fromKey = today(), maxDays = 400) {
   if (!item.repeat || item.repeat === 'none') return item.date >= fromKey ? item.date : null;
+  if (item.until && item.until < fromKey) return null;
   let d = parseKey(fromKey < item.date ? item.date : fromKey);
-  for (let i = 0; i < maxDays; i++, d = addDays(d, 1)) { const k = dkey(d); if (occursOn(item, k)) return k; }
+  for (let i = 0; i < maxDays; i++, d = addDays(d, 1)) { const k = dkey(d); if (startsOn(item, k)) return k; }
   return null;
 }
 
