@@ -6,6 +6,7 @@
 //   data/history/<SYM>.json    1 Jahr täglich + 5 Jahre wöchentlich (etwa einmal am Tag je Wert)
 //   data/stocknews.json        Schlagzeilen je Wert (etwa alle 4 Stunden)
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { isNoise } from '../js/services/newsrank.js';
 import { series, dailySeries, splitsOf, tradeDay } from './lib/daily.mjs';
 
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; HubMarkets/2.0)' };
@@ -223,12 +224,14 @@ async function newsFor(sym) {
   const kind = META[sym]?.kind;
   if (!['ETF', 'FX', 'IDX'].includes(kind) && META[sym]?.name) {
     const name = META[sym].name.replace(/\(.*?\)/g, '').trim();
-    const de = await googleNews(kind === 'CRYPTO' ? `${name} Kurs` : `"${name}" Aktie`, sym, 6);
+    const de = await googleNews(kind === 'CRYPTO' ? `${name} Kurs` : `"${name}" Aktie`, sym, 10);
     list = [...de.filter(n => relevant(n, sym)), ...list];
     await sleep(250);
   }
   // zu wenig Passendes gefunden: dann doch die allgemeinen Meldungen zeigen statt gar nichts
   if (list.length < 2) list = [...list, ...en.slice(0, 4)];
+  // automatisch erzeugte Meldungen („über 20-Tage-Linie“) nur, wenn es sonst nichts gibt
+  const good = list.filter(n => !isNoise(n.headline)); if (good.length) list = good;
   return dedupe(list.sort((a, b) => b.datetime - a.datetime)).slice(0, 10);
 }
 

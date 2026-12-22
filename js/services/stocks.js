@@ -166,6 +166,13 @@ export function getUniverse() {
     .catch(() => { uniPromise = null; return []; });
 }
 // Beliebte Werte für Vorschläge und die leere Watchlist
+// Kurzer Anzeigename: "Apple Inc." → "Apple"
+let nameSrc = null, nameMap = new Map();
+export function shortName(sym, q) {
+  const U = universeNow(); if (U !== nameSrc) { nameSrc = U; nameMap = new Map(U.map(x => [x.sym, x.name])); }
+  const n = nameMap.get(sym) || q?.name || sym;
+  return n.replace(/,?\s+(Inc\.?|Corporation|Corp\.?|Common Stock|Sponsored ADR|Ltd\.?|plc|Holdings|Class [A-C])\b\.?/gi, '').trim() || sym;
+}
 export const POPULAR = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA', 'SAP.DE', 'RHM.DE', 'EUNL.DE', 'SXR8.DE', 'BTC-USD', 'PLTR', 'ALV.DE', 'SIE.DE', 'VWRL.AS'];
 
 // Dateiname wie im Skript scripts/update-markets.mjs
@@ -226,7 +233,7 @@ export function checkAlerts(notify) {
     const q = s.quotes[sym]; if (!q) continue;
     const hit = (a.above && q.price >= a.above && !a.firedAbove) ? 'above' : (a.below && q.price <= a.below && !a.firedBelow) ? 'below' : null;
     if (!hit) continue;
-    a[hit === 'above' ? 'firedAbove' : 'firedBelow'] = true; changed = true;
+    a[hit === 'above' ? 'firedAbove' : 'firedBelow'] = true; a.at = Date.now(); changed = true;
     const f = n => Number(n).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     notify(`Kursalarm ${q.name || sym}: ${hit === 'above' ? 'über' : 'unter'} ${f(a[hit])} ${curSym(quoteCur(sym))}`, `Aktuell ${f(q.price)} ${curSym(quoteCur(sym))}`);
   }

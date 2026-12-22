@@ -10,9 +10,10 @@ import {
   refreshStocks, getUniverse, universeNow, giants, syncGiants, fmtCap, TRILLION, privacyOn, amt, curSym, quoteCur, depot, toEur, POPULAR,
   loadHistory, historyNow, historyTried, loadStockNews, stockNewsNow, newsForSym, lotsOf, setLots, isDust,
   loadEarnings, earningsNow, myEarnings, earnTimeTxt,
-  taxYear, dividendInfo, divTTM, plansOf, nextPlanDate, eurAt, roundPx, dayWord, dayChange, quoteDay, pendingSplit, applySplit, heldBefore, feedInfo,
+  taxYear, dividendInfo, divTTM, plansOf, shortName, nextPlanDate, eurAt, roundPx, dayWord, dayChange, quoteDay, pendingSplit, applySplit, heldBefore, feedInfo,
 } from '../services/stocks.js';
-import { briefingHtml } from './briefingCard.js';
+import { importantHtml } from './importantCard.js';
+import { isNoise } from '../services/newsrank.js';
 import { marketStatus } from '../services/markethours.js';
 import { depotSeries, benchSeries, seriesNeeds } from '../services/depotseries.js';
 import { depotScore, scoreTrend, gradeTxt } from '../services/depotscore.js';
@@ -55,11 +56,6 @@ const soonRefresh = () => { clearTimeout(soonT); soonT = setTimeout(() => { soon
 getUniverse().then(() => setTimeout(() => { if (location.hash.startsWith('#/stocks')) soonRefresh(); }, 0));
 
 // ---------- Formatierung ----------
-// Kurzer Anzeigename: "Apple Inc." → "Apple"
-export const shortName = (sym, q) => {
-  const n = uni(sym)?.name || q?.name || sym;
-  return n.replace(/,?\s+(Inc\.?|Corporation|Corp\.?|Common Stock|Sponsored ADR|Ltd\.?|plc|Holdings|Class [A-C])\b\.?/gi, '').trim() || sym;
-};
 const kindOf = sym => uni(sym)?.kind || (sym.startsWith('^') ? 'IDX' : /-USD$/.test(sym) ? 'CRYPTO' : /=X$/.test(sym) ? 'FX' : /=F$/.test(sym) ? 'CMD' : /\.DE$/.test(sym) ? 'DE' : 'US');
 const sectorOf = sym => uni(sym)?.sector || '';
 const isPoints = sym => sym.startsWith('^');
@@ -449,7 +445,7 @@ function forMeNews() {
     if (hit) items.push({ ...n, sym: hit[0] });
   }
   const now = Date.now();
-  let list = dedupeNews(items.map(n => ({ ...n, title: n.headline }))).filter(n => n.datetime && now - n.datetime < 4 * 864e5);
+  let list = dedupeNews(items.map(n => ({ ...n, title: n.headline }))).filter(n => n.datetime && now - n.datetime < 4 * 864e5 && !isNoise(n.headline));
   if (prefs().nlang === 'de') list = list.filter(n => n.lang === 'de');
   // Wichtigkeit: frisch, großer Depotanteil, starke Kursbewegung heute, deutsch bevorzugt
   const w = n => (1 / (1 + (now - n.datetime) / 36e6)) * (0.4 + val(n.sym) / tot) * (Math.abs(Q[n.sym]?.pct || 0) >= 3 ? 1.6 : 1) * (n.lang === 'de' ? 1.15 : 1);
@@ -547,13 +543,13 @@ function overview() {
   const w = s.watchlist.filter(x => Q[x]);
   const byPct = [...w].sort((a, b) => (Q[b].pct ?? 0) - (Q[a].pct ?? 0));
   const top = byPct.filter(x => Q[x].pct > 0).slice(0, 3), flop = byPct.filter(x => Q[x].pct < 0).slice(-3).reverse();
-  const mm = marketMovers(3), held = Object.values(s.holdings || {}).some(h => h?.qty > 0);
+  const held = Object.values(s.holdings || {}).some(h => h?.qty > 0);
   return `${tip('stocks3', 'Neu: Tippe auf eine Aktie für die eigene Seite mit großem Chart (1 Tag bis 5 Jahre), Kennzahlen und News. Unter „Entdecken“ findest du über 300 Werte nach Branche.')}
     <div style="margin-bottom:14px">${indexStrip()}</div>
-    ${recentHtml()}
+    ${importantHtml()}
     ${held ? `<div style="margin-bottom:14px">${depotCard()}</div>${scoreCard({ compact: true })}` : ''}
+    ${recentHtml()}
     ${sinceCard()}
-    <div style="margin-bottom:14px">${briefingHtml()}</div>
     ${forMeCard()}
     ${w.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('star', 'amber')}Deine Watchlist heute</h2><button class="btn ghost sm" data-tab="watch">Alle ${s.watchlist.length}</button></div>
       ${breadthHtml(s.watchlist, 'd')}
@@ -564,12 +560,7 @@ function overview() {
     ${held ? '' : `<div style="margin-bottom:14px">${depotCard()}</div>`}
     ${dividendCard()}
     ${taxCard()}
-    <div style="margin-bottom:14px">${suggestHtml()}</div>
-    ${mm.up.length || mm.down.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('trend', 'green')}Markt heute</h2><button class="btn ghost sm" data-tab="discover">Entdecken</button></div>
-      ${mm.up.length ? `<div class="group-label">Größte Gewinner</div><div class="slist">${mm.up.map(x => row(x, 'd', { add: true })).join('')}</div>` : ''}
-      ${mm.down.length ? `<div class="group-label">Größte Verlierer</div><div class="slist">${mm.down.map(x => row(x, 'd', { add: true })).join('')}</div>` : ''}
-    </section>` : ''}
-    <section class="card"><div class="card-head"><h2>${badge('news', 'red')}Schlagzeilen</h2><button class="btn ghost sm" data-tab="news">Alle</button></div>${newsList(allNews(), 4) || '<div class="empty">News werden geladen …</div>'}</section>`;
+    <section class="card"><div class="card-head"><h2>${badge('news', 'red')}Schlagzeilen</h2><button class="btn ghost sm" data-tab="news">Alle</button></div>${newsList(allNews().filter(n => !isNoise(n.headline)), 4) || '<div class="empty">News werden geladen …</div>'}</section>`;
 }
 
 function searchResults() {
@@ -637,7 +628,8 @@ function discoverTab() {
   const mm = marketMovers(5);
   const Q = S().quotes;
   const week = universeNow().filter(u => !['FX', 'IDX'].includes(u.kind) && !NO_SUGGEST.has(u.sym) && Q[u.sym]?.weekPct != null).map(u => u.sym).sort((a, b) => Q[b].weekPct - Q[a].weekPct).slice(0, 5);
-  return `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('compass', 'blue')}Nach Branche</h2><button class="icon-btn" data-dlayout aria-label="${pf.dlayout === 'tiles' ? 'Als Liste' : 'Als Kacheln'}">${icon(pf.dlayout === 'tiles' ? 'note' : 'grid', 18)}</button></div>
+  return `<div style="margin-bottom:14px">${suggestHtml()}</div>
+    <section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('compass', 'blue')}Nach Branche</h2><button class="icon-btn" data-dlayout aria-label="${pf.dlayout === 'tiles' ? 'Als Liste' : 'Als Kacheln'}">${icon(pf.dlayout === 'tiles' ? 'note' : 'grid', 18)}</button></div>
       <div class="chips">${cats.map(c => `<button class="chip ${pf.cat === c ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
       ${pf.dlayout === 'tiles' ? heatmap(list, 'd') : `<div class="slist">${list.map(x => row(x, 'd', { add: true })).join('') || '<div class="empty">Wird geladen …</div>'}</div>`}
     </section>

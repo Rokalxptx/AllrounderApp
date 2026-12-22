@@ -8,7 +8,7 @@ import { senderName } from '../services/gmail.js';
 import { refresh, quickAddType } from '../app.js';
 import { openSheet, longPress, actionMenu, toast } from '../ui.js';
 import { weekCard } from './review.js';
-import { briefingHtml } from './briefingCard.js';
+import { importantHtml } from './importantCard.js';
 import { icon, badge } from '../icons.js';
 import { openRecipe } from './meals.js';
 import { openEvent, eventMenu } from './calendar.js';
@@ -16,7 +16,7 @@ import { eventsOn, startHm, endHm, whenText } from '../services/events.js';
 import { dueToday, goalOf, weekCount } from '../services/habits.js';
 import { toggleTodo, snoozeTodo } from './todos.js';
 import { habitIcon } from './habits.js';
-import { buildBriefing } from '../services/briefing.js';
+import { marketMood } from '../services/important.js';
 import { myEarnings, earnTimeTxt } from '../services/stocks.js';
 import { topNews, newsFeed, NEWS_LABELS } from '../services/news.js';
 import { F, plannedFor, sessionOn, weekSessions, latestBody } from '../services/fitness.js';
@@ -73,14 +73,14 @@ function briefCard() {
   if (charges.length) lines.push(`<li>${icon('repeat', 16)}<span>${evening ? 'Morgen' : 'Heute'} abgebucht: <a href="#/money">${charges.map(x => `${esc(x.name)} ${eur(x.amount)}`).join(', ')}</a>.</span></li>`);
   const exp = expiringSoon(evening ? 2 : 1);
   if (exp.length) lines.push(`<li>${icon('pantry', 16)}<span>Bald verbrauchen: <a href="#/pantry">${exp.slice(0, 3).map(i => esc(i.name)).join(', ')}${exp.length > 3 ? ` und ${exp.length - 3} weitere` : ''}</a>.</span></li>`);
-  const b = buildBriefing();
+  const mood = marketMood();
   const dax = state.stocks.quotes['^GDAXI'];
   { // Quartalszahlen deiner Aktien am betreffenden Tag
     const day = evening ? dkey(addDays(new Date(), 1)) : dkey();
     const er = myEarnings(2).filter(e => e.date === day);
     if (er.length) lines.push(`<li>${icon('calendar', 16)}<span>Quartalszahlen ${evening ? 'morgen' : 'heute'}: ${er.slice(0, 3).map(e => `<a href="#/stocks?s=${encodeURIComponent(e.sym)}"><b>${esc(state.stocks.quotes[e.sym]?.name || e.sym)}</b></a>${e.time ? ` ${earnTimeTxt(e.time)}` : ''}`).join(', ')}.</span></li>`);
   }
-  if (b.items.length) lines.push(`<li>${icon('trend', 16)}<span>Börse: <a href="#/stocks">${esc(b.headline)}</a>${dax ? `, DAX <b class="${dax.pct >= 0 ? 'up' : 'down'}">${dax.pct >= 0 ? '+' : '−'}${fmtNum(Math.abs(dax.pct))} %</b>` : ''}.</span></li>`);
+  if (mood) lines.push(`<li>${icon('trend', 16)}<span>Börse: <a href="#/stocks">${esc(mood)}</a>${dax ? `, DAX <b class="${dax.pct >= 0 ? 'up' : 'down'}">${dax.pct >= 0 ? '+' : '−'}${fmtNum(Math.abs(dax.pct))} %</b>` : ''}.</span></li>`);
   const news = topNews(3);
   return `<section class="card brief-day" data-card="brief">
     <div class="card-head"><h2>${badge(h < 11 ? 'sunrise' : evening ? 'moon' : 'sun', 'amber')}${title}</h2><span class="muted small">${esc(new Date(k + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }))}</span></div>
@@ -254,7 +254,7 @@ export function render(el) {
           : '<div class="empty">Liste ist leer</div>'}
       </section>
 
-      ${briefingHtml({ compact: true }).replace('<section class="card', '<section data-card="stocks" class="card')}
+      ${importantHtml({ compact: true })}
 
       <section class="card" data-card="mail">
         <div class="card-head"><h2>${badge('mail', 'blue')}Wichtige E-Mails</h2><a href="#/mail">Postfach</a></div>

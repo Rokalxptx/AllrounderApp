@@ -2,7 +2,7 @@
 // VERSION, ASSETS und die Vorlade-Liste in index.html schreibt scripts/build-sw.mjs. Nach jeder Änderung an der App ausführen,
 // sonst bekommen Geräte die neue Version nicht.
 /* build:start */
-const VERSION = 'hub-a579a2f442c8';
+const VERSION = 'hub-829fbf35bb3e';
 const ASSETS = [
   './',
   'index.html',
@@ -21,7 +21,6 @@ const ASSETS = [
   'js/ptr.js',
   'js/seasons.js',
   'js/services/birthdays.js',
-  'js/services/briefing.js',
   'js/services/capture.js',
   'js/services/depotscan.js',
   'js/services/depotscore.js',
@@ -33,6 +32,7 @@ const ASSETS = [
   'js/services/habits.js',
   'js/services/holidays.js',
   'js/services/ics.js',
+  'js/services/important.js',
   'js/services/markethours.js',
   'js/services/meals.js',
   'js/services/media.js',
@@ -40,6 +40,7 @@ const ASSETS = [
   'js/services/money.js',
   'js/services/natural.js',
   'js/services/news.js',
+  'js/services/newsrank.js',
   'js/services/pantry.js',
   'js/services/quizlevel.js',
   'js/services/reminders.js',
@@ -55,7 +56,6 @@ const ASSETS = [
   'js/ui.js',
   'js/util.js',
   'js/views/birthdays.js',
-  'js/views/briefingCard.js',
   'js/views/calendar.js',
   'js/views/cookmode.js',
   'js/views/dashboard.js',
@@ -65,6 +65,7 @@ const ASSETS = [
   'js/views/games.js',
   'js/views/goals.js',
   'js/views/habits.js',
+  'js/views/importantCard.js',
   'js/views/journal.js',
   'js/views/mail.js',
   'js/views/meals.js',
