@@ -9,6 +9,8 @@ const { parseNatural } = await import('../../js/services/natural.js');
 const { guessCategory, addItem, frequent, learnCategory, convert, splitItems } = await import('../../js/services/shopping.js');
 const { guessCat, chargesIn, nextCharge, monthSummary, subsTotal } = await import('../../js/services/money.js');
 const { getWeek, weekKey, dayBalance, generateWeek } = await import('../../js/services/meals.js');
+const { recipeById } = await import('../../js/data/recipes.js');
+const { findDate } = await import('../../js/services/gmail.js');
 const { fromToday } = await import('../../js/services/weather.js');
 const { nextBday } = await import('../../js/services/birthdays.js');
 const { holidaysOf } = await import('../../js/services/holidays.js');
@@ -174,4 +176,17 @@ test('Kein Lookbehind im Code: iPhones vor iOS 16.4 könnten die App sonst nicht
   for (const f of readdirSync(new URL('../../js/', import.meta.url), { recursive: true }).filter(x => x.endsWith('.js'))) {
     for (const line of readFileSync(new URL(`../../js/${f}`, import.meta.url), 'utf8').split('\n')) if (!line.trim().startsWith('//')) assert.ok(!/\(\?<[=!]/.test(line), `${f}: ${line.slice(0, 80)}`);
   }
+});
+
+test('Essensplan: gelöschtes eigenes Rezept hinterlässt keine Lücke', () => {
+  state.meals.plans = {}; const wk = weekKey(), plan = getWeek(wk), before = structuredClone(plan);
+  plan[2].lunch = 'c_weg';
+  assert.ok(recipeById(getWeek(wk)[2].lunch), 'neues Gericht'); assert.equal(getWeek(wk)[2].lunch, getWeek(wk)[2].lunch);
+  for (const d of [0, 1, 3, 4, 5, 6]) assert.deepEqual(plan[d], before[d]);
+});
+
+test('Datum in E-Mails: Vergangenes und halbe Jahreszahlen sind kein Termin', () => {
+  const y = new Date().getFullYear() + 1;
+  assert.equal(findDate(`Treffen am 24.12.${y} um 10`), `${y}-12-24`); assert.equal(findDate(`am 3.2.${String(y).slice(2)}`), `${y}-02-03`);
+  assert.equal(findDate('Rechnung vom 03.01.2020'), null); assert.equal(findDate('Nr. 24.12.202'), null); assert.equal(findDate(`31.4.${y}`), null);
 });

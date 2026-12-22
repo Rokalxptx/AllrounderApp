@@ -36,7 +36,17 @@ export function generateWeek(wk, salt = '') {
 }
 
 export function getWeek(wk = weekKey()) {
-  if (state.meals.plans[wk]) return state.meals.plans[wk];
+  const have = state.meals.plans[wk];
+  if (have) {
+    // Ein gelöschtes eigenes Rezept hinterließ eine Lücke, die sich nicht mehr füllen ließ: neues Gericht einsetzen
+    let fixed = false;
+    for (let d = 0; d < 7; d++) for (const s of MEAL_SLOTS) {
+      const day = (have[d] ||= {});
+      if (!recipeById(day[s.key])) { day[s.key] = pick(s.key, seeded(wk + d + s.key), new Set(Object.values(have).map(p => p?.[s.key])), day[s.key]); fixed = true; }
+    }
+    if (fixed) save();
+    return have;
+  }
   const plan = state.meals.plans[wk] = generateWeek(wk);
   // Alte Pläne aufräumen (nur 8 Wochen behalten). Eine sehr alte Woche fliegt dabei gleich wieder raus, deshalb hier zurückgeben
   const keys = Object.keys(state.meals.plans).sort();
