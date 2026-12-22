@@ -58,6 +58,13 @@ export function remember(name, category) {
   h[k] = e;
 }
 
+// Von Hand umsortiert („Hafermilch“ zu Getränken): gilt beim nächsten Mal wieder
+export function learnCategory(name, category) {
+  const k = name.trim().toLowerCase(); if (!k) return;
+  const h = (state.shopHistory ||= {});
+  (h[k] ||= { name: name.trim(), n: 1, last: Date.now() }).category = category;
+}
+
 export function frequent(limit = 12) {
   const open = new Set(state.shopping.filter(i => !i.done).map(i => i.name.toLowerCase()));
   return Object.values(state.shopHistory || {}).filter(e => !open.has(e.name.toLowerCase()))
@@ -65,11 +72,12 @@ export function frequent(limit = 12) {
 }
 
 export function addItem({ name, qty = null, unit = '', category }) {
+  category ||= state.shopHistory?.[name.trim().toLowerCase()]?.category; // selbst einsortiert: das merkt sich die Liste
   remember(name, category);
   const key = name.trim().toLowerCase();
-  const existing = state.shopping.find(i => !i.done && i.name.toLowerCase() === key && (i.unit || '') === (unit || ''));
+  const existing = state.shopping.find(i => !i.done && i.name.toLowerCase() === key && convert(1, unit, i.unit) != null);
   if (existing) {
-    if (qty != null) existing.qty = round((existing.qty || 0) + qty);
+    if (qty != null) existing.qty = round((existing.qty || 0) + convert(qty, unit, existing.unit));
     return existing;
   }
   const item = { id: uid(), name: name.trim(), qty: qty != null ? round(qty) : null, unit: unit || '', category: category || guessCategory(name), done: false };
@@ -87,5 +95,13 @@ export function addIngredients(list, factor = 1) {
 // Eingabe mit mehreren Artikeln trennen. Das Komma in „1,5 l Milch“ gehört zur Zahl
 export const splitItems = text => text.split(/;|\n|,(?!\d)|(?<!\d),/).map(x => x.trim()).filter(Boolean);
 
-const round = n => Math.round(n * 100) / 100;
+// Menge in eine andere Einheit umrechnen („500 g“ sind 0,5 kg). null = passt nicht zusammen
+const BASE = { g: ['g', 1], kg: ['g', 1000], ml: ['ml', 1], l: ['ml', 1000] };
+export function convert(qty, from, to) {
+  if ((from || '') === (to || '')) return qty;
+  const a = BASE[from], b = BASE[to];
+  return a && b && a[0] === b[0] ? qty * a[1] / b[1] : null;
+}
+
+export const round = n => Math.round(n * 100) / 100;
 export const fmtQty = (qty, unit) => qty == null ? '' : `${String(qty).replace('.', ',')}${unit ? ' ' + unit : ''}`;

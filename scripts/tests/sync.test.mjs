@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { merge3, shared, withLocal } from '../../js/services/syncmerge.js';
+import { merge3, shared, withLocal, undoTo } from '../../js/services/syncmerge.js';
 
 const T = (id, title, x = {}) => ({ id, title, done: false, ...x });
 const base = { todos: [T('a', 'A'), T('b', 'B'), T('c', 'C')], habits: [{ id: 'h', log: { d1: true } }], water: { log: { d1: 3 } }, stocks: { watchlist: ['X', 'Y'] }, settings: { tabs2: ['a', 'b'] }, games: { xp: 10, sudoku: { grid: [1, 0, 0] } } };
@@ -38,4 +38,15 @@ test('Kurse und Mails bleiben auf dem Gerät', () => {
   const s = shared(st);
   assert.deepEqual(s, { todos: [], stocks: { watchlist: ['A'] }, mail: { rules: {} }, settings: { name: 'R' } });
   assert.deepEqual(withLocal(s, st), st);
+});
+
+test('Rückgängig nimmt nur die eine Aktion zurück', () => {
+  const st = todos => ({ todos, settings: { name: 'A' }, stocks: { quotes: { X: { price: 1 } } } });
+  const a = { id: 'a', title: 'Eins' }, b = { id: 'b', title: 'Zwei' }, c = { id: 'c', title: 'Neu' };
+  const now = st([{ ...b, title: 'Zwei geändert' }, c]); now.stocks.quotes.X.price = 2;
+  const r = undoTo(st([a, b]), st([b]), now);
+  assert.deepEqual(r.todos.map(x => x.title).sort(), ['Eins', 'Neu', 'Zwei geändert']);
+  assert.equal(r.stocks.quotes.X.price, 2);
+  // ohne spätere Änderung: genau der alte Stand, auch in der alten Reihenfolge
+  assert.deepEqual(undoTo(st([a, b]), st([b]), st([b])), st([a, b]));
 });

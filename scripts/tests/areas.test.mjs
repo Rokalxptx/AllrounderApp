@@ -6,7 +6,7 @@ globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) =>
 const { state, importData, heal } = await import('../../js/store.js');
 const { dkey, addDays } = await import('../../js/util.js');
 const { parseNatural } = await import('../../js/services/natural.js');
-const { guessCategory, addItem, frequent } = await import('../../js/services/shopping.js');
+const { guessCategory, addItem, frequent, learnCategory, convert } = await import('../../js/services/shopping.js');
 const { guessCat, chargesIn, nextCharge, monthSummary, subsTotal } = await import('../../js/services/money.js');
 const { getWeek, weekKey, dayBalance, generateWeek } = await import('../../js/services/meals.js');
 const { fromToday } = await import('../../js/services/weather.js');
@@ -146,4 +146,21 @@ test('Quiz: abgebrochene Runden setzen keinen unschlagbaren Bestwert', async () 
   assert.equal(beatsBest({ v: 80, n: 10 }, 70, { total: 10, round: 10 }), false);
   assert.equal(beatsBest({ v: 100, n: 1 }, 70, { total: 10, round: 10 }), true, 'alter Abbruch wird ersetzt');
   assert.equal(beatsBest({ v: 5, n: 9 }, 6, { total: 7 }), true, 'Zeitrennen: jede Runde zählt');
+});
+
+test('Einkauf: von Hand gewählter Bereich gilt beim nächsten Mal', () => {
+  state.shopping = []; state.shopHistory = {};
+  assert.notEqual(addItem({ name: 'Hafermilch' }).category, 'Getränke');
+  learnCategory('Hafermilch', 'Getränke'); state.shopping = [];
+  assert.equal(addItem({ name: 'hafermilch' }).category, 'Getränke');
+});
+
+test('Einkauf und Vorrat: Gramm und Kilo zählen richtig zusammen', () => {
+  assert.equal(convert(500, 'g', 'kg'), 0.5); assert.equal(convert(1, 'l', 'ml'), 1000); assert.equal(convert(1, 'kg', 'l'), null); assert.equal(convert(2, '', undefined), 2);
+  state.shopping = []; state.shopHistory = {};
+  addItem({ name: 'Reis', qty: 1, unit: 'kg' }); addItem({ name: 'Reis', qty: 250, unit: 'g' }); addItem({ name: 'Reis', qty: 2, unit: 'Pck' });
+  assert.deepEqual(state.shopping.map(i => [i.qty, i.unit]), [[1.25, 'kg'], [2, 'Pck']]);
+  state.pantry = [{ id: 'r', name: 'Reis', qty: 0.1, unit: 'kg' }];
+  stockFromShopping({ name: 'Reis', qty: 200, unit: 'g' }); assert.equal(state.pantry[0].qty, 0.3);
+  unstockFromShopping({ name: 'Reis', qty: 200, unit: 'g' }); assert.equal(state.pantry[0].qty, 0.1);
 });

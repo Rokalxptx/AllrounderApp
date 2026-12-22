@@ -68,3 +68,7 @@ export function merge3(base, l, r, prefer = 'l', path = []) {
   }
   return first;
 }
+
+// Rückgängig: nur die eine Aktion (before → after) zurücknehmen. Was seitdem dazukam, etwa ein neuer Eintrag
+// oder Änderungen vom anderen Gerät, bleibt erhalten.
+export const undoTo = (before, after, now) => merge3(after, before, now, 'l');

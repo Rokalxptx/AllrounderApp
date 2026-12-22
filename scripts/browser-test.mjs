@@ -94,9 +94,9 @@ function inspect(contrast) {
 
 const found = new Set();
 const browser = await chromium.launch();
-async function open(mode, route = '') {
+async function open(mode, route = '', now = TIME && NOW) {
   const c = await browser.newContext({ viewport: { width: WIDTH, height: 844 }, locale: 'de-DE', timezoneId: 'Europe/Berlin', isMobile: WIDTH < 700, hasTouch: WIDTH < 700 });
-  if (TIME) await c.clock.install({ time: NOW });
+  if (now) await c.clock.install({ time: now });
   await c.route(u => !u.href.startsWith(URL0), r => r.abort());
   await c.addInitScript(s => { if (location.protocol === 'about:') return; window.open = () => null; navigator.share = async () => {}; if (!localStorage.getItem('hub.v1')) localStorage.setItem('hub.v1', s); }, JSON.stringify(data(mode)));
   const p = await c.newPage(); p.where = `${mode} ${route || 'start'}`;
@@ -126,6 +126,9 @@ async function flows() {
     await p.check(`[data-toggle="${t.id}"]`); await p.waitForTimeout(500);
     let all = (await saved()).todos.filter(x => x.title === 'Probe'); want(all.length === 2 && all.filter(x => !x.done).length === 1, 'wiederholte Aufgabe legt nicht genau eine neue an');
     await p.click('#toast button'); await p.waitForTimeout(500); all = (await saved()).todos.filter(x => x.title === 'Probe'); want(all.length === 1 && !all[0].done, '„Rückgängig“ nach dem Abhaken');
+    // gelöscht, dann etwas Neues eingetippt, dann erst „Rückgängig“: beides muss da sein
+    await p.click(`[data-edit="${all[0].id}"]`); await p.click('.sheet [data-del]'); await p.waitForTimeout(400); const undo = await p.$('#toast button'); await p.evaluate(async () => { const m = await import('/js/store.js'); m.state.todos.push({ id: 'spaeter', title: 'Später', done: false }); m.save(); });
+    await undo.click(); await p.waitForTimeout(500); all = (await saved()).todos; want(all.some(x => x.title === 'Probe') && all.some(x => x.id === 'spaeter'), '„Rückgängig“ wirft Neues weg');
     await go(p, 'shopping'); await type('#shop-quick', '1,5 l Apfelsaft, Vorrat 1'); let s = await saved(); const juice = s.shopping.find(x => x.name === 'Apfelsaft'), stock = s.shopping.find(x => x.name === 'Vorrat 1');
     want(juice?.qty === 1.5 && juice.unit === 'l' && juice.category === 'Getränke', 'Einkauf falsch gelesen');
     if (!EMPTY) { const had = s.pantry.find(x => x.name === 'Vorrat 1').qty; await p.check(`[data-toggle="${stock.id}"]`); await p.waitForTimeout(500); want((await saved()).pantry.find(x => x.name === 'Vorrat 1').qty === had + 1, 'Abhaken füllt den Vorrat nicht auf'); }
@@ -141,6 +144,16 @@ async function flows() {
     await p.click('[data-session] button:not([type=button])'); await p.waitForTimeout(400); want((await saved()).fitness.sessions.length === 1 && (await text()).includes('erledigt'), 'Training wird nicht gespeichert');
     await go(p, 'search'); await p.fill('#search-q', 'probe termin'); await p.waitForTimeout(500); want((await text()).includes('Probetermin'), 'Suche findet den Termin nicht');
   } catch (e) { found.add(`Ablauf: bricht ab, ${e.message.split('\n').slice(0, 2).join(' ')}`); }
+  await p.context().close();
+}
+
+// Die App bleibt über Mitternacht offen (hier Silvester): alles muss auf dem neuen Tag stehen
+async function midnight() {
+  const p = await open('light', 'calendar', new Date('2026-12-31T23:57:00+01:00')); p.where = 'Mitternacht';
+  const sel = () => p.evaluate(() => document.querySelector('.cal-day.sel')?.dataset.day);
+  if (await sel() !== '2026-12-31') found.add('Mitternacht: falscher Starttag');
+  await p.clock.fastForward('10:00'); await p.waitForTimeout(500);
+  if (await sel() !== '2027-01-01') found.add(`Mitternacht: Kalender bleibt auf ${await sel()}`);
   await p.context().close();
 }
 
@@ -214,7 +227,7 @@ async function clicks(route) {
 }
 
 const arg = process.argv.indexOf('--klick');
-if (arg < 0) await Promise.all([crawl('light'), crawl('dark'), flows()]);
+if (arg < 0) await Promise.all([crawl('light'), crawl('dark'), flows(), midnight()]);
 if (arg < 0) await devices();
 else { const list = (process.argv[arg + 1] || '').split(',').map(x => (x === 'start' ? '' : x)); await Promise.all(list.map(clicks)); }
 await browser.close(); server.close();

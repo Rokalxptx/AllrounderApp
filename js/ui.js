@@ -1,6 +1,7 @@
 import { icon } from './icons.js';
 import { $, esc } from './util.js';
 import { state, save, replaceState } from './store.js';
+import { undoTo } from './services/syncmerge.js';
 
 let toastTimer;
 // toast('Text') oder toast('Gelöscht', { action: 'Rückgängig', onAction })
@@ -20,9 +21,10 @@ export const setUndoHook = fn => { undoHook = fn; };
 export function withUndo(label, fn) {
   const snap = JSON.stringify(state);
   fn();
+  const after = JSON.stringify(state);
   save();
   toast(label, { action: 'Rückgängig', onAction: () => {
-    replaceState(JSON.parse(snap), { touch: true });
+    replaceState(undoTo(JSON.parse(snap), JSON.parse(after), JSON.parse(JSON.stringify(state))), { touch: true });
     undoHook?.();
   } });
 }
@@ -91,6 +93,8 @@ export function openSheet(title, body, { onMount, onClose } = {}) {
     else { el.style.transform = ''; wrap.style.background = ''; }
     sy = null; drag = false;
   });
+  // vom System abgebrochen (z. B. Anruf, Wischgeste vom Rand): zurück an den Platz
+  el.addEventListener('touchcancel', () => { if (drag) { el.style.transition = 'transform .2s ease-out'; el.style.transform = ''; wrap.style.background = ''; } sy = null; drag = false; });
   onMount?.(el, close);
   const first = el.querySelector('input[autofocus], textarea[autofocus]');
   if (first && matchMedia('(min-width: 700px)').matches) first.focus();
@@ -235,16 +239,19 @@ document.addEventListener('touchmove', e => {
   sw.li.classList.toggle('sw-right', sw.dx > 60);
   sw.li.classList.toggle('sw-left', sw.dx < -60);
 }, { passive: true });
-document.addEventListener('touchend', () => {
+const endSwipe = cancelled => {
   if (!sw) return;
   const { li, dx } = sw; sw = null;
   li.style.transition = 'transform .18s'; li.style.transform = '';
   setTimeout(() => { li.style.transition = ''; li.classList.remove('sw-right', 'sw-left'); }, 200);
+  if (cancelled) return;
   const [type, id] = li.dataset.swipe.split(':');
   const h = swipeHandlers[type];
   if (!h) return;
   if (dx > 80) h.right?.(id); else if (dx < -80) h.left?.(id);
-});
+};
+document.addEventListener('touchend', () => endSwipe(false));
+document.addEventListener('touchcancel', () => endSwipe(true));
 
 // Lange drücken (Touch) oder Rechtsklick auf ein Element → fn(element)
 export function longPress(root, selector, fn) {
@@ -257,6 +264,7 @@ export function longPress(root, selector, fn) {
   }, { passive: true });
   root.addEventListener('touchmove', e => { if (t && Math.hypot(e.touches[0].clientX - xy[0], e.touches[0].clientY - xy[1]) > 10) { clearTimeout(t); t = null; } }, { passive: true });
   root.addEventListener('touchend', e => { clearTimeout(t); t = null; if (fired && e.cancelable) e.preventDefault(); });
+  root.addEventListener('touchcancel', () => { clearTimeout(t); t = null; });
   root.addEventListener('click', e => { if (fired) { e.stopPropagation(); e.preventDefault(); fired = false; } }, true);
   root.addEventListener('contextmenu', e => { const it = e.target.closest(selector); if (!it || e.target.closest('input')) return; e.preventDefault(); fn(it); });
 }

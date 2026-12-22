@@ -417,8 +417,8 @@ addEventListener('online', () => { netState(); toast('Wieder online'); }); addEv
 setUndoHook(() => { applySeason(); refresh(); });
 
 // Tageswechsel: Ansicht und Saison aktualisieren
-let lastDay = new Date().getDate();
-const tick = () => { if (state.settings.mode === 'time') applyMode(); const d = new Date().getDate(); if (d !== lastDay) { lastDay = d; applySeason(); renderNav(); refreshBg(); dailySnapshot(); } };
+let lastDay = todayKey();
+const tick = () => { if (state.settings.mode === 'time') applyMode(); const d = todayKey(); if (d !== lastDay) { lastDay = d; applySeason(); renderNav(); refreshBg(); dailySnapshot(); } };
 setInterval(tick, 60_000);
 // Beim Zurückkehren in die App (iPhone pausiert Timer im Hintergrund) sofort auf neuen Tag prüfen
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(); });
@@ -459,9 +459,9 @@ updateBadge();
 const APP_VERSION = '2026.12.22g';
 const newsItem = ([ic, tone, t, d]) => `<li>${badge(ic, tone)}<div><b>${t}</b><span class="small muted">${d}</span></div></li>`;
 const WHATS_NEW = [
-  ['mic', 'violet', 'Schnelleingabe versteht mehr', '„Montagmorgen 9 Uhr“, „jeden Abend lesen“, „in 30 Minuten Wäsche“ und „Miete am 5.“ werden richtig erkannt. Beim Einkauf landet Apfelsaft bei den Getränken statt beim Obst, und Ausgaben werden besser einsortiert.'],
+  ['mic', 'violet', 'Schnelleingabe versteht mehr', '„Montagmorgen 9 Uhr“, „jeden Abend lesen“, „in 30 Minuten Wäsche“ und „Miete am 5.“ werden richtig erkannt. Beim Einkauf landet Apfelsaft bei den Getränken statt beim Obst, und die Liste merkt sich, wenn du einen Artikel selbst umsortierst. Auch Ausgaben werden besser einsortiert.'],
   ['dumbbell', 'blue', 'Training läuft weiter', 'Eingetippte Gewichte bleiben stehen, wenn du zwischendurch woanders hinwechselst oder die App neu startet. Der Fokus-Timer darf jetzt auch auf dem iPhone klingeln, solange die App offen ist.'],
-  ['heart', 'green', 'Robuster', 'Ein beschädigter oder unvollständiger Eintrag, zum Beispiel aus einem alten Backup, lässt die App nicht mehr leer. Klappt ein Bereich nicht, zeigt er einen Hinweis und der Rest läuft weiter.'],
+  ['heart', 'green', 'Robuster', 'Ein beschädigter oder unvollständiger Eintrag, zum Beispiel aus einem alten Backup, lässt die App nicht mehr leer. Klappt ein Bereich nicht, zeigt er einen Hinweis und der Rest läuft weiter. „Rückgängig“ nimmt nur noch die eine Aktion zurück und lässt stehen, was du danach eingetragen hast.'],
   ['sun', 'amber', 'Besser lesbar', 'Schrift auf farbigem Grund ist in allen Farben, hell und dunkel, kräftiger. Kleine Tasten lassen sich leichter treffen, und VoiceOver liest bei jedem Kästchen vor, wozu es gehört.'],
   ['flag', 'red', 'Aktien: Wichtig für dich', 'Oben im Überblick steht jetzt nur, was deine Werte wirklich betrifft: ungewöhnliche Kurse, Quartalszahlen, Übernahmen und andere echte Ereignisse, Kursalarme, Sparpläne und Ausschüttungen. Ist nichts los, steht das auch da. Das Börsen-Briefing entfällt dafür, Vorschläge findest du unter „Entdecken“, und automatisch erzeugte Meldungen sind aus „Für mich“ verschwunden.'],
   ['trend', 'green', 'Aktien rechnen genauer', 'Nachts und morgens zeigte „heute“ oft die Veränderung von zwei Tagen, das stimmt jetzt. Der Depot-Verlauf zeigt deine echte Rendite ab dem ersten Kauf. Der Freibetrag rechnet wie das Finanzamt: älteste Käufe zuerst, Dividenden nur für Aktien, die du schon hattest. Börsenfeiertage und Aktiensplits kennt die App jetzt auch.'],

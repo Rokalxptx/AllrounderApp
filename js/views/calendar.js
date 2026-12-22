@@ -23,7 +23,16 @@ const COLORS = { '': 'Standard', '#ef4444': 'Rot', '#f59e0b': 'Orange', '#10b981
 
 const todosOn = k => state.todos.filter(t => t.due === k);
 
+// Die App bleibt oft tagelang offen: Stand der Kalender auf „heute“, wandert er mit, sonst landet „+“ auf gestern
+let day = today();
+function followToday() {
+  const k = today(); if (k === day) return;
+  if (sel === day) { sel = k; cursor = new Date(); }
+  day = k;
+}
+
 export function render(el) {
+  followToday();
   const head = `<div class="page-head"><div><h1>Kalender</h1></div>
     <div class="row nowrap"><div class="seg">${[['month', 'Monat'], ['week', 'Woche'], ['list', 'Liste']].map(([k, l]) => `<button data-mode="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <button class="btn ghost" data-ics aria-label="Import und Export">${icon('download', 17)}</button>

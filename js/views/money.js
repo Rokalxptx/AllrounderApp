@@ -6,9 +6,11 @@ import { icon, badge } from '../icons.js';
 import { M, CATS, CYCLES, parseExpense, addExpense, eur, ymOf, ymLabel, ymShift, monthSummary, subsTotal, nextCharge, monthlyOf, frequentExpenses, monthTotals } from '../services/money.js';
 
 let tab = 'month';
-let ym = ymOf();
+let ym = ymOf(), thisYm = ym;
 
 export function render(el) {
+  // Monatswechsel bei offener App: vom alten „jetzt“ aufs neue, sonst fehlt das Eingabefeld
+  if (thisYm !== ymOf()) { if (ym === thisYm) ym = ymOf(); thisYm = ymOf(); }
   if (ym > ymOf()) ym = ymOf();
   const st = subsTotal();
   el.innerHTML = `<div class="page-head"><div><h1>Finanzen</h1><p class="sub">${tab === 'month' ? 'Ausgaben und Monatsbudget' : `${st.count} Abo${st.count === 1 ? '' : 's'} · ${eur(st.month)} im Monat`}</p></div></div>

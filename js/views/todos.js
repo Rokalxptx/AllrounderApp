@@ -118,6 +118,7 @@ function visible() {
 let limit = 80;
 export function render(el) {
   const k = today();
+  if (cat && !categories().includes(cat)) cat = ''; // letzte Aufgabe der Kategorie ist weg: nicht im leeren Filter festhängen
   let items = visible();
   if (filter === 'upcoming') items = [...items].sort((a, b) => a.due.localeCompare(b.due) || (b.priority || 0) - (a.priority || 0) || a.createdAt - b.createdAt);
   else if (filter !== 'done') items = [...items].sort((a, b) => (b.priority || 0) - (a.priority || 0) || (a.due || '9').localeCompare(b.due || '9') || a.createdAt - b.createdAt);
@@ -208,6 +209,7 @@ function bind(el) {
     lpT = setTimeout(() => { lpFired = true; todoMenu(li.dataset.swipe.slice(5)); }, 480);
   }, { passive: true });
   el.addEventListener('touchmove', e => { if (lpT && lpXY && Math.hypot(e.touches[0].clientX - lpXY[0], e.touches[0].clientY - lpXY[1]) > 10) { clearTimeout(lpT); lpT = null; } }, { passive: true });
+  el.addEventListener('touchcancel', () => { clearTimeout(lpT); lpT = null; });
   el.addEventListener('touchend', e => { clearTimeout(lpT); lpT = null; if (lpFired && e.cancelable) e.preventDefault(); });
   el.addEventListener('click', e => { if (lpFired) { e.stopPropagation(); e.preventDefault(); lpFired = false; } }, true);
   el.addEventListener('contextmenu', e => { const li = e.target.closest('[data-swipe^="todo:"]'); if (!li || e.target.closest('input')) return; e.preventDefault(); todoMenu(li.dataset.swipe.slice(5)); });
@@ -236,10 +238,10 @@ export function editTodo(todo, preset = {}) {
     { name: 'note', label: 'Notiz', type: 'textarea', value: t.note || '' },
   ], data => {
     if (!data.title) return false;
-    const old = t.subtasks || [];
+    const old = [...(t.subtasks || [])];
     data.subtasks = data.subtasks.split('\n').map(x => x.trim()).filter(Boolean).map(line => {
       const done = /^\[x\]\s*/i.test(line); const title = line.replace(/^\[x\]\s*/i, '');
-      const prev = old.find(s => s.title === title);
+      const i = old.findIndex(s => s.title === title), prev = i >= 0 ? old.splice(i, 1)[0] : null; // zwei gleiche Zeilen: jede behält ihre eigene Kennung
       return { id: prev?.id || uid(), title, done };
     });
     data.priority = Number(data.priority) || 0;

@@ -4,11 +4,16 @@ function db() {
   return dbP ||= new Promise((res, rej) => {
     const r = indexedDB.open('hub', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('kv');
-    r.onsuccess = () => res(r.result);
+    r.onsuccess = () => { r.result.onclose = () => { dbP = null; }; res(r.result); };
     r.onerror = () => { dbP = null; rej(r.error); };
   });
 }
+// Das iPhone kappt die Verbindung manchmal, während die App im Hintergrund liegt: dann einmal neu öffnen
 async function tx(mode, fn) {
+  try { return await run(mode, fn); }
+  catch (e) { if (!/InvalidState|Unknown/.test(e?.name)) throw e; dbP = null; return run(mode, fn); }
+}
+async function run(mode, fn) {
   const d = await db();
   return new Promise((res, rej) => {
     const t = d.transaction('kv', mode), q = fn(t.objectStore('kv'));

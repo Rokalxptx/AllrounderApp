@@ -26,7 +26,7 @@ const face = (m, size = 30) => {
 const dayOf = () => { const m = location.hash.match(/[?&]d=(\d{4}-\d\d-\d\d)/); return m ? m[1] : null; };
 const entry = k => J().e[k];
 const fmtLong = k => fmtDate(k, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-let viewEl = null, year = new Date().getFullYear(), q = '';
+let viewEl = null, thisYear = new Date().getFullYear(), year = thisYear, q = '';
 
 export function journalStreak() {
   let n = 0, d = new Date(); if (!entry(dkey(d))) d = addDays(d, -1);
@@ -105,6 +105,7 @@ const listItems = list => list.slice(0, 60).map(([k, e]) => `<li data-jopen="${k
 
 export function render(el) {
   viewEl = el; J();
+  if (thisYear !== new Date().getFullYear()) { if (year === thisYear) year = new Date().getFullYear(); thisYear = new Date().getFullYear(); } // Silvester bei offener App
   const d = dayOf();
   if (d) {
     el.innerHTML = `<div class="page-head"><div><button class="btn plain sm fq-back" data-jback>${icon('left', 16)} Tagebuch</button><h1>${esc(parseKey(d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' }))}</h1><p class="sub">${esc(fmtLong(d))}</p></div></div>
@@ -114,7 +115,7 @@ export function render(el) {
     const st = journalStreak();
     el.innerHTML = `<div class="page-head"><div><h1>Tagebuch</h1><p class="sub">${st ? `${icon('flame', 13)} ${st} ${st === 1 ? 'Tag' : 'Tage'} in Folge` : 'Ein Tipp auf dein Gefühl reicht schon'}</p></div></div>
       ${editorHtml(today())}${statsHtml()}${pixelsHtml()}${listHtml()}
-      <p class="small muted" style="margin:12px 2px 0">Bleibt nur auf deinem Gerät (und in deinem Backup). Stichworte änderst du mit langem Druck auf eines davon.</p>`;
+      <p class="small muted" style="margin:12px 2px 0">Bleibt auf deinen Geräten: in der App, in deinem Backup und, falls eingerichtet, verschlüsselt im Sync. Stichworte änderst du mit langem Druck auf eines davon.</p>`;
   }
   bind(el);
 }

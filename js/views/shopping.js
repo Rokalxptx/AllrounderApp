@@ -3,7 +3,7 @@ import { esc, on } from '../util.js';
 import { formSheet, toast, withUndo, tip, registerSwipe } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
-import { CATEGORIES, CAT_ICON, addItem, parseItem, splitItems, fmtQty, frequent } from '../services/shopping.js';
+import { CATEGORIES, CAT_ICON, addItem, learnCategory, parseItem, splitItems, fmtQty, frequent } from '../services/shopping.js';
 import { stockFromShopping, unstockFromShopping } from '../services/pantry.js';
 
 // Abhaken füllt passenden Vorrat auf, Zurücknehmen zieht wieder ab
@@ -100,7 +100,7 @@ function editItem(i) {
       { name: 'unit', label: 'Einheit', value: i.unit, placeholder: 'g, Stk, …' },
     ] },
     { name: 'category', label: 'Kategorie', type: 'select', value: i.category, options: Object.fromEntries(CATEGORIES.map(c => [c, c])) },
-  ], data => { Object.assign(i, data); save(); refresh(); },
+  ], data => { if (data.category !== i.category) learnCategory(data.name, data.category); Object.assign(i, data); save(); refresh(); },
   { onDelete: () => { state.shopping = state.shopping.filter(x => x !== i); save(); refresh(); } });
 }
 

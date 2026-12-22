@@ -5,11 +5,13 @@ import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { G, yearProgress, pct, pace, addGoal, bump, toggleGoal, goalYears } from '../services/goals.js';
 
-let year = new Date().getFullYear();
+let thisYear = new Date().getFullYear(), year = thisYear;
 const nowYear = () => new Date().getFullYear();
 const n = v => fmtNum(v, Number.isInteger(v) ? 0 : 1);
 
 export function render(el) {
+  const y = new Date().getFullYear();
+  if (y !== thisYear) { if (year === thisYear) year = y; thisYear = y; } // Silvester bei offener App
   const years = goalYears();
   if (!years.includes(year)) year = new Date().getFullYear();
   const all = G().filter(g => g.year === year);
