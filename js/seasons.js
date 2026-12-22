@@ -46,22 +46,22 @@ export function applySeason() {
   const root = document.documentElement;
   if (season === 'none') root.removeAttribute('data-season'); else root.dataset.season = season;
   const fx = state.settings.design?.particles !== false;
-  if (applied === season + fx) return;
-  applied = season + fx;
+  const dark = root.dataset.mode === 'dark', key = season + fx + dark; // Schnee ist auf hellem Grund bläulich, sonst sieht man ihn nicht
+  if (applied === key) return;
+  applied = key;
   const layer = document.getElementById('season-layer');
   layer.innerHTML = '';
   const parts = fx ? SEASONS[season]?.particles || [] : [];
   if (!parts.length) return;
-  const count = window.innerWidth > 900 ? 34 : 20;
+  const count = window.innerWidth > 900 ? 26 : 14;
   const frag = document.createDocumentFragment();
   for (let i = 0; i < count; i++) {
     const p = document.createElement('span');
     p.className = 'p';
     const size = 3 + Math.random() * 5;
     const col = parts[i % parts.length];
-    const dark = document.documentElement.dataset.mode === 'dark';
     const c = col === '#ffffff' && !dark ? '#b9c6dd' : col;
-    p.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;background:${c};opacity:${.25 + Math.random() * .5};animation-duration:${10 + Math.random() * 14}s;animation-delay:-${Math.random() * 20}s;--drift:${(Math.random() * 80 - 40).toFixed(0)}px`;
+    p.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;background:${c};--o:${(.25 + Math.random() * .5).toFixed(2)};opacity:var(--o);animation-duration:${7 + Math.random() * 8}s;animation-delay:-${Math.random() * 15}s;--drift:${(Math.random() * 80 - 40).toFixed(0)}px`;
     frag.appendChild(p);
   }
   layer.appendChild(frag);
@@ -72,5 +72,6 @@ export function applyMode() {
   const h = new Date().getHours(), from = state.settings.darkFrom ?? 20, to = state.settings.darkTo ?? 7;
   const night = from > to ? (h >= from || h < to) : (h >= from && h < to);
   const dark = m === 'dark' || (m === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches) || (m === 'time' && night);
-  document.documentElement.dataset.mode = dark ? 'dark' : 'light';
+  const next = dark ? 'dark' : 'light';
+  if (document.documentElement.dataset.mode !== next) { document.documentElement.dataset.mode = next; if (applied) applySeason(); }
 }

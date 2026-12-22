@@ -4,7 +4,7 @@ import { markRead, dedupeNews } from '../services/news.js';
 import { state, save } from '../store.js';
 import { esc, fmtNum, timeAgo, on, dkey, relDay, fmtDate } from '../util.js';
 import { toast, tip, longPress, actionMenu, openSheet } from '../ui.js';
-import { refresh, cameFrom, replaceRoute } from '../app.js';
+import { refresh, cameFrom, replaceRoute, refreshBg } from '../app.js';
 import { icon, badge } from '../icons.js';
 import {
   refreshStocks, getUniverse, universeNow, giants, syncGiants, fmtCap, TRILLION, privacyOn, amt, curSym, quoteCur, depot, toEur, POPULAR,
@@ -50,7 +50,7 @@ export const detailHref = sym => `#/stocks?s=${encodeURIComponent(sym)}`;
 // Universum nachladen und dann einmal neu zeichnen (Namen, Branchen, Vorschläge)
 // nachgeladene Daten (Verlauf, Termine, News, Werte-Liste) kommen oft kurz nacheinander: nur einmal neu zeichnen
 let soonT = null;
-const soonRefresh = () => { clearTimeout(soonT); soonT = setTimeout(() => { soonT = null; if (location.hash.startsWith('#/stocks')) refresh(); }, 120); };
+const soonRefresh = () => { clearTimeout(soonT); soonT = setTimeout(() => { soonT = null; refreshBg('stocks'); }, 120); };
 getUniverse().then(() => setTimeout(() => { if (location.hash.startsWith('#/stocks')) soonRefresh(); }, 0));
 
 // ---------- Formatierung ----------

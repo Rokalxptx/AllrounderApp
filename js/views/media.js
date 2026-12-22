@@ -2,7 +2,7 @@
 import { save } from '../store.js';
 import { esc, on, fmtNum } from '../util.js';
 import { toast, openSheet } from '../ui.js';
-import { refresh } from '../app.js';
+import { refresh, refreshBg as refreshWhenIdle } from '../app.js';
 import { icon } from '../icons.js';
 import {
   KINDS, M, loadDb, dbNow, byKey, genreNames, tagNames, rate, unrate, toggleList, hide, unhide, seenOf, recommend, reason, similar,
@@ -35,7 +35,7 @@ export function render(el) {
     <div class="seg full md-tabs" style="margin:12px 0 14px">${TABS.map(([t, l]) => `<button data-mtab="${t}" class="${m.tab === t ? 'on' : ''}">${l}${t === 'list' && m.list.filter(x => x[0] === k).length ? ` <span class="md-n">${m.list.filter(x => x[0] === k).length}</span>` : ''}</button>`).join('')}</div>`;
   if (!d) {
     el.innerHTML = `${head}<div class="md-grid">${'<div class="md-card skel-card"><div class="md-cover skel"></div></div>'.repeat(9)}</div>`;
-    loadDb(k).then(() => { if (viewEl === el && el.isConnected) refresh(); }).catch(() => { if (viewEl === el) el.querySelector('.md-grid').outerHTML = '<div class="card"><div class="empty">Die Liste konnte nicht geladen werden. Bitte später nochmal versuchen.</div></div>'; });
+    loadDb(k).then(() => { if (viewEl === el && el.isConnected) refreshWhenIdle('media'); }).catch(() => { if (viewEl === el) el.querySelector('.md-grid').outerHTML = '<div class="card"><div class="empty">Die Liste konnte nicht geladen werden. Bitte später nochmal versuchen.</div></div>'; });
     bind(el); return;
   }
   const body = m.tab === 'seen' ? seenHtml(k) : m.tab === 'list' ? listHtml(k) : m.tab === 'browse' ? browseHtml(k, d) : forHtml(k);

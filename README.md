@@ -34,3 +34,10 @@ Die App fordert nur `gmail.readonly` an. Der Zugangsschlüssel wird nicht gespei
 ```
 python3 -m http.server 8000
 ```
+
+## Änderungen veröffentlichen
+Die App startet auf den Geräten aus dem Speicher. Nach jeder Änderung an `js/`, `styles.css`, `index.html`, `icons/`, `img/` oder `fonts/` deshalb:
+```
+node scripts/build-sw.mjs
+```
+Das prüft alle Skripte auf Schreibfehler und vergibt eine neue Version. Ohne diesen Schritt bekommen die Geräte die Änderung nicht. `--check` prüft nur. Dateien in `data/` brauchen das nicht.
