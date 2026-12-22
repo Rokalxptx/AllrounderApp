@@ -28,7 +28,7 @@ function load() {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return defaults();
-    return deepMerge(defaults(), JSON.parse(raw));
+    return heal(deepMerge(defaults(), JSON.parse(raw)));
   } catch (e) {
     console.warn('Speicher konnte nicht gelesen werden', e);
     try { localStorage.setItem(KEY + '.defekt', localStorage.getItem(KEY)); } catch { /* */ }
@@ -37,14 +37,51 @@ function load() {
 }
 
 function deepMerge(base, over) {
-  if (Array.isArray(base) || Array.isArray(over)) return over ?? base;
+  if (Array.isArray(base)) return Array.isArray(over) ? over : base;
   if (typeof base !== 'object' || base === null) return over ?? base;
+  if (typeof over !== 'object' || Array.isArray(over)) return base;
   const out = { ...base };
   for (const k of Object.keys(over || {})) {
-    out[k] = (k in base && typeof base[k] === 'object' && base[k] !== null && !Array.isArray(base[k]))
+    out[k] = (k in base && typeof base[k] === 'object' && base[k] !== null)
       ? deepMerge(base[k], over[k]) : over[k];
   }
   return out;
+}
+
+// Felder, auf die sich die Ansichten verlassen. Sehr alte oder von Hand bearbeitete Backups haben sie nicht immer,
+// und ein einziger unvollständiger Eintrag würde sonst den ganzen Bereich leer lassen.
+const text = v => (v == null ? '' : String(v)), list = v => (Array.isArray(v) ? v.filter(x => x != null) : []), obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}), num = v => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const day = v => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : new Date().toLocaleDateString('sv-SE'));
+const SHAPES = {
+  events: { title: text, date: day, repeat: v => v || 'none' },
+  todos: { title: text },
+  shopping: { name: text, category: v => text(v) || 'Sonstiges' },
+  notes: { title: text, body: text, pinned: v => !!v, updatedAt: num },
+  habits: { name: text, log: obj, perWeek: v => Math.min(7, Math.max(1, num(v) || 7)) },
+  birthdays: { name: text, day: v => num(v) || 1, month: v => num(v) || 1 },
+  goals: { title: text, progress: num, log: list, year: v => num(v) || new Date().getFullYear() },
+  pantry: { name: text, qty: num, category: v => text(v) || 'Sonstiges' },
+  'money.expenses': { amount: num, note: text, date: day, cat: v => v || 'other' },
+  'money.subs': { name: text, amount: num, cycle: v => v || 'monthly', start: day },
+  'study.subjects': { name: text },
+  'study.links': { name: text, url: text },
+  'fitness.workouts': { name: text, exercises: list },
+  'fitness.sessions': { name: text, date: day, weights: obj },
+  'fitness.body': { date: day },
+  'meals.custom': { name: text, type: v => v || 'lunch', ingredients: list, steps: list, protein: num, kcal: num, carbs: num, fat: num, time: num },
+};
+export function heal(st) {
+  for (const k of ['journal', 'games', 'focus', 'shopHistory']) if (k in st && obj(st[k]) !== st[k]) delete st[k];
+  for (const [path, shape] of Object.entries(SHAPES)) {
+    const keys = path.split('.'), last = keys.pop(), box = keys.reduce((o, k) => o?.[k], st);
+    if (!Array.isArray(box?.[last])) continue;
+    if (box[last].some(x => !x || typeof x !== 'object')) box[last] = box[last].filter(x => x && typeof x === 'object');
+    for (const x of box[last]) {
+      if (x.id == null) x.id = uid();
+      for (const k in shape) { const v = shape[k](x[k]); if (!Array.isArray(v) ? v !== x[k] : v.length !== x[k]?.length) x[k] = v; }
+    }
+  }
+  return st;
 }
 
 export const state = load();
@@ -125,7 +162,7 @@ export function importData(json) {
   if (typeof data !== 'object' || !data || Array.isArray(data)) throw new Error('Ungültige Datei');
   // Muss nach einem Backup dieser App aussehen
   if (!['todos', 'events', 'settings', 'notes', 'shopping', 'stocks'].some(k => k in data)) throw new Error('Das ist kein Backup dieser App');
-  patchInto(state, deepMerge(defaults(), data));
+  patchInto(state, heal(deepMerge(defaults(), data)));
   save();
 }
 
@@ -136,7 +173,7 @@ export function resetAll() {
 
 // Ersetzt den kompletten Zustand (z. B. nach Sync oder Rückgängig)
 export function replaceState(data, opts = { touch: false }) {
-  patchInto(state, deepMerge(defaults(), data));
+  patchInto(state, heal(deepMerge(defaults(), data)));
   save(opts);
 }
 
@@ -147,7 +184,7 @@ if (typeof addEventListener === 'function') addEventListener('storage', e => {
   if (e.key !== KEY || !e.newValue || dirty) return;
   try {
     const data = JSON.parse(e.newValue), quotes = state.stocks.quotes;
-    patchInto(state, deepMerge(defaults(), { ...data, stocks: { ...data.stocks, quotes: { ...data.stocks?.quotes, ...quotes } } }));
+    patchInto(state, heal(deepMerge(defaults(), { ...data, stocks: { ...data.stocks, quotes: { ...data.stocks?.quotes, ...quotes } } })));
     onOther?.();
   } catch { /* unvollständig gespeichert: beim nächsten Mal */ }
 });

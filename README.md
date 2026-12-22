@@ -49,7 +49,7 @@ Prüft Wiederholungen, Texteingabe, Beträge, Einkauf, Essensplan, Abos, Aktien,
 node scripts/browser-test.mjs
 node scripts/browser-test.mjs --klick todos,notes
 ```
-Öffnet die App mit erfundenen Daten in Chromium (braucht Playwright). Die erste Zeile prüft alle Bereiche in hell und dunkel auf Abstürze, seitlichen Überlauf, Tasten ohne Namen und zu blasse Schrift. Mit `--klick` wird in den genannten Bereichen jede Art von Taste einmal angetippt.
+Öffnet die App mit erfundenen Daten in Chromium (braucht Playwright). Die erste Zeile spielt typische Abläufe durch (auch Sync zwischen zwei Geräten, Sicherungen und Start ohne Netz) und prüft alle Bereiche in hell und dunkel auf Abstürze, seitlichen Überlauf, Tasten ohne Namen und zu blasse Schrift. Mit `--klick` wird in den genannten Bereichen jede Art von Taste einmal angetippt.
 
 ## Änderungen veröffentlichen
 Die App startet auf den Geräten aus dem Speicher. Nach jeder Änderung an `js/`, `styles.css`, `index.html`, `icons/`, `img/` oder `fonts/` deshalb:

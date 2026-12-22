@@ -122,7 +122,14 @@ function renderNav() {
 
 // Unterseiten (aus „Mehr“) bekommen auf dem Handy einen Zurück-Knopf
 function renderView() {
-  current.mod.render(view);
+  try { current.mod.render(view); }
+  catch (e) {
+    // Ein Fehler in einem Bereich darf nicht die ganze App leer lassen
+    setTimeout(() => { throw e; });
+    view.innerHTML = `<div class="page-head"><div><h1>${esc(current.label)}</h1></div></div><section class="card empty empty-cta" role="alert">Dieser Bereich lässt sich gerade nicht anzeigen. Deine Daten sind noch da.
+      <button class="btn sm" data-reload>Neu laden</button>${routeName() === 'settings' ? '' : '<a class="btn ghost sm" href="#/settings">Früheren Stand holen</a>'}</section>`;
+    view.querySelector('[data-reload]').onclick = () => location.reload();
+  }
   const name = routeName();
   if (!isTab(name) && name !== 'more' && !location.hash.includes('?') && matchMedia('(max-width: 899px)').matches) {
     view.insertAdjacentHTML('afterbegin', `<a class="back" href="#/more">${icon('left', 20)} Mehr</a>`);
@@ -443,6 +450,7 @@ const APP_VERSION = '2026.12.22g';
 const newsItem = ([ic, tone, t, d]) => `<li>${badge(ic, tone)}<div><b>${t}</b><span class="small muted">${d}</span></div></li>`;
 const WHATS_NEW = [
   ['mic', 'violet', 'Schnelleingabe versteht mehr', '„Montagmorgen 9 Uhr“, „jeden Abend lesen“, „in 30 Minuten Wäsche“ und „Miete am 5.“ werden richtig erkannt. Beim Einkauf landet Apfelsaft bei den Getränken statt beim Obst, und Ausgaben werden besser einsortiert.'],
+  ['shield', 'green', 'Robuster', 'Ein beschädigter oder unvollständiger Eintrag, zum Beispiel aus einem alten Backup, lässt die App nicht mehr leer. Klappt ein Bereich nicht, zeigt er einen Hinweis und der Rest läuft weiter.'],
   ['sun', 'amber', 'Besser lesbar', 'Schrift auf farbigem Grund ist in allen Farben, hell und dunkel, kräftiger. Kleine Tasten lassen sich leichter treffen, und VoiceOver liest bei jedem Kästchen vor, wozu es gehört.'],
   ['flag', 'red', 'Aktien: Wichtig für dich', 'Oben im Überblick steht jetzt nur, was deine Werte wirklich betrifft: ungewöhnliche Kurse, Quartalszahlen, Übernahmen und andere echte Ereignisse, Kursalarme, Sparpläne und Ausschüttungen. Ist nichts los, steht das auch da. Das Börsen-Briefing entfällt dafür, Vorschläge findest du unter „Entdecken“, und automatisch erzeugte Meldungen sind aus „Für mich“ verschwunden.'],
   ['trend', 'green', 'Aktien rechnen genauer', 'Nachts und morgens zeigte „heute“ oft die Veränderung von zwei Tagen, das stimmt jetzt. Der Depot-Verlauf zeigt deine echte Rendite ab dem ersten Kauf. Der Freibetrag rechnet wie das Finanzamt: älteste Käufe zuerst, Dividenden nur für Aktien, die du schon hattest. Börsenfeiertage und Aktiensplits kennt die App jetzt auch.'],

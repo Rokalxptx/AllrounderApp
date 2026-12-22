@@ -1,6 +1,7 @@
 // Öffnet die App im Browser mit erfundenen Daten und sucht Fehler, die reine Rechentests nicht sehen.
 //   node scripts/browser-test.mjs                     alle Bereiche, hell und dunkel: Abstürze, „undefined“/„NaN“, seitlicher Überlauf, Tasten ohne Namen, zu blasse Schrift
 //   node scripts/browser-test.mjs --klick todos,notes in diesen Bereichen zusätzlich jede Art von Taste einmal antippen
+// Dazu frei kombinierbar: --leer (ganz neue App) --alt (Einträge haben nur Name und Datum, wie aus einer sehr alten Version) --zeit 2028-02-29T23:50 --breite 320 --schrift xl
 // Braucht Playwright (npm i -g playwright). Es gehen keine Anfragen nach außen.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -15,7 +16,9 @@ let chromium;
 try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(join(execSync('npm root -g').toString().trim(), 'playwright'))); }
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+let offline = false; // der Service Worker umgeht setOffline teilweise: dann antwortet auch der Server nicht mehr
 const server = createServer(async (req, res) => {
+  if (offline) return req.socket.destroy();
   const p = normalize(decodeURIComponent(req.url.split('?')[0])).replace(/^(\.\.[/\\])+/, '');
   try { const b = await readFile(join(ROOT, p === '/' ? 'index.html' : p)); res.writeHead(200, { 'Content-Type': TYPES[extname(p === '/' ? '.html' : p)] || 'text/html' }); res.end(b); }
   catch { res.writeHead(404); res.end(); }
@@ -23,31 +26,40 @@ const server = createServer(async (req, res) => {
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const URL0 = `http://127.0.0.1:${server.address().port}/`;
 
+const opt = n => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? null : process.argv[i + 1] || ''; };
+const EMPTY = process.argv.includes('--leer'), OLD = process.argv.includes('--alt'), WIDTH = Number(opt('breite')) || 390, TIME = opt('zeit');
+const NOW = TIME ? new Date(TIME).getTime() : Date.now();
 const app = readFileSync(join(ROOT, 'js/app.js'), 'utf8');
 const VERSION = app.match(/APP_VERSION = '([^']+)'/)[1];
 const ROUTES = [...app.match(/const ROUTES = \{([\s\S]*?)\n\};/)[1].matchAll(/^\s+(?:'(\w*)'|(\w+)): \{ mod/gm)].map(m => m[1] ?? m[2]);
 
+// Alles weglassen, was ältere Versionen der App noch nicht gespeichert haben
+const strip = d => { for (const [k, v] of Object.entries(d)) for (const list of k === 'settings' ? [] : Array.isArray(v) ? [v] : Object.values(v).filter(Array.isArray)) list.forEach((x, i) => { if (x && typeof x === 'object') list[i] = Object.fromEntries(Object.entries(x).filter(([f]) => ['id', 'title', 'name', 'date', 'day', 'month', 'amount', 'qty'].includes(f))); }); return d; };
 function sample(mode) {
-  const day = n => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const settings = { mode, design: { motion: false, textSize: opt('schrift') || 'm' }, onboarded: true, seenVersion: VERSION, name: 'Test' };
+  if (EMPTY) return { settings };
+  const day = n => { const d = new Date(NOW + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   let i = 0; const id = () => `t${++i}`, many = (n, f) => Array.from({ length: n }, (_, k) => ({ id: id(), ...f(k) }));
   const LONG = 'mit einem wirklich langen Namen, der auf dem Handy umbrechen muss';
   const hold = (qty, price, date) => ({ qty, price, lots: [{ id: id(), qty, price, date }] });
   return {
     events: many(40, k => ({ title: `Termin ${k} ${k % 5 ? '' : LONG}`, date: day(k * 3 - 30), time: k % 3 ? `${String(8 + k % 12).padStart(2, '0')}:15` : '', endTime: '', allDay: k % 3 === 0, repeat: k % 9 ? 'none' : 'weekly', remind: '', color: '', note: '', place: k % 4 ? '' : 'Hauptstraße 1' })),
-    todos: many(45, k => ({ title: `Aufgabe ${k} ${k % 5 ? '' : LONG}`, done: k % 4 === 0, doneAt: k % 4 ? null : Date.now() - k * 36e5, due: k % 3 ? day(k % 20 - 8) : null, priority: k % 4, category: ['Uni', 'Haushalt', ''][k % 3], repeat: k % 11 ? 'none' : 'weekly', subtasks: k % 6 ? [] : [{ id: id(), title: 'Teil', done: false }], createdAt: Date.now() - k * 36e5 })),
+    todos: many(45, k => ({ title: `Aufgabe ${k} ${k % 5 ? '' : LONG}`, done: k % 4 === 0, doneAt: k % 4 ? null : NOW - k * 36e5, due: k % 3 ? day(k % 20 - 8) : null, priority: k % 4, category: ['Uni', 'Haushalt', ''][k % 3], repeat: k % 11 ? 'none' : 'weekly', subtasks: k % 6 ? [] : [{ id: id(), title: 'Teil', done: false }], createdAt: NOW - k * 36e5 })),
     shopping: many(14, k => ({ name: ['Milch', 'Brot', 'Äpfel', 'Reis'][k % 4] + k, qty: k % 3 ? k : null, unit: k % 2 ? 'kg' : '', category: ['Milchprodukte', 'Vorrat', 'Unbekannt'][k % 3], done: k % 4 === 0 })),
-    notes: many(8, k => ({ title: `Notiz ${k}`, body: k % 2 ? '- [ ] eins\n- [x] zwei' : 'Text '.repeat(60), pinned: k === 0, updatedAt: Date.now() - k * 864e5 })),
+    notes: many(8, k => ({ title: `Notiz ${k}`, body: k % 2 ? '- [ ] eins\n- [x] zwei' : 'Text '.repeat(60), pinned: k === 0, updatedAt: NOW - k * 864e5 })),
     habits: many(3, k => ({ name: `Gewohnheit ${k}`, icon: 'target', perWeek: k ? 7 : 3, log: Object.fromEntries(Array.from({ length: 40 }, (_, d) => [day(-d), true]).filter((_, d) => d % 4)) })),
     money: { budget: 600, expenses: many(60, k => ({ amount: 3 + k * 1.37, note: `Einkauf ${k % 8}`, cat: ['food', 'fun', 'home', 'other'][k % 4], date: day(-k * 2) })), subs: many(2, k => ({ name: `Abo ${k}`, amount: 9.99, cycle: k ? 'yearly' : 'monthly', start: day(-400) })) },
     birthdays: many(6, k => ({ name: `Person ${k}`, day: 1 + k * 4, month: 1 + k * 2, year: k % 2 ? 1990 : null, note: '' })),
-    goals: many(3, k => ({ title: `Ziel ${k}`, year: new Date().getFullYear(), kind: k ? 'count' : 'check', target: k ? 10 : null, unit: 'Bücher', progress: k * 3, done: false, log: [] })),
+    goals: many(3, k => ({ title: `Ziel ${k}`, year: new Date(NOW).getFullYear(), kind: k ? 'count' : 'check', target: k ? 10 : null, unit: 'Bücher', progress: k * 3, done: false, log: [] })),
     pantry: many(6, k => ({ name: `Vorrat ${k}`, qty: k % 3, min: 1, unit: '', category: 'Vorrat', expiry: k % 2 ? day(k) : '' })),
     study: { links: [], subjects: [{ id: id(), name: 'Mathe', examDate: day(12), examTime: '09:00', room: 'A1', ects: 5 }, { id: id(), name: 'Recht', examDate: day(-30), ects: 5, grade: 1.7 }], log: {} },
     journal: { e: Object.fromEntries(Array.from({ length: 12 }, (_, k) => [day(-k), { m: 1 + k % 5, t: ['Sport'], x: k % 2 ? 'Ein guter Tag' : '' }])) },
     stocks: { watchlist: ['AAPL', 'MSFT', 'SAP.DE', 'EUNL.DE'], holdings: { AAPL: hold(5, 250, day(-200)), 'EUNL.DE': hold(20, 95, day(-300)) } },
-    settings: { mode, design: { motion: false }, onboarded: true, seenVersion: VERSION, name: 'Test' },
+    settings,
   };
 }
+
+const data = mode => (OLD ? strip : x => x)(sample(mode));
 
 // Läuft in der Seite: was stimmt hier nicht?
 function inspect(contrast) {
@@ -83,9 +95,10 @@ function inspect(contrast) {
 const found = new Set();
 const browser = await chromium.launch();
 async function open(mode, route = '') {
-  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'de-DE', timezoneId: 'Europe/Berlin', isMobile: true, hasTouch: true });
+  const c = await browser.newContext({ viewport: { width: WIDTH, height: 844 }, locale: 'de-DE', timezoneId: 'Europe/Berlin', isMobile: WIDTH < 700, hasTouch: WIDTH < 700 });
+  if (TIME) await c.clock.install({ time: NOW });
   await c.route(u => !u.href.startsWith(URL0), r => r.abort());
-  await c.addInitScript(s => { if (location.protocol === 'about:') return; window.open = () => null; navigator.share = async () => {}; if (!localStorage.getItem('hub.v1')) localStorage.setItem('hub.v1', s); }, JSON.stringify(sample(mode)));
+  await c.addInitScript(s => { if (location.protocol === 'about:') return; window.open = () => null; navigator.share = async () => {}; if (!localStorage.getItem('hub.v1')) localStorage.setItem('hub.v1', s); }, JSON.stringify(data(mode)));
   const p = await c.newPage(); p.where = `${mode} ${route || 'start'}`;
   p.on('pageerror', e => found.add(`${p.where}: ABSTURZ ${e.stack.split('\n').slice(0, 2).join(' ')}`));
   p.on('dialog', d => { found.add(`${p.where}: Browser-Dialog „${d.message()}“`); d.dismiss(); });
@@ -100,6 +113,73 @@ async function crawl(mode) {
   await p.context().close();
 }
 
+// Typische Handgriffe von Anfang bis Ende: eingeben, abhaken, neu laden, noch da?
+async function flows() {
+  const p = await open('light', 'todos'); p.where = 'Ablauf'; p.setDefaultTimeout(5000);
+  const want = (ok, what) => { if (!ok) found.add(`Ablauf: ${what}`); };
+  const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('hub.v1')));
+  const type = async (sel, text) => { await p.fill(sel, text); await p.press(sel, 'Enter'); await p.waitForTimeout(400); };
+  const text = () => p.evaluate(() => document.querySelector('#view').innerText);
+  try {
+    await type('#todo-quick', 'Probe jeden Tag !!!'); want((await text()).includes('Probe'), 'neue Aufgabe erscheint nicht');
+    let t = (await saved()).todos.find(x => x.title === 'Probe'); want(t?.priority === 3 && t.repeat === 'daily', 'Aufgabe falsch gespeichert');
+    await p.check(`[data-toggle="${t.id}"]`); await p.waitForTimeout(500);
+    let all = (await saved()).todos.filter(x => x.title === 'Probe'); want(all.length === 2 && all.filter(x => !x.done).length === 1, 'wiederholte Aufgabe legt nicht genau eine neue an');
+    await p.click('#toast button'); await p.waitForTimeout(500); all = (await saved()).todos.filter(x => x.title === 'Probe'); want(all.length === 1 && !all[0].done, '„Rückgängig“ nach dem Abhaken');
+    await go(p, 'shopping'); await type('#shop-quick', '1,5 l Apfelsaft, Vorrat 1'); let s = await saved(); const juice = s.shopping.find(x => x.name === 'Apfelsaft'), stock = s.shopping.find(x => x.name === 'Vorrat 1');
+    want(juice?.qty === 1.5 && juice.unit === 'l' && juice.category === 'Getränke', 'Einkauf falsch gelesen');
+    if (!EMPTY) { const had = s.pantry.find(x => x.name === 'Vorrat 1').qty; await p.check(`[data-toggle="${stock.id}"]`); await p.waitForTimeout(500); want((await saved()).pantry.find(x => x.name === 'Vorrat 1').qty === had + 1, 'Abhaken füllt den Vorrat nicht auf'); }
+    await go(p, 'money'); await type('#exp-quick', '12,50 Döner'); s = await saved(); want(s.money.expenses.some(x => x.amount === 12.5 && x.cat === 'eat'), 'Ausgabe falsch gespeichert');
+    await go(p, 'calendar'); await type('#ev-quick', 'Probetermin morgen 15 Uhr'); s = await saved(); want(s.events.some(x => x.title === 'Probetermin' && x.time === '15:00'), 'Termin falsch gespeichert');
+    await go(p, 'journal'); await p.click('[data-jm="4"]'); await p.fill('[data-jx]', 'Probetext'); await go(p, 'notes'); // sofort wegwechseln: darf nichts verlieren
+    await p.click('[data-new]'); await p.fill('.sheet [name=title]', 'Probenotiz'); await p.click('.sheet [type=submit]'); await p.waitForTimeout(400);
+    await p.reload(); await p.waitForSelector('#view h1'); await p.waitForTimeout(400); want((await text()).includes('Probenotiz'), 'Notiz ist nach dem Neuladen weg');
+    want(Object.values((await saved()).journal.e).some(e => e.x === 'Probetext' && e.m === 4), 'Tagebuch verliert Text beim Wegwechseln');
+    await go(p, 'search'); await p.fill('#search-q', 'probe termin'); await p.waitForTimeout(500); want((await text()).includes('Probetermin'), 'Suche findet den Termin nicht');
+  } catch (e) { found.add(`Ablauf: bricht ab, ${e.message.split('\n').slice(0, 2).join(' ')}`); }
+  await p.context().close();
+}
+
+// Zwei Geräte über einen nachgebauten Sync-Speicher, Sicherung zurückholen, Backup hin und zurück, ohne Netz starten
+async function devices() {
+  const want = (ok, what) => { if (!ok) found.add(`Geräte: ${what}`); };
+  let gist = null, writes = 0;
+  const mock = async p => p.context().route('https://api.github.com/**', async r => {
+    const req = r.request(), json = b => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, contentType: 'application/json', body: JSON.stringify(b) });
+    if (req.method() === 'OPTIONS') return json({});
+    if (req.method() === 'GET') return json(new URL(req.url()).pathname === '/gists' ? (gist ? [gist] : []) : gist);
+    writes++; gist = { id: 'g1', description: 'Hub Sync (verschlüsselt)', files: JSON.parse(req.postData()).files }; return json(gist);
+  });
+  const call = (p, f, ...a) => p.evaluate(async ([f, a]) => { const s = await import('/js/services/sync.js'); await s[f](...a); await new Promise(r => setTimeout(r, 200)); return s.syncStatus(); }, [f, a]);
+  const edit = (p, code) => p.evaluate(async c => { const { state, save } = await import('/js/store.js'); new Function('s', c)(state); save(); }, code);
+  const get = (p, code) => p.evaluate(async c => { const { state } = await import('/js/store.js'); return new Function('s', `return ${c}`)(state); }, code);
+  try {
+    const a = await open('light'), b = await open('light', 'todos'); a.where = 'Gerät A'; b.where = 'Gerät B'; await mock(a); await mock(b);
+    await edit(a, "s.todos.push({id:'nurA',title:'Nur auf A',done:false})"); await edit(b, "s.notes.push({id:'nurB',title:'Nur auf B',body:'',updatedAt:1})");
+    await call(a, 'setup', 'ghp_test', 'geheim'); want(gist && !JSON.stringify(gist).includes('Nur auf A'), 'Daten liegen unverschlüsselt im Speicher');
+    await call(b, 'setup', 'ghp_test', 'geheim'); await call(a, 'syncNow');
+    want(await get(b, "s.todos.some(t=>t.id==='nurA')") && await get(a, "s.notes.some(t=>t.id==='nurB')"), 'Einträge kommen nicht auf beiden Geräten an');
+    want((await b.evaluate(() => document.querySelector('#view').innerText)).includes('Nur auf A'), 'offene Seite zeigt den neuen Eintrag nicht');
+    await edit(a, "s.todos=s.todos.filter(t=>t.id!=='nurA')"); await edit(b, "s.notes.find(t=>t.id==='nurB').title='Neu'"); await call(b, 'syncNow'); await call(a, 'syncNow'); await call(b, 'syncNow');
+    want(!await get(b, "s.todos.some(t=>t.id==='nurA')"), 'Gelöschtes kommt wieder'); want(await get(a, "s.notes.find(t=>t.id==='nurB').title") === 'Neu', 'Änderung kommt nicht an');
+    const w = writes; await call(a, 'syncNow'); await call(b, 'syncNow'); want(writes === w, 'schreibt, obwohl sich nichts geändert hat');
+    const bad = await a.evaluate(async () => { const s = await import('/js/services/sync.js'); const c = JSON.parse(localStorage.getItem('hub.sync')); localStorage.setItem('hub.sync', JSON.stringify({ ...c, pass: 'falsch' })); await s.syncNow(); return s.syncStatus(); });
+    want(bad.state === 'error' && /Passwort/.test(bad.error), 'falsches Passwort wird nicht gemeldet');
+    // Sicherung: heutigen Stand merken, alles löschen, zurückholen
+    const back = await b.evaluate(async () => { const { state, resetAll, exportData, importData } = await import('/js/store.js'), n = await import('/js/services/snapshots.js');
+      await n.takeSnapshot('Test'); const before = state.todos.length, file = exportData(); resetAll(); const empty = state.todos.length; const [s] = await n.listSnapshots(); await n.restoreSnapshot(s.key); const snap = state.todos.length; resetAll(); importData(file); return [before, empty, snap, state.todos.length]; });
+    want(back[1] === 0 && back[2] === back[0] && back[3] === back[0], `Sicherung oder Backup unvollständig (${back})`);
+    await a.context().close(); await b.context().close();
+    // Ohne Netz: einmal mit Service Worker laden, dann offline neu starten
+    const o = await open('light'); o.where = 'Offline';
+    await o.evaluate(async () => { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; for (let i = 0; i < 100 && !navigator.serviceWorker.controller; i++) await new Promise(r => setTimeout(r, 100)); });
+    await o.context().setOffline(true); offline = true;
+    await o.reload(); await o.waitForSelector('#view h1', { timeout: 8000 });
+    for (const k of ROUTES) { await go(o, k); if (!await o.$('#view h1')) found.add(`Offline: ${k} bleibt leer`); }
+    await o.context().close(); offline = false;
+  } catch (e) { found.add(`Geräte: bricht ab, ${e.message.split('\n').slice(0, 2).join(' ')}`); }
+}
+
 // Jede Art von Taste einmal antippen. Was erst nach einem anderen Tipp erscheint, wird über denselben Weg wieder erreicht
 const CLICK = () => { // Hilfen in der Seite
   const all = () => [...document.querySelectorAll('.sheet-backdrop button, .sheet-backdrop summary')].concat(document.querySelector('.sheet-backdrop') ? [] : [...document.querySelectorAll('#view button, #view a[href^="#"], #view [role=button], #view [role=link], #view summary, #view input[type=checkbox], #view [data-edit], #view [data-ev], #view [data-open], #view [data-recipe]')]).filter(e => e.getClientRects().length && !e.disabled);
@@ -108,7 +188,7 @@ const CLICK = () => { // Hilfen in der Seite
   window.__tap = k => { const e = all().find(x => key(x) === k); if (!e) return false; e.click(); return true; };
 };
 async function clicks(route) {
-  const p = await open('light', route), fresh = JSON.stringify(sample('light')); await p.evaluate(CLICK);
+  const p = await open('light', route), fresh = JSON.stringify(data('light')); await p.evaluate(CLICK);
   const reset = async () => { await p.evaluate(async ([r, s]) => { document.querySelectorAll('.sheet-backdrop').forEach(x => x.click()); const m = await import('/js/store.js'); m.replaceState(JSON.parse(s)); location.hash = '#/more'; await new Promise(f => setTimeout(f, 40)); location.hash = `#/${r}`; }, [route, fresh]); await p.waitForTimeout(110); };
   const seen = new Set(), queue = [], add = (keys, path) => { for (const k of keys) if (!seen.has(k) && path.length < 3) { seen.add(k); queue.push([...path, k]); } };
   add(await p.evaluate(() => window.__keys()), []);
@@ -130,8 +210,9 @@ async function clicks(route) {
 }
 
 const arg = process.argv.indexOf('--klick');
-if (arg < 0) await Promise.all([crawl('light'), crawl('dark')]);
+if (arg < 0) await Promise.all([crawl('light'), crawl('dark'), flows()]);
+if (arg < 0) await devices();
 else { const list = (process.argv[arg + 1] || '').split(',').map(x => (x === 'start' ? '' : x)); await Promise.all(list.map(clicks)); }
 await browser.close(); server.close();
-console.log(found.size ? [...found].sort().slice(0, 60).join('\n') + (found.size > 60 ? `\n… und ${found.size - 60} weitere` : '') : `Alles in Ordnung (${arg < 0 ? `${ROUTES.length} Bereiche, hell und dunkel` : 'Klicktest'})`);
+console.log(found.size ? [...found].sort().slice(0, 60).join('\n') + (found.size > 60 ? `\n… und ${found.size - 60} weitere` : '') : `Alles in Ordnung (${arg < 0 ? `${ROUTES.length} Bereiche, hell und dunkel, dazu typische Abläufe, Sync, Sicherung und Offline-Start` : 'Klicktest'})`);
 process.exit(found.size ? 1 : 0);

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const mem = new Map();
 globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
-const { state } = await import('../../js/store.js');
+const { state, importData, heal } = await import('../../js/store.js');
 const { dkey, addDays } = await import('../../js/util.js');
 const { parseNatural } = await import('../../js/services/natural.js');
 const { guessCategory, addItem, frequent } = await import('../../js/services/shopping.js');
@@ -91,4 +91,25 @@ test('Geburtstage, Feiertage, Ziele, Noten', () => {
   const h = holidaysOf(2027, 'SN'); assert.equal(h['2027-03-26'].name, 'Karfreitag'); assert.equal(h['2027-11-17'].name, 'Buß- und Bettag');
   const g = { kind: 'count', target: 2, progress: 1.5, log: [] }; assert.equal(bump(g, 0.5), true); assert.equal(bump(g, -1), false); assert.deepEqual([g.progress, g.done, g.doneAt], [1, false, null]);
   state.study.subjects = [{ id: 'a', grade: 1, ects: 10 }, { id: 'b', grade: 5, ects: 5 }, { id: 'c', grade: null, ects: 5 }]; const a = average(); assert.deepEqual([a.n, a.ects, Math.round(a.avg * 100)], [2, 10, 233]);
+});
+
+test('Beschädigte und sehr alte Daten werden ergänzt statt die App leer zu lassen', () => {
+  const before = JSON.stringify(state);
+  importData(JSON.stringify({
+    todos: 'kaputt', events: null, money: { expenses: {}, subs: [null, { name: 'Handy', amount: '9.99' }] }, water: [], settings: { name: 'Test' },
+    pantry: [{ id: 'p1', name: 'Reis' }], notes: [{ title: 'Alt' }, 5], habits: [{ id: 'h', name: 'Lesen' }],
+  }));
+  assert.deepEqual(state.todos, []); assert.deepEqual(state.events, []); assert.deepEqual(state.money.expenses, []);
+  assert.equal(state.money.subs.length, 1); assert.equal(state.money.subs[0].amount, 9.99); assert.equal(state.money.subs[0].cycle, 'monthly');
+  assert.equal(state.water.goal, 8);
+  assert.equal(state.pantry[0].min, undefined, 'kein Mindestbestand bleibt kein Mindestbestand');
+  assert.equal(state.notes.length, 1); assert.ok(state.notes[0].id); assert.equal(state.notes[0].body, '');
+  assert.deepEqual(state.habits[0].log, {});
+  assert.throws(() => importData('[]')); assert.throws(() => importData('{"foo":1}'));
+  const good = {
+    events: [{ id: 'e', title: 'Arzt', date: '2026-01-02', repeat: 'none' }], shopping: [], habits: [{ id: 'h', name: 'Lesen', log: { '2026-01-02': true }, perWeek: 3 }],
+    todos: [{ id: 't', title: 'Müll', done: false }], money: { expenses: [{ id: 'x', amount: 4.5, note: 'Döner', cat: 'eat', date: '2026-01-02' }], subs: [] },
+  };
+  assert.deepEqual(heal(structuredClone(good)), good, 'vollständige Daten bleiben unverändert');
+  importData(before);
 });
