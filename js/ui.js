@@ -116,6 +116,7 @@ export function formSheet(title, fields, onSubmit, opts = {}) {
       const form = formEl = el.querySelector('form');
       start = JSON.stringify(formValues(form));
       if (draft) [...form.elements].forEach((e, i) => { if (e.type === 'checkbox' || e.type === 'radio') e.checked = draft[i]; else if (e.type !== 'submit' && e.type !== 'button') e.value = draft[i]; });
+      paintWhen(form); form.addEventListener('change', () => paintWhen(form));
       form.addEventListener('submit', e => {
         e.preventDefault();
         const data = {};
@@ -138,7 +139,12 @@ export function formSheet(title, fields, onSubmit, opts = {}) {
 }
 
 
+// when: { field: Name, not | is: Wert } zeigt ein Feld nur, wenn das andere Feld passt
+const whenOk = (form, box) => { const i = form.elements[box.dataset.when], v = i?.type === 'checkbox' ? String(i.checked) : i?.value; return 'not' in box.dataset ? v !== box.dataset.not : v === box.dataset.is; };
+const paintWhen = form => form.querySelectorAll('[data-when]').forEach(b => { b.hidden = !whenOk(form, b); });
+
 function fieldHtml(f) {
+  if (f.when) return `<div data-when="${f.when.field}" ${'not' in f.when ? `data-not="${esc(f.when.not)}"` : `data-is="${esc(f.when.is)}"`}>${fieldHtml({ ...f, when: null })}</div>`;
   const v = f.value ?? '';
   const label = `<span>${esc(f.label)}</span>`;
   if (f.type === 'select') {

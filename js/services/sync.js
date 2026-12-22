@@ -59,21 +59,25 @@ async function readRemote() {
   const box = JSON.parse(content);
   if (!box.data) return null;
   const data = await decrypt(box, cfg().pass).catch(() => { throw new Error('Falsches Sync-Passwort'); });
-  return { updated: box.updated || 0, data: shared(data) };
+  return { updated: box.updated || 0, seen: box.seen || [], data: shared(data) };
 }
 
-async function writeRemote(data, updated) {
+async function writeRemote(data, updated, seen) {
   const c = cfg();
-  const body = { files: { [FILE]: { content: JSON.stringify({ v: 2, updated, ...(await encrypt(data, c.pass)) }) } } };
+  const body = { files: { [FILE]: { content: JSON.stringify({ v: 2, updated, seen, ...(await encrypt(data, c.pass)) }) } } };
   await gh(`/gists/${c.gistId}`, { method: 'PATCH', body: JSON.stringify(body) });
 }
 
 // Abgleich: beide Stände zusammenführen statt den älteren zu überschreiben.
-// BASE ist der letzte gemeinsame Stand, daran ist zu erkennen, welche Seite was geändert oder gelöscht hat.
-const BASE = 'sync:base';
+// Ein gemeinsamer früherer Stand zeigt, welche Seite was geändert oder gelöscht hat. Schreiben zwei Geräte fast
+// gleichzeitig, überschreibt eins das andere, ohne dessen Stand zu kennen. Deshalb trägt jeder Stand die Kennungen
+// seiner Vorgänger (seen), und verglichen wird mit dem neuesten Stand, den auch die andere Seite kannte.
+const BASE = 'sync:bases', KEEP = 4;
+const newRev = () => crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(12)), x => x.toString(16)).join('');
 async function exchange({ join = false } = {}) {
   const remote = await readRemote();
-  const base = join ? undefined : await idbGet(BASE).catch(() => undefined);
+  const bases = join ? [] : (await idbGet(BASE).catch(() => null)) || [];
+  const base = bases.find(b => remote?.seen.includes(b.rev))?.data;
   if (join && remote) await takeSnapshot('Vor dem Verbinden');
   const mine = shared(state), at = state._updated || Date.now(); // ab hier ohne Pause bis zum Übernehmen
   let next = mine;
@@ -89,8 +93,12 @@ async function exchange({ join = false } = {}) {
       onRemoteApplied?.();
     }
   }
-  if (!remote || !same(next, remote.data)) await writeRemote(next, state._updated || at);
-  await idbSet(BASE, next).catch(() => {});
+  let rev = remote?.seen[0];
+  if (!remote || !rev || !same(next, remote.data)) {
+    rev = newRev();
+    await writeRemote(next, state._updated || at, [rev, ...(remote?.seen || [])].slice(0, 40));
+  }
+  await idbSet(BASE, [{ rev, data: next }, ...bases.filter(b => b.rev !== rev)].slice(0, KEEP)).catch(() => {});
 }
 
 // Einrichten: vorhandenes Sync-Gist suchen oder neu anlegen

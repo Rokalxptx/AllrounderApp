@@ -413,7 +413,7 @@ details.card > summary { list-style: none; }
 [data-swipe] { position: relative; background: var(--card); touch-action: pan-y; }
 [data-swipe].sw-right { box-shadow: inset 4px 0 0 var(--good); }
 [data-swipe].sw-left { box-shadow: inset -4px 0 0 var(--bad); }
-.back { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); text-decoration: none; font-weight: 600; font-size: 15px; margin: -4px 0 6px -4px; }
+.back { display: inline-flex; align-items: center; min-height: 40px; padding-right: 14px; gap: 2px; color: var(--accent); text-decoration: none; font-weight: 600; font-size: 15px; margin: -12px 0 0 -4px; }
 .quick-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
 .quick-actions button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--text); }
 .quick-actions button:active { transform: scale(.97); }
@@ -1909,3 +1909,28 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .mg-board.over .mg-t span { opacity: .55; }
 @media (prefers-reduced-motion: reduce) { .mg-t, .mg-t span, .sd-grid.win .sd-c { transition: none; animation: none !important; } }
 :root[data-motion="off"] .mg-t, :root[data-motion="off"] .mg-t span, :root[data-motion="off"] .sd-grid.win .sd-c { transition: none; animation: none !important; }
+
+/* Felder, die nur bei passender Auswahl erscheinen (formSheet: when) */
+[data-when][hidden] { display: none; }
+/* Suchfeld mit eigenem Rahmen: das Eingabefeld darin bekommt keinen zweiten */
+:root .md-search input[type=search] { background: transparent; border: 0; box-shadow: none; padding-left: 0; padding-right: 0; outline: none; }
+.md-search:focus-within { border-color: var(--accent); }
+/* Haken: größere Fläche zum Antippen, Aussehen bleibt gleich */
+.check { position: relative; }
+.check::before { content: ""; position: absolute; inset: -9px; }
+.cal-day .dots { flex-wrap: nowrap; }
+
+/* Finanzen: Verlauf der letzten Monate */
+.mtrend { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.mtrend button { display: grid; gap: 4px; justify-items: center; background: none; border: 0; padding: 4px 0; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; border-radius: 10px; }
+.mtrend .v { font-variant-numeric: tabular-nums; min-height: 1.3em; }
+.mtrend .t { position: relative; width: 100%; height: 96px; display: flex; align-items: flex-end; justify-content: center; }
+.mtrend .t i { display: block; width: 60%; max-width: 34px; min-height: 2px; border-radius: 6px 6px 2px 2px; background: color-mix(in srgb, var(--good) 45%, transparent); }
+.mtrend .t em { position: absolute; left: 0; right: 0; border-top: 1.5px dashed color-mix(in srgb, var(--muted) 60%, transparent); }
+.mtrend .on { color: var(--text); font-weight: 600; }
+.mtrend .on i { background: var(--good); }
+.mtrend .t i.over { background: color-mix(in srgb, var(--bad) 50%, transparent); } .mtrend .on i.over { background: var(--bad); }
+.cap-acts { gap: 8px; margin-top: 10px; }
+.cap-acts .btn { padding-left: 12px; padding-right: 12px; }
+.cap-acts .btn[type=submit] { flex: 1; justify-content: center; }
+.wn-old summary { cursor: pointer; padding: 12px 2px; font-weight: 600; color: var(--accent); }

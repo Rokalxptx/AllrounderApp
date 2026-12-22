@@ -5,7 +5,7 @@ Alle Daten liegen lokal im Browser des Geräts (Backup per Export/Import in den 
 
 ## Module
 - **Start**: Termine, Aufgaben, Essen, Einkauf, Märkte, wichtige Mails, Wasser, Gewohnheiten, Wetter
-- **Kalender**: Monat/Woche, wiederkehrende Termine, Erinnerungen, Farben; Aufgaben mit Datum erscheinen mit
+- **Kalender**: Monat/Woche/Liste, Serien (einzelne Termine ändern oder löschen), mehrtägige Termine, Ort, Erinnerungen, Farben, Import/Export (.ics); Aufgaben mit Datum erscheinen mit
 - **Aufgaben**: Schnelleingabe („Steuer machen morgen !! #Finanzen“), Priorität, Kategorien, Unteraufgaben, Wiederholung
 - **Einkaufsliste**: Mengen/Einheiten („2 kg Kartoffeln“), automatische Sortierung nach Kategorie, Duplikate werden zusammengeführt, Teilen
 - **Essensplan**: proteinreicher Wochenplan (Frühstück, Mittag, Abend, Snack), Nährwerte, Tauschen, Favoriten, Zutaten einzeln oder für die ganze Woche auf die Liste
@@ -35,6 +35,16 @@ Die App fordert nur `gmail.readonly` an. Der Zugangsschlüssel wird nicht gespei
 ```
 python3 -m http.server 8000
 ```
+
+## Daten, Sicherungen und Sync
+- `js/services/snapshots.js`: tägliche Sicherung in IndexedDB, die letzten 10 bleiben. Wiederherstellen unter *Einstellungen → Backup*.
+- `js/services/sync.js` und `syncmerge.js`: verschlüsselter Abgleich über ein geheimes Gist. Beide Seiten werden anhand des letzten gemeinsamen Stands zusammengeführt. Kurse, News und Mails bleiben auf dem Gerät.
+
+## Tests
+```
+node --test scripts/tests/*.test.mjs
+```
+Prüft Wiederholungen, Texteingabe, Beträge, Kalender-Import und das Zusammenführen beim Sync.
 
 ## Änderungen veröffentlichen
 Die App startet auf den Geräten aus dem Speicher. Nach jeder Änderung an `js/`, `styles.css`, `index.html`, `icons/`, `img/` oder `fonts/` deshalb:

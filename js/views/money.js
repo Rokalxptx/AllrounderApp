@@ -60,7 +60,8 @@ function trendCard() {
   const now = ymOf(), until = ym > ymShift(now, -6) ? now : ymShift(ym, 2);
   const list = monthTotals(6, until), used = list.filter(m => m.total > 0);
   if (used.length < 2) return '';
-  const max = Math.max(...list.map(m => m.total), M().budget || 0), b = M().budget;
+  const top = Math.max(...list.map(m => m.total)), b = M().budget && M().budget <= top * 2.5 ? M().budget : null; // weit entferntes Budget würde die Balken plattdrücken
+  const max = Math.max(top, b || 0);
   const past = used.filter(m => m.ym !== now), avg = past.length ? past.reduce((a, m) => a + m.total, 0) / past.length : null;
   return `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('chart', 'green')}Verlauf</h2>${avg != null ? `<span class="muted small">Schnitt ${eur(avg, 0)} im Monat</span>` : ''}</div>
     <div class="mtrend">${list.map(m => `<button type="button" data-ymgo="${m.ym}" class="${m.ym === ym ? 'on' : ''}" aria-label="${esc(ymLabel(m.ym))}: ${eur(m.total)}"><span class="v">${m.total ? fmtNum(m.total, 0) : ''}</span><span class="t"><i class="${b && m.total > b ? 'over' : ''}" style="height:${(m.total / max * 100).toFixed(1)}%"></i>${b ? `<em style="bottom:${(b / max * 100).toFixed(1)}%"></em>` : ''}</span><span class="m">${esc(ymLabel(m.ym).slice(0, 3))}</span></button>`).join('')}</div>

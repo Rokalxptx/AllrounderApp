@@ -66,11 +66,21 @@ export function editTabs() {
   });
 }
 
+// Sprungmarken oben auf der langen Seite. openSection('Sync') öffnet die Einstellungen direkt an der Stelle
+const SECTIONS = ['Design', 'Allgemein', 'Wetter', 'Mitteilungen', 'Ernährung', 'Kalender', 'Sync', 'Backup'];
+let jumpTo = null;
+function jump(el, name) {
+  const h = [...el.querySelectorAll('h2')].find(x => x.textContent.trim().startsWith(name));
+  if (h) window.scrollTo({ top: h.getBoundingClientRect().top + window.scrollY - 70, behavior: document.documentElement.dataset.motion === 'off' ? 'auto' : 'smooth' });
+}
+export function openSection(name) { jumpTo = name; location.hash = '#/settings'; }
+
 export function render(el) {
   const s = state.settings;
   const auto = SEASONS[detectSeason()].label;
   el.innerHTML = `
     <div class="page-head"><div><h1>Einstellungen</h1></div></div>
+    <div class="chips" aria-label="Direkt zu">${SECTIONS.map(n => `<button type="button" class="chip" data-jump="${n}">${n}</button>`).join('')}</div>
     <section class="card" id="design-card" style="margin-bottom:14px">${designHtml()}</section>
     <div class="grid cols-2">
       <section class="card">
@@ -140,6 +150,7 @@ export function render(el) {
     </div>`;
   paintSnaps(el);
   bind(el);
+  if (jumpTo) { const n = jumpTo; jumpTo = null; setTimeout(() => jump(el, n), 60); }
 }
 
 async function paintSnaps(el) {
@@ -231,6 +242,7 @@ function syncHtml() {
 onSyncChange(() => { const c = document.getElementById('sync-card'); if (c && !c.querySelector('form')?.contains(document.activeElement)) c.innerHTML = syncHtml(); });
 function bind(el) {
   if (el.dataset.bound) return;
+  on(el, 'click', '[data-jump]', (e, t) => jump(el, t.dataset.jump));
   on(el, 'submit', '[data-syncform]', async e => {
     e.preventDefault();
     const token = el.querySelector('#sync-token').value.trim(), pass = el.querySelector('#sync-pass').value;
