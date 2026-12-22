@@ -66,6 +66,7 @@ function inspect(contrast) {
   const v = document.querySelector('#view'), sheet = document.querySelector('.sheet'), out = [], root = sheet || v;
   const vis = e => e.getClientRects().length && e.checkVisibility({ visibilityProperty: true });
   if (!v.children.length) out.push('Seite ist leer');
+  const hd = v.querySelector('.page-head > div'), inner = hd && [...hd.children].reduce((a, x) => Math.max(a, x.getBoundingClientRect().bottom), 0); if (hd && hd.getBoundingClientRect().bottom - inner > 40) out.push('Lücke unter der Überschrift');
   const bad = root.innerText.match(/.{0,30}(undefined|\bNaN\b|\[object|Invalid Date).{0,20}/); if (bad) out.push(`Text „${bad[0]}“`);
   const over = document.documentElement.scrollWidth - innerWidth; if (over > 0) out.push(`läuft ${over} px seitlich über`);
   if (sheet && sheet.scrollWidth > sheet.clientWidth + 1) out.push(`Fenster läuft ${sheet.scrollWidth - sheet.clientWidth} px seitlich über`);
@@ -142,8 +143,8 @@ async function flows() {
     await p.fill('[data-session] input', '82.5'); await go(p, 'todos'); await p.reload(); await p.waitForSelector('#view h1'); await go(p, 'fitness');
     want(await p.inputValue('[data-session] input') === '82.5', 'getipptes Trainingsgewicht geht beim Wechseln verloren');
     await p.click('[data-session] button:not([type=button])'); await p.waitForTimeout(400); want((await saved()).fitness.sessions.length === 1 && (await text()).includes('erledigt'), 'Training wird nicht gespeichert');
-    await go(p, 'review'); await p.click('[data-rmode=year]'); await p.waitForTimeout(300); want(/Dein Jahr/.test(await text()) && (await text()).includes('1 Training'), 'Jahresrückblick fehlt oder zählt falsch'); for (const x of await p.evaluate(inspect, true)) found.add(`Jahresrückblick: ${x}`); await p.click('[data-rmode=week]');
-    if (!EMPTY) { await go(p, 'todos'); await p.click('[data-lateall]'); await p.waitForTimeout(400); want(!(await text()).includes('Überfällig'), '„Alle auf heute“ lässt Überfälliges stehen'); await p.click('#toast button'); await p.waitForTimeout(400); want((await text()).includes('Überfällig'), '„Alle auf heute“ lässt sich nicht zurücknehmen');
+    await go(p, `review?y=${new Date(NOW).getFullYear()}`); await p.waitForTimeout(300); want(/Dein Jahr/.test(await text()) && (await text()).includes('1 Training'), 'Jahresrückblick fehlt oder zählt falsch'); for (const x of await p.evaluate(inspect, true)) found.add(`Jahresrückblick: ${x}`); await p.click('[data-rmode=week]');
+    if (!EMPTY && !OLD) { await go(p, 'todos'); await p.click('[data-lateall]'); await p.waitForTimeout(400); want(!(await text()).includes('Überfällig'), '„Alle auf heute“ lässt Überfälliges stehen'); await p.click('#toast button'); await p.waitForTimeout(400); want((await text()).includes('Überfällig'), '„Alle auf heute“ lässt sich nicht zurücknehmen');
       await p.evaluate(() => scrollTo(0, 500)); await p.waitForTimeout(400); want(await p.$('.fab.away'), 'Plus-Knopf weicht beim Scrollen nicht aus'); await p.evaluate(() => scrollTo(0, 300)); await p.waitForTimeout(400); want(!await p.$('.fab.away'), 'Plus-Knopf kommt nicht zurück'); }
     await go(p, 'search'); await p.fill('#search-q', 'probe termin'); await p.waitForTimeout(500); want((await text()).includes('Probetermin'), 'Suche findet den Termin nicht');
   } catch (e) { found.add(`Ablauf: bricht ab, ${e.message.split('\n').slice(0, 2).join(' ')}`); }

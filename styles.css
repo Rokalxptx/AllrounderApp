@@ -1960,7 +1960,7 @@ html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .wn-old summary { cursor: pointer; padding: 12px 2px; font-weight: 600; color: var(--accent-t); }
 
 /* Kopfzeile: kleine Tasten bleiben neben dem Titel, langer Untertitel bricht dafür um */
-.page-head > div:first-child { flex: 1 1 200px; }
+.page-head:not(.shop-head) > div:first-child { flex: 1 1 200px; }
 .page-head > .btn, .page-head > .row.nowrap, .page-head > .icon-btn { flex: none; }
 .nl-preview:empty { display: none; }
 .meta-ico.prio { font-weight: 600; } .meta-ico.p3 { color: var(--bad-t); } .meta-ico.p2 { color: var(--warn-t); }

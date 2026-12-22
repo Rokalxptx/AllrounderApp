@@ -34,7 +34,7 @@ export function render(el) {
       <p class="small muted" style="margin:-4px 0 10px">${carry.map(g => esc(g.title)).join(' · ')}</p>
       <button class="btn" data-gcarry>${icon('plus', 15)} ${carry.length === 1 ? 'Ziel' : `${carry.length} Ziele`} nach ${year} übernehmen</button></section>` : ''}
     ${!all.length ? `<section class="card"><div class="empty empty-cta">Noch keine Ziele für ${year}. Was möchtest du dieses Jahr schaffen?
-      <div class="chips" style="margin:0">${['12 Bücher lesen', '100 Trainings', '500 km laufen', 'Führerschein machen', '1000 € sparen'].map(x => `<button class="chip" data-gidea="${esc(x)}">${icon('plus', 13)} ${esc(x)}</button>`).join('')}</div></div></section>` : ''}`;
+      <div class="chips" style="margin:0;flex-wrap:wrap">${['12 Bücher lesen', '100 Trainings', '500 km laufen', 'Führerschein machen', '1000 € sparen'].map(x => `<button class="chip" data-gidea="${esc(x)}">${icon('plus', 13)} ${esc(x)}</button>`).join('')}</div></div></section>` : ''}`;
   bind(el);
 }
 
