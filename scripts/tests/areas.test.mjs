@@ -137,3 +137,13 @@ test('Fitness: angefangenes Training bleibt, letztes Gewicht auch nach reinem Ma
   state.fitness.body = [{ date: '2026-01-01', weight: 80 }, { date: '2026-02-01', waist: 85 }];
   assert.equal(f.latestWeight().weight, 80);
 });
+
+test('Quiz: abgebrochene Runden setzen keinen unschlagbaren Bestwert', async () => {
+  globalThis.addEventListener ||= () => {}; globalThis.document ||= { addEventListener() {}, documentElement: {} };
+  const { beatsBest } = await import('../../js/services/quizlevel.js');
+  assert.equal(beatsBest(undefined, 100, { total: 1, round: 10 }), false);
+  assert.equal(beatsBest(undefined, 70, { total: 10, round: 10 }), true);
+  assert.equal(beatsBest({ v: 80, n: 10 }, 70, { total: 10, round: 10 }), false);
+  assert.equal(beatsBest({ v: 100, n: 1 }, 70, { total: 10, round: 10 }), true, 'alter Abbruch wird ersetzt');
+  assert.equal(beatsBest({ v: 5, n: 9 }, 6, { total: 7 }), true, 'Zeitrennen: jede Runde zählt');
+});

@@ -115,9 +115,9 @@ function renderNav() {
   const moreActive = !isTab(name);
   const n = tabCount();
   $('#tabbar').innerHTML = [...tabList(), 'more'].map(k => [k, ROUTES[k]]).map(([k, r]) =>
-    `<a href="#/${k}" class="${k === name || (k === 'more' && moreActive) ? 'active' : ''}"${n[k] ? ` aria-label="${esc(r.label)}, ${n[k]} offen"` : ''}>${icon(r.ico, 23)}${n[k] ? `<span class="tab-badge" aria-hidden="true">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}${esc(r.label)}</a>`).join('');
+    `<a href="#/${k}" class="${k === name || (k === 'more' && moreActive) ? 'active' : ''}"${k === name ? ' aria-current="page"' : ''}${n[k] ? ` aria-label="${esc(r.label)}, ${n[k]} offen"` : ''}>${icon(r.ico, 23)}${n[k] ? `<span class="tab-badge" aria-hidden="true">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}${esc(r.label)}</a>`).join('');
   $('#nav').innerHTML = `<div class="brand">${icon('logo', 22)}Hub</div>` + Object.entries(ROUTES).filter(([, r]) => !r.tabOnly).map(([k, r]) =>
-    `<a href="#/${k}" class="${k === name ? 'active' : ''}">${icon(r.ico, 19)}${esc(r.label)}</a>`).join('');
+    `<a href="#/${k}" class="${k === name ? 'active' : ''}"${k === name ? ' aria-current="page"' : ''}>${icon(r.ico, 19)}${esc(r.label)}</a>`).join('');
 }
 
 // Unterseiten (aus „Mehr“) bekommen auf dem Handy einen Zurück-Knopf
@@ -134,7 +134,17 @@ function renderView() {
   if (!isTab(name) && name !== 'more' && !location.hash.includes('?') && matchMedia('(max-width: 899px)').matches) {
     view.insertAdjacentHTML('afterbegin', `<a class="back" href="#/more">${icon('left', 20)} Mehr</a>`);
   }
+  markPressed(view);
 }
+
+// Umschalter und Filter: VoiceOver soll vorlesen, was gerade ausgewählt ist (sichtbar ist es nur an der Farbe)
+function markPressed(root = document) {
+  for (const g of root.querySelectorAll('.seg, .chips, .md-chips')) {
+    const b = [...g.children].filter(x => x.tagName === 'BUTTON');
+    if (g.classList.contains('seg') || b.some(x => x.classList.contains('on'))) for (const x of b) x.setAttribute('aria-pressed', x.classList.contains('on'));
+  }
+}
+document.addEventListener('click', e => { if (e.target.closest?.('.seg, .chips, .md-chips, [data-tab]')) setTimeout(markPressed); });
 
 export function refresh() {
   const active = document.activeElement;

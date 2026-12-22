@@ -306,7 +306,7 @@ function bind(el) {
     a.download = `hub-backup-${dkey()}.json`;
     a.click();
     state.settings.lastBackup = Date.now(); save({ touch: false });
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // das iPhone liest die Datei erst nach der Rückfrage
   });
   on(el, 'change', '[data-import]', async (e, t) => {
     const f = t.files[0]; if (!f) return;

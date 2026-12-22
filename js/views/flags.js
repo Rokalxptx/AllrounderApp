@@ -4,7 +4,7 @@ import { esc, on } from '../util.js';
 import { openSheet, toast } from '../ui.js';
 import { icon, badge } from '../icons.js';
 import { FLAGS } from '../data/flags.js';
-import { addXp, answerXp, levelCard, levelGain, xpOf } from '../services/quizlevel.js';
+import { addXp, answerXp, levelCard, levelGain, xpOf, beatsBest } from '../services/quizlevel.js';
 
 const F = () => (state.flags ||= { best: {}, st: {}, wrong: [], opt: {} });
 const opt = () => ({ region: 'all', len: 20, hard: false, terr: false, ...(F().opt || {}) });
@@ -165,7 +165,7 @@ function finish() {
   stopTimers();
   const key = bestKey(G.mode, G.o), b = F().best, old = b[key];
   const val = scoreVal(G);
-  G.newBest = !old || val > old.v;
+  G.newBest = beatsBest(old, val, { total: G.total, round: ['time', 'survive'].includes(G.mode) ? 0 : G.list.length, fixed: G.mode !== 'review' });
   if (G.newBest) b[key] = { v: val, s: G.score, n: G.total, d: Date.now() };
   G.prevBest = old;
   const perfect = ['classic', 'reverse', 'type', 'review'].includes(G.mode) && G.total >= 10 && G.score === G.total;

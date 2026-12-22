@@ -223,5 +223,5 @@ export function download(name, text, type = 'text/plain') {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // das iPhone liest die Datei erst nach der Rückfrage
 }
