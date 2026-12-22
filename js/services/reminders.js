@@ -1,11 +1,14 @@
 // Erinnerungen für Termine und Aufgaben (solange die App geöffnet ist)
 import { state } from '../store.js';
-import { today, occursOn } from '../util.js';
+import { today, parseKey, occurrenceStart } from '../util.js';
 import { toast } from '../ui.js';
 import { bdaysOn, turning } from './birthdays.js';
 import { dkey, addDays } from '../util.js';
 
-const fired = new Set();
+// Schon Gemeldetes merken, auch über einen Neustart der App hinweg (nur die letzten Einträge)
+const FK = 'hub.fired';
+const fired = new Set((() => { try { return JSON.parse(localStorage.getItem(FK)) || []; } catch { return []; } })());
+const mark = id => { fired.add(id); try { localStorage.setItem(FK, JSON.stringify([...fired].slice(-60))); } catch { /* */ } };
 
 export function notify(title, body) {
   if (state.settings.notifications && 'Notification' in window && Notification.permission === 'granted') {
@@ -21,16 +24,15 @@ export function notify(title, body) {
 function check() {
   const k = today();
   const now = new Date();
-  const mins = now.getHours() * 60 + now.getMinutes();
-  for (const ev of state.events) {
-    if (ev.allDay || !ev.time || ev.remind == null || ev.remind === '' || !occursOn(ev, k)) continue;
+  // heute und morgen: ein Termin um 0:10 Uhr meldet sich schon vor Mitternacht
+  for (const day of [k, dkey(addDays(now, 1))]) for (const ev of state.events) {
+    if (ev.allDay || !ev.time || ev.remind == null || ev.remind === '' || occurrenceStart(ev, day) !== day) continue;
     const [h, m] = ev.time.split(':').map(Number);
-    const at = h * 60 + m - Number(ev.remind);
-    const id = `${ev.id}@${k}`;
-    if (mins >= at && mins <= h * 60 + m && !fired.has(id)) {
-      fired.add(id);
-      notify(ev.title, Number(ev.remind) ? `in ${ev.remind} Min. (${ev.time} Uhr)` : `jetzt (${ev.time} Uhr)`);
-    }
+    const at = parseKey(day); at.setHours(h, m + 1);
+    const left = Math.floor((at - now) / 6e4), id = `${ev.id}@${day}@${ev.time}`;
+    if (left < 0 || left > Number(ev.remind) || fired.has(id)) continue;
+    mark(id);
+    notify(ev.title, `${left ? `in ${left} Min. (${ev.time} Uhr)` : `jetzt (${ev.time} Uhr)`}${ev.place ? ` · ${ev.place}` : ''}`);
   }
   // Geburtstage: einmal am Tag ab 8 Uhr (heute und morgen)
   if (now.getHours() >= 8 && localStorage.getItem('hub.bdayNote') !== k) {
@@ -46,7 +48,7 @@ function check() {
   const w = state.water;
   if (w.remind && now.getHours() >= 9 && now.getHours() <= 21 && now.getMinutes() === 0 && now.getHours() % 2 === 1) {
     const id = `water@${k}@${now.getHours()}`;
-    if (!fired.has(id) && (w.log[k] || 0) < w.goal) { fired.add(id); notify('Zeit für ein Glas Wasser', `${w.log[k] || 0} von ${w.goal} Gläsern`); }
+    if (!fired.has(id) && (w.log[k] || 0) < w.goal) { mark(id); notify('Zeit für ein Glas Wasser', `${w.log[k] || 0} von ${w.goal} Gläsern`); }
   }
 }
 

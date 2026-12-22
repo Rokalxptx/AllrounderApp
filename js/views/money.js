@@ -1,9 +1,9 @@
 import { state, save, uid } from '../store.js';
-import { esc, today, relDay, fmtDate, on, daysUntil } from '../util.js';
+import { esc, today, relDay, fmtDate, fmtNum, on, daysUntil } from '../util.js';
 import { formSheet, toast, tip } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
-import { M, CATS, CYCLES, parseExpense, addExpense, eur, ymOf, ymLabel, ymShift, monthSummary, subsTotal, nextCharge, monthlyOf, frequentExpenses } from '../services/money.js';
+import { M, CATS, CYCLES, parseExpense, addExpense, eur, ymOf, ymLabel, ymShift, monthSummary, subsTotal, nextCharge, monthlyOf, frequentExpenses, monthTotals } from '../services/money.js';
 
 let tab = 'month';
 let ym = ymOf();
@@ -44,6 +44,7 @@ function monthView() {
       ${s.budget ? `<div class="bar budget ${over ? 'over' : used > 85 ? 'warn' : ''}" style="margin-top:12px"><i style="width:${used}%"></i></div>
         <div class="small muted" style="margin-top:6px">${over ? `<b style="color:var(--bad)">${eur(-s.left)} über dem Budget</b> von ${eur(s.budget)}` : `Noch <b style="color:var(--text)">${eur(s.left)}</b> von ${eur(s.budget)} frei${s.perDay != null ? ` · etwa ${eur(s.perDay, 0)} pro Tag` : ''}`}${s.pendingSubs ? ` · ${eur(s.pendingSubs)} Abos kommen noch` : ''}</div>` : `<p class="small muted" style="margin:10px 0 0">Mit einem Monatsbudget siehst du, wie viel noch frei ist und wie viel du pro Tag ausgeben kannst.</p>`}
     </section>
+    ${trendCard()}
     ${cats.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('chart', 'violet')}Nach Kategorie</h2></div>
       <ul class="list cat-bars">${cats.map(([k, v]) => { const [l, ic, tone] = CATS[k] || CATS.other; return `<li>${badge(ic, tone)}<div class="grow"><div class="row nowrap"><span class="grow title">${esc(l)}</span><b>${eur(v)}</b></div><div class="bar thin"><i style="width:${v / maxCat * 100}%"></i></div></div></li>`; }).join('')}</ul></section>` : ''}
     <section class="card"><div class="card-head"><h2>${badge('wallet', 'green')}Buchungen</h2><button class="btn ghost sm" data-expnew>${icon('plus', 15)} Neu</button></div>
@@ -52,6 +53,19 @@ function monthView() {
         + (s.charged.length ? `<div class="group-label">Abos in diesem Monat</div><ul class="list">${s.charged.map(c => `<li>${badge('repeat', 'violet')}<div class="grow"><div class="title">${esc(c.sub.name)}</div><div class="meta">${esc(fmtDate(c.date))} · automatisch</div></div><b>${eur(c.sub.amount)}</b></li>`).join('')}</ul>` : '')
         : `<div class="empty">${s.isNow ? 'Noch keine Ausgaben in diesem Monat.' : 'Keine Ausgaben in diesem Monat.'}</div>`}
     </section>`;
+}
+
+// Letzte 6 Monate als Balken, antippen öffnet den Monat
+function trendCard() {
+  const now = ymOf(), until = ym > ymShift(now, -6) ? now : ymShift(ym, 2);
+  const list = monthTotals(6, until), used = list.filter(m => m.total > 0);
+  if (used.length < 2) return '';
+  const top = Math.max(...list.map(m => m.total)), b = M().budget && M().budget <= top * 2.5 ? M().budget : null; // weit entferntes Budget würde die Balken plattdrücken
+  const max = Math.max(top, b || 0);
+  const past = used.filter(m => m.ym !== now), avg = past.length ? past.reduce((a, m) => a + m.total, 0) / past.length : null;
+  return `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('chart', 'green')}Verlauf</h2>${avg != null ? `<span class="muted small">Schnitt ${eur(avg, 0)} im Monat</span>` : ''}</div>
+    <div class="mtrend">${list.map(m => `<button type="button" data-ymgo="${m.ym}" class="${m.ym === ym ? 'on' : ''}" aria-label="${esc(ymLabel(m.ym))}: ${eur(m.total)}"><span class="v">${m.total ? fmtNum(m.total, 0) : ''}</span><span class="t"><i class="${b && m.total > b ? 'over' : ''}" style="height:${(m.total / max * 100).toFixed(1)}%"></i>${b ? `<em style="bottom:${(b / max * 100).toFixed(1)}%"></em>` : ''}</span><span class="m">${esc(ymLabel(m.ym).slice(0, 3))}</span></button>`).join('')}</div>
+    ${b ? '<p class="small muted" style="margin:8px 0 0">Die gestrichelte Linie ist dein Budget.</p>' : ''}</section>`;
 }
 
 export function editExpense(x) {
@@ -112,7 +126,7 @@ function editSub(s) {
     { name: 'paused', label: 'Pausiert / gekündigt', type: 'checkbox', value: !!s?.paused },
   ], d => {
     if (!d.name || !(d.amount > 0)) { toast('Name und Betrag ausfüllen'); return false; }
-    const data = { name: d.name, amount: Math.round(d.amount * 100) / 100, cycle: d.cycle, start: d.start || today(), end: d.end || '', note: d.note, paused: d.paused };
+    const data = { name: d.name, amount: Math.round(d.amount * 100) / 100, cycle: d.cycle, start: d.start || today(), end: d.end || '', note: d.note, paused: d.paused, pausedAt: d.paused ? s?.pausedAt || (s?.paused ? null : today()) : null };
     if (isNew) M().subs.push({ id: uid(), ...data }); else Object.assign(s, data);
     save(); refresh();
   }, { onDelete: isNew ? null : () => { M().subs = M().subs.filter(x => x.id !== s.id); save(); refresh(); } });
@@ -123,6 +137,7 @@ function bind(el) {
   el.dataset.bound = '1';
   on(el, 'click', '[data-mtab]', (e, t) => { tab = t.dataset.mtab; refresh(); });
   on(el, 'click', '[data-ym]', (e, t) => { ym = ymShift(ym, Number(t.dataset.ym)); refresh(); });
+  on(el, 'click', '[data-ymgo]', (e, t) => { ym = t.dataset.ymgo; refresh(); });
   on(el, 'click', '[data-budget]', editBudget);
   on(el, 'click', '[data-expnew]', () => editExpense(null));
   on(el, 'click', '[data-exp-edit]', (e, t) => { const x = M().expenses.find(y => y.id === t.dataset.expEdit); if (x) editExpense(x); });
