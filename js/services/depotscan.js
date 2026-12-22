@@ -160,7 +160,7 @@ function lev(a, b, max) {
   }
   return prev[b.length];
 }
-const fixOcr = t => t.replace(/(?<=[a-z])[01](?=[a-z]|$)/g, m => (m === '0' ? 'o' : 'l')).replace(/(?<=[a-z])\|/g, 'l');
+const fixOcr = t => t.replace(/([a-z])([01])(?=[a-z]|$)/g, (_, a, m) => a + (m === '0' ? 'o' : 'l')).replace(/([a-z])\|/g, '$1l');
 export function matchSym(line, aliases = aliasList()) {
   const t = ` ${norm(line)} `;
   for (const { a, sym } of aliases) {
@@ -189,7 +189,9 @@ const num = s => parseFloat(s.replace(/\s/g, '').replace(/\./g, '').replace(',',
 // Geldbetrag: das letzte Trennzeichen vor genau 2 Ziffern ist das Komma (auch wenn es als Punkt gelesen wurde)
 const mnum = s => { const t = s.replace(/\s/g, '').replace(/[−–]/, '-'), m = t.match(/^(.*?)[.,](\d{2})$/); return m ? parseFloat(m[1].replace(/[.,]/g, '') + '.' + m[2]) : num(t); };
 // Euro-Betrag; verzeiht typische Lesefehler: Punkt statt Komma („1.643.65 €“), € als „E“ oder „C“ gelesen
-const MONEY = /((?<![\d.,])[+\-−–]?\s?(?:\d{1,3}(?:[.\s]\d{3})+|\d+)[,.]\d{2})\s*(?:€|EUR|[EC](?=\s|$))/g;
+// Das Zeichen davor gehört mit zum Treffer (kein Lookbehind wegen älterer iPhones), der Betrag steht in Gruppe 1
+const MONEY = /(?:^|[^\d.,])([+\-−–]?\s?(?:\d{1,3}(?:[.\s]\d{3})+|\d+)[,.]\d{2})\s*(?=€|EUR|[EC](?:\s|$))/g;
+const noMoney = t => { for (;;) { const n = t.replace(new RegExp(MONEY.source + '(?:€|EUR|[EC])'), (m, sum) => m.slice(0, m.indexOf(sum))); if (n === t) return t; t = n; } };
 const MONEY_RE = () => new RegExp(MONEY.source);
 const PCT = /([+\-−–]?\s?\d{1,4}(?:\.\d{3})*,\d{1,2})\s*%/;
 const QTY = /(\d+(?:[.,]\d+)?)\s*(?:Stk\.?|Stck\.?|5tk\.?|Sik\.?|Stück|Stiick|Anteile|Aktien|x\b)/i;
@@ -299,7 +301,7 @@ export function parseDepot(input, aliases = aliasList()) {
     const letters = line.replace(/[^A-Za-zÄÖÜäöüß]/g, '');
     if (sym) {
       const dup = items.find(i => i.sym === sym && i.value == null);
-      cur = dup || { sym, label: line.replace(MONEY, '').replace(PCT, '').replace(/[+\-−–]?\d[\d.,]*\s*(Stk\.?|Stück)?/g, '').trim(), value: null, pct: null, qty: null };
+      cur = dup || { sym, label: noMoney(line).replace(PCT, '').replace(/[+\-−–]?\d[\d.,]*\s*(Stk\.?|Stück)?/g, '').trim(), value: null, pct: null, qty: null };
       if (!dup) items.push(cur);
       pending = null;
     } else if (!cur && monies.length && total == null && !pm) {

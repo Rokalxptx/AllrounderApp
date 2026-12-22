@@ -6,7 +6,7 @@ globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) =>
 const { state, importData, heal } = await import('../../js/store.js');
 const { dkey, addDays } = await import('../../js/util.js');
 const { parseNatural } = await import('../../js/services/natural.js');
-const { guessCategory, addItem, frequent, learnCategory, convert } = await import('../../js/services/shopping.js');
+const { guessCategory, addItem, frequent, learnCategory, convert, splitItems } = await import('../../js/services/shopping.js');
 const { guessCat, chargesIn, nextCharge, monthSummary, subsTotal } = await import('../../js/services/money.js');
 const { getWeek, weekKey, dayBalance, generateWeek } = await import('../../js/services/meals.js');
 const { fromToday } = await import('../../js/services/weather.js');
@@ -163,4 +163,15 @@ test('Einkauf und Vorrat: Gramm und Kilo zählen richtig zusammen', () => {
   state.pantry = [{ id: 'r', name: 'Reis', qty: 0.1, unit: 'kg' }];
   stockFromShopping({ name: 'Reis', qty: 200, unit: 'g' }); assert.equal(state.pantry[0].qty, 0.3);
   unstockFromShopping({ name: 'Reis', qty: 200, unit: 'g' }); assert.equal(state.pantry[0].qty, 0.1);
+});
+
+test('Einkauf: Komma trennt Artikel, aber keine Zahlen', () => {
+  assert.deepEqual(splitItems('1,5 l Milch, Brot,2 Eier;Käse\n0,5 kg Mehl'), ['1,5 l Milch', 'Brot', '2 Eier', 'Käse', '0,5 kg Mehl']);
+});
+
+test('Kein Lookbehind im Code: iPhones vor iOS 16.4 könnten die App sonst nicht starten', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  for (const f of readdirSync(new URL('../../js/', import.meta.url), { recursive: true }).filter(x => x.endsWith('.js'))) {
+    for (const line of readFileSync(new URL(`../../js/${f}`, import.meta.url), 'utf8').split('\n')) if (!line.trim().startsWith('//')) assert.ok(!/\(\?<[=!]/.test(line), `${f}: ${line.slice(0, 80)}`);
+  }
 });

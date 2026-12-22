@@ -93,7 +93,7 @@ export function addIngredients(list, factor = 1) {
 }
 
 // Eingabe mit mehreren Artikeln trennen. Das Komma in „1,5 l Milch“ gehört zur Zahl
-export const splitItems = text => text.split(/;|\n|,(?!\d)|(?<!\d),/).map(x => x.trim()).filter(Boolean);
+export const splitItems = text => text.replace(/(\d),(?=\d)/g, '$1\u0001').split(/[;,\n]/).map(x => x.replaceAll('\u0001', ',').trim()).filter(Boolean);
 
 // Menge in eine andere Einheit umrechnen („500 g“ sind 0,5 kg). null = passt nicht zusammen
 const BASE = { g: ['g', 1], kg: ['g', 1000], ml: ['ml', 1], l: ['ml', 1000] };

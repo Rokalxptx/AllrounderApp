@@ -231,6 +231,7 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 function quickAdd() {
   if (document.querySelector('.sheet-backdrop')) return;
   const opts = [['todo', 'check', 'green', 'Aufgabe'], ['event', 'calendar', 'red', 'Termin'], ['shop', 'cart', 'blue', 'Einkauf'], ['note', 'note', 'amber', 'Notiz'], ['expense', 'wallet', 'green', 'Ausgabe'], ['bday', 'cake', 'pink', 'Geburtstag']];
+  let rec = null; // laufende Spracheingabe
   openSheet('Hinzufügen', `<form class="capture" data-cap>
       <div class="cap-row"><input id="cap-in" type="text" autocomplete="off" enterkeyhint="done" placeholder="Einfach eintippen … z. B. „Zahnarzt Freitag 15 Uhr“ oder „12 € Döner“" autofocus>${SR ? `<button type="button" class="mic" data-mic aria-label="Spracheingabe">${icon('mic', 20)}</button>` : ''}</div>
       <div class="chips recent-cap" id="cap-recent"></div>
@@ -252,7 +253,6 @@ function quickAdd() {
       const isMoney = v => /€|\beuro?\b/i.test(v) && parseExpense(v);
       const mic = el.querySelector('[data-mic]');
       if (mic) {
-        let rec = null;
         mic.onclick = () => {
           if (rec) { rec.stop(); return; }
           rec = new SR(); rec.lang = 'de-DE'; rec.interimResults = true; rec.maxAlternatives = 1;
@@ -296,6 +296,7 @@ function quickAdd() {
       });
       if (!matchMedia('(min-width: 700px)').matches) setTimeout(() => inp.focus(), 250);
     },
+    onClose() { rec?.abort(); }, // Fenster zu: Mikrofon aus
   });
 }
 

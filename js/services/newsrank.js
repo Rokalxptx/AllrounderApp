@@ -25,8 +25,9 @@ const EVENTS = [
   ['Auftrag', 5, /Gro[ßs]+auftrag|Milliardenauftrag|Milliarden-Auftrag|wins .{0,30}contract/i],
 ];
 // ganzes Wort, damit „Meta“ nicht in „Metall“ gefunden wird
+// (ohne „Lookbehind“ (?<!…), das ältere iPhones vor iOS 16.4 nicht kennen: dort startete die App sonst gar nicht)
 const reMemo = new Map();
-const wordRe = n => { if (!reMemo.has(n)) reMemo.set(n, new RegExp(`(?<![\\p{L}\\d])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])`, 'iu')); return reMemo.get(n); };
+const wordRe = n => { if (!reMemo.has(n)) reMemo.set(n, new RegExp(`(?:^|[^\\p{L}\\d])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])`, 'iu')); return reMemo.get(n); };
 // { label, w } oder null. Fragen („Kommt die Übernahme?“) sind Meinung oder Spekulation und zählen nicht.
 export function newsEvent(headline, names = []) {
   const h = String(headline || '').trim();
