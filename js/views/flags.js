@@ -56,15 +56,25 @@ export function nameMatches(code, input) {
 }
 
 // ---------- Auswahl ----------
-// Fällt auf die GitHub-Seite zurück, falls die Flaggen am aktuellen Ort fehlen
-const FB = `if(!this.dataset.f){this.dataset.f=1;this.src='https://rokalxptx.github.io/AllrounderApp/'+this.getAttribute('src')}`;
 // Diese Gebiete führen offiziell die französische Flagge: nur im Lexikon, im Quiz wären sie nicht zu unterscheiden
 const SAME = { GF: 'FR', GP: 'FR', RE: 'FR', YT: 'FR', MF: 'FR', BL: 'FR', PM: 'FR', WF: 'FR' };
 // Staaten mit (fast) gleicher Flagge: nie zusammen als Antwort, beim Eintippen zählt beides
 export const TWIN = { ID: 'MC', MC: 'ID', RO: 'TD', TD: 'RO' };
 const FILE = { SH: 'sh-hl' };
-const srcOf = code => `flags/${FILE[code] || code.toLowerCase()}.svg`;
-const flagImg = (code, cls = '', sync = false) => `<img class="flg ${cls}" src="${srcOf(code)}" alt="" decoding="${sync ? 'sync' : 'async'}" draggable="false" onerror="${FB}">`;
+// Im Artifact ist kein Platz für 242 Einzelbilder. Dort liegen alle in flags/all.json ({ "de": "<svg …>" }), im Repository wird die Datei nicht gebraucht.
+let bundle = null, bundleP = null;
+const fileOf = code => FILE[code] || code.toLowerCase();
+export const srcOf = code => bundle?.[fileOf(code)] || `flags/${fileOf(code)}.svg`;
+const loadBundle = () => (bundleP ||= fetch('flags/all.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(o => { bundle = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, URL.createObjectURL(new Blob([v], { type: 'image/svg+xml' }))])); })
+  .catch(() => { bundleP = null; }));
+// Lädt eine Flagge nicht: einmal aus der Sammeldatei nachladen
+addEventListener('error', async e => {
+  const i = e.target, k = i?.tagName === 'IMG' && !i.dataset.f && i.getAttribute('src')?.match(/^flags\/([\w-]+)\.svg$/)?.[1];
+  if (!k) return;
+  i.dataset.f = 1; await loadBundle(); if (bundle?.[k]) i.src = bundle[k];
+}, true);
+const flagImg = (code, cls = '', sync = false) => `<img class="flg ${cls}" src="${srcOf(code)}" alt="" decoding="${sync ? 'sync' : 'async'}" draggable="false">`;
 const pool = o => FLAGS.filter(f => !SAME[f[0]] && (o.terr || !f[2]) && (o.region === 'all' || f[1] === o.region));
 const byCode = new Map(FLAGS.map(f => [f[0], f]));
 const wrongs = () => F().wrong.filter(c => byCode.has(c) && !SAME[c]);

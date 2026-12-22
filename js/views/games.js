@@ -7,7 +7,7 @@ import { icon, badge } from '../icons.js';
 import { FLAGS } from '../data/flags.js';
 import { capitalOf, capitalAlts } from '../data/capitals.js';
 import { WORDS } from '../data/words.js';
-import { nameOf, REGIONS, norm, lev, TWIN } from './flags.js';
+import { nameOf, REGIONS, norm, lev, TWIN, srcOf } from './flags.js';
 import { addXp, answerXp, levelCard, levelGain, xpOf } from '../services/quizlevel.js';
 
 const S = () => {
@@ -554,7 +554,7 @@ function pairsStart(mode) {
   const pool = shuffle(STATES.filter(f => inRegion(f, o.region))).filter((f, i, a) => !a.slice(0, i).some(x => x[0] === TWIN[f[0]]));
   if (pool.length < n) { toast('Zu wenige Länder in dieser Auswahl'); return; }
   const codes = pool.slice(0, n).map(f => f[0]);
-  codes.forEach(c => { const i = new Image(); i.src = `flags/${c.toLowerCase()}.svg`; });
+  codes.forEach(c => { const i = new Image(); i.src = srcOf(c); });
   clearTimeout(pT);
   P = { mode, n, cards: shuffle(codes.flatMap(c => [{ c, f: 'f' }, { c, f: mode === 'name' ? 'n' : 'f' }])), open: [], ok: new Set(), moves: 0, t0: 0, done: false, o: { ...o } };
   pushSub(); sub = 'pairs'; draw(); window.scrollTo(0, 0);
@@ -592,7 +592,7 @@ function pairsDone() {
 }
 function pairsHtml() {
   const cols = P.n === 6 ? 3 : 4, t = P.secs || 0;
-  const flag = c => `<img class="pr-flag" src="flags/${c.toLowerCase()}.svg" alt="" draggable="false">`;
+  const flag = c => `<img class="pr-flag" src="${srcOf(c)}" alt="" draggable="false">`;
   const end = P.done ? `<div class="card wj-end"><b class="up">${P.moves === P.n ? 'Perfekt, kein einziger Fehlgriff!' : P.newBest ? 'Neuer Bestwert!' : 'Geschafft!'}</b>
       <p class="small" style="margin:4px 0 8px">${P.moves} Züge · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} min${!P.newBest && P.prev ? ` · Bestwert ${P.prev.v} Züge` : ''}</p>
       ${levelGain('games', P.gain, P.xp0)}
