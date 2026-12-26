@@ -3,7 +3,7 @@ import { esc, on, relDay, fmtNum } from '../util.js';
 import { formSheet, toast, tip } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
-import { CATEGORIES, CAT_ICON, parseItem } from '../services/shopping.js';
+import { CATEGORIES, CAT_ICON, parseItem, splitItems } from '../services/shopping.js';
 import { P, low, expiresIn, addPantry, restock } from '../services/pantry.js';
 
 let filter = 'all';
@@ -83,7 +83,7 @@ function bind(el) {
   on(el, 'submit', '[data-padd]', e => {
     e.preventDefault();
     const inp = el.querySelector('#pantry-quick');
-    const parts = inp.value.split(/[,;]\s*/).map(s => s.trim()).filter(Boolean);
+    const parts = splitItems(inp.value);
     if (!parts.length) { inp.focus(); return; }
     parts.forEach(p => { const it = parseItem(p); addPantry({ name: it.name, qty: it.qty ?? 1, unit: it.unit }); });
     refresh();

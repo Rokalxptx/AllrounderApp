@@ -3,7 +3,7 @@ import { esc, on } from '../util.js';
 import { formSheet, toast, withUndo, tip, registerSwipe } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
-import { CATEGORIES, CAT_ICON, addItem, parseItem, fmtQty, frequent } from '../services/shopping.js';
+import { CATEGORIES, CAT_ICON, addItem, parseItem, splitItems, fmtQty, frequent } from '../services/shopping.js';
 import { stockFromShopping, unstockFromShopping } from '../services/pantry.js';
 
 // Abhaken füllt passenden Vorrat auf, Zurücknehmen zieht wieder ab
@@ -69,7 +69,7 @@ function bind(el) {
     const v = input.value.trim();
     if (!v) return;
     // mehrere Artikel mit Komma trennen
-    v.split(/[,;]\s*/).filter(Boolean).forEach(part => addItem(parseItem(part)));
+    splitItems(v).forEach(part => addItem(parseItem(part)));
     input.value = '';
     save(); refresh();
     el.querySelector('#shop-quick')?.focus();
@@ -84,7 +84,7 @@ function bind(el) {
   on(el, 'click', '[data-edit]', (e, t) => editItem(state.shopping.find(x => x.id === t.dataset.edit)));
   on(el, 'click', '[data-share]', async () => {
     const open = state.shopping.filter(i => !i.done);
-    const text = 'Einkaufsliste:\n' + CATEGORIES.flatMap(c => open.filter(i => i.category === c).map(i => `• ${i.name}${i.qty != null ? ' (' + fmtQty(i.qty, i.unit) + ')' : ''}`)).join('\n');
+    const text = 'Einkaufsliste:\n' + CATEGORIES.flatMap(c => open.filter(i => (CATEGORIES.includes(i.category) ? i.category : 'Sonstiges') === c).map(i => `• ${i.name}${i.qty != null ? ' (' + fmtQty(i.qty, i.unit) + ')' : ''}`)).join('\n');
     try {
       if (navigator.share) await navigator.share({ text });
       else { await navigator.clipboard.writeText(text); toast('In die Zwischenablage kopiert'); }

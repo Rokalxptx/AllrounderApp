@@ -5,7 +5,7 @@ Alle Daten liegen lokal im Browser des Geräts (Backup per Export/Import in den 
 
 ## Module
 - **Start**: Termine, Aufgaben, Essen, Einkauf, Märkte, wichtige Mails, Wasser, Gewohnheiten, Wetter
-- **Kalender**: Monat/Woche, wiederkehrende Termine, Erinnerungen, Farben; Aufgaben mit Datum erscheinen mit
+- **Kalender**: Monat/Woche/Liste, Serien (einzelne Termine ändern oder löschen), mehrtägige Termine, Ort, Erinnerungen, Farben, Import/Export (.ics); Aufgaben mit Datum erscheinen mit
 - **Aufgaben**: Schnelleingabe („Steuer machen morgen !! #Finanzen“), Priorität, Kategorien, Unteraufgaben, Wiederholung
 - **Einkaufsliste**: Mengen/Einheiten („2 kg Kartoffeln“), automatische Sortierung nach Kategorie, Duplikate werden zusammengeführt, Teilen
 - **Essensplan**: proteinreicher Wochenplan (Frühstück, Mittag, Abend, Snack), Nährwerte, Tauschen, Favoriten, Zutaten einzeln oder für die ganze Woche auf die Liste
@@ -13,6 +13,7 @@ Alle Daten liegen lokal im Browser des Geräts (Backup per Export/Import in den 
 - **E-Mails**: Gmail nur lesend, Wichtigkeit nach Regeln (VIP, Schlagwörter, Gmail-„wichtig“), Datum direkt in den Kalender
 - **Saison-Designs**: Weihnachten, Silvester, Valentinstag, Ostern, Sommer, Herbst, Halloween (abschaltbar)
 - **Neu**: Schnell-Hinzufügen-Knopf, Rückgängig nach Löschen, Feiertage (je Bundesland), Countdowns, Kalender-Import/Export (.ics), 5-Tage-Wetter, eigene Rezepte, Mahlzeiten abhaken mit Protein-/Kalorienbilanz, Aktien-Depot mit Gewinn/Verlust, Fokus-Timer, verschlüsselter Sync über ein privates GitHub-Gist, Einrichtungs-Assistent, Tastenkürzel (n = neu, / = Suche, 1–6 = Bereiche)
+- **Spiele**: täglich Wortjagd, Sudoku, Zielzahl und Denk-Test, dazu 2048, Paare, Kopfrechnen, Zahlen merken, Hauptstädte, Umrisse, Flaggen- und Wissensquiz mit XP und Leveln
 - **Extras**: Wetter (Open-Meteo), Notizen, Gewohnheiten mit Serien, Wasser-Tracker mit Erinnerung, Suche („/“), Hell/Dunkel
 
 ## Einrichtung
@@ -34,6 +35,16 @@ Die App fordert nur `gmail.readonly` an. Der Zugangsschlüssel wird nicht gespei
 ```
 python3 -m http.server 8000
 ```
+
+## Daten, Sicherungen und Sync
+- `js/services/snapshots.js`: tägliche Sicherung in IndexedDB, die letzten 10 bleiben. Wiederherstellen unter *Einstellungen → Backup*.
+- `js/services/sync.js` und `syncmerge.js`: verschlüsselter Abgleich über ein geheimes Gist. Beide Seiten werden anhand des letzten gemeinsamen Stands zusammengeführt. Kurse, News und Mails bleiben auf dem Gerät.
+
+## Tests
+```
+node --test scripts/tests/*.test.mjs
+```
+Prüft Wiederholungen, Texteingabe, Beträge, Kalender-Import und das Zusammenführen beim Sync.
 
 ## Änderungen veröffentlichen
 Die App startet auf den Geräten aus dem Speicher. Nach jeder Änderung an `js/`, `styles.css`, `index.html`, `icons/`, `img/` oder `fonts/` deshalb:
