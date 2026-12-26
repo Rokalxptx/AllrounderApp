@@ -1,4 +1,4 @@
-import { state, subscribe } from './store.js';
+import { state, subscribe, onOtherWindow } from './store.js';
 import { $, esc, relDay } from './util.js';
 import { applySeason, applyMode } from './seasons.js';
 import { applyDesign } from './design.js';
@@ -8,7 +8,7 @@ import { setUndoHook, openSheet, formSheet, toast, longPress, actionMenu } from 
 import { editTodo } from './views/todos.js';
 import { editEvent } from './views/calendar.js';
 import { editNote } from './views/notes.js';
-import { addItem, parseItem } from './services/shopping.js';
+import { addItem, parseItem, splitItems } from './services/shopping.js';
 import { save } from './store.js';
 import * as dashboard from './views/dashboard.js';
 import * as calendar from './views/calendar.js';
@@ -49,6 +49,7 @@ import { depotScore } from './services/depotscore.js';
 import { STATES } from './services/holidays.js';
 import { setCity } from './services/weather.js';
 import { today as todayKey } from './util.js';
+import { dailySnapshot } from './services/snapshots.js';
 
 const ROUTES = {
   '': { mod: dashboard, label: 'Start', ico: 'home' },
@@ -114,19 +115,36 @@ function renderNav() {
   const moreActive = !isTab(name);
   const n = tabCount();
   $('#tabbar').innerHTML = [...tabList(), 'more'].map(k => [k, ROUTES[k]]).map(([k, r]) =>
-    `<a href="#/${k}" class="${k === name || (k === 'more' && moreActive) ? 'active' : ''}"${n[k] ? ` aria-label="${esc(r.label)}, ${n[k]} offen"` : ''}>${icon(r.ico, 23)}${n[k] ? `<span class="tab-badge" aria-hidden="true">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}${esc(r.label)}</a>`).join('');
+    `<a href="#/${k}" class="${k === name || (k === 'more' && moreActive) ? 'active' : ''}"${k === name ? ' aria-current="page"' : ''}${n[k] ? ` aria-label="${esc(r.label)}, ${n[k]} offen"` : ''}>${icon(r.ico, 23)}${n[k] ? `<span class="tab-badge" aria-hidden="true">${n[k] > 99 ? '99+' : n[k]}</span>` : ''}${esc(r.label)}</a>`).join('');
   $('#nav').innerHTML = `<div class="brand">${icon('logo', 22)}Hub</div>` + Object.entries(ROUTES).filter(([, r]) => !r.tabOnly).map(([k, r]) =>
-    `<a href="#/${k}" class="${k === name ? 'active' : ''}">${icon(r.ico, 19)}${esc(r.label)}</a>`).join('');
+    `<a href="#/${k}" class="${k === name ? 'active' : ''}"${k === name ? ' aria-current="page"' : ''}>${icon(r.ico, 19)}${esc(r.label)}</a>`).join('');
 }
 
 // Unterseiten (aus „Mehr“) bekommen auf dem Handy einen Zurück-Knopf
 function renderView() {
-  current.mod.render(view);
+  try { current.mod.render(view); }
+  catch (e) {
+    // Ein Fehler in einem Bereich darf nicht die ganze App leer lassen
+    setTimeout(() => { throw e; });
+    view.innerHTML = `<div class="page-head"><div><h1>${esc(current.label)}</h1></div></div><section class="card empty empty-cta" role="alert">Dieser Bereich lässt sich gerade nicht anzeigen. Deine Daten sind noch da.
+      <button class="btn sm" data-reload>Neu laden</button>${routeName() === 'settings' ? '' : '<a class="btn ghost sm" href="#/settings">Früheren Stand holen</a>'}</section>`;
+    view.querySelector('[data-reload]').onclick = () => location.reload();
+  }
   const name = routeName();
-  if (!isTab(name) && name !== 'more' && !location.hash.includes('?') && matchMedia('(max-width: 899px)').matches) {
+  if (!isTab(name) && name !== 'more' && (!location.hash.includes('?') || name === 'review') && matchMedia('(max-width: 899px)').matches) {
     view.insertAdjacentHTML('afterbegin', `<a class="back" href="#/more">${icon('left', 20)} Mehr</a>`);
   }
+  markPressed(view);
 }
+
+// Umschalter und Filter: VoiceOver soll vorlesen, was gerade ausgewählt ist (sichtbar ist es nur an der Farbe)
+function markPressed(root = document) {
+  for (const g of root.querySelectorAll('.seg, .chips, .md-chips')) {
+    const b = [...g.children].filter(x => x.tagName === 'BUTTON');
+    if (g.classList.contains('seg') || b.some(x => x.classList.contains('on'))) for (const x of b) x.setAttribute('aria-pressed', x.classList.contains('on'));
+  }
+}
+document.addEventListener('click', e => { if (e.target.closest?.('.seg, .chips, .md-chips, [data-tab]')) setTimeout(markPressed); });
 
 export function refresh() {
   const active = document.activeElement;
@@ -170,7 +188,16 @@ window.addEventListener('scroll', () => {
   const y = window.scrollY, show = y > 72 && !!miniText;
   scrollMemo[routeKey()] = y;
   if (show !== miniShown) { miniShown = show; $('#minihead').classList.toggle('show', show); }
+  fabFollow(y);
 }, { passive: true });
+// Plus-Knopf: beim Runterscrollen aus dem Weg (er verdeckt sonst Tasten), beim Hochscrollen, oben und ganz unten wieder da
+let fabY = 0, fabAway = false;
+function fabFollow(y) {
+  if (Math.abs(y - fabY) < 12 && y > 40) return;
+  const away = y > fabY && y > 120 && y + innerHeight < document.documentElement.scrollHeight - 30;
+  fabY = y;
+  if (away !== fabAway) { fabAway = away; $('#fab').classList.toggle('away', away); }
+}
 let miniText = '', miniShown = false;
 function miniTitle() {
   const h = view.querySelector('.page-head h1, .hero h1');
@@ -199,7 +226,7 @@ function navigate() {
   if (document.documentElement.dataset.motion !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     view.classList.add('enter'); setTimeout(() => view.classList.remove('enter'), 450);
   }
-  miniTitle();
+  miniTitle(); fabY = window.scrollY; fabAway = false; $('#fab').classList.remove('away');
   document.title = name ? `${current.label} · Hub` : 'Hub';
   try { localStorage.setItem('hub.last', name); } catch { /* */ }
 }
@@ -213,11 +240,12 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 function quickAdd() {
   if (document.querySelector('.sheet-backdrop')) return;
   const opts = [['todo', 'check', 'green', 'Aufgabe'], ['event', 'calendar', 'red', 'Termin'], ['shop', 'cart', 'blue', 'Einkauf'], ['note', 'note', 'amber', 'Notiz'], ['expense', 'wallet', 'green', 'Ausgabe'], ['bday', 'cake', 'pink', 'Geburtstag']];
+  let rec = null; // laufende Spracheingabe
   openSheet('Hinzufügen', `<form class="capture" data-cap>
       <div class="cap-row"><input id="cap-in" type="text" autocomplete="off" enterkeyhint="done" placeholder="Einfach eintippen … z. B. „Zahnarzt Freitag 15 Uhr“ oder „12 € Döner“" autofocus>${SR ? `<button type="button" class="mic" data-mic aria-label="Spracheingabe">${icon('mic', 20)}</button>` : ''}</div>
       <div class="chips recent-cap" id="cap-recent"></div>
       <div class="nl-preview" id="cap-prev"><span class="muted small">Datum, Uhrzeit und Wiederholung werden erkannt: „morgen“, „Freitag 15 Uhr“, „jeden Montag“, „in 3 Tagen“, „!!“, „#Kategorie“.</span></div>
-      <div class="row nowrap" style="gap:8px;margin-top:10px"><button type="submit" class="btn" style="flex:1" data-as="">Speichern</button><button type="button" class="btn ghost" data-as="todo">Als Aufgabe</button><button type="button" class="btn ghost" data-as="event">Als Termin</button></div>
+      <div class="row nowrap cap-acts"><button type="submit" class="btn" style="flex:1" data-as="">Speichern</button><button type="button" class="btn ghost" data-as="todo">Aufgabe</button><button type="button" class="btn ghost" data-as="event">Termin</button><button type="button" class="btn ghost" data-as="shop">Einkauf</button></div>
     </form>
     <div class="group-label" style="margin-top:16px">Oder ausführlich</div>
     <div class="quick-grid">${opts.map(([k, ic, tone, l]) => `<button type="button" data-q="${k}"><span class="ib lg ${tone}">${icon(ic, 22)}</span>${l}</button>`).join('')}</div>`, {
@@ -234,7 +262,6 @@ function quickAdd() {
       const isMoney = v => /€|\beuro?\b/i.test(v) && parseExpense(v);
       const mic = el.querySelector('[data-mic]');
       if (mic) {
-        let rec = null;
         mic.onclick = () => {
           if (rec) { rec.stop(); return; }
           rec = new SR(); rec.lang = 'de-DE'; rec.interimResults = true; rec.maxAlternatives = 1;
@@ -253,6 +280,11 @@ function quickAdd() {
       const go = kind => {
         if (!inp.value.trim()) { inp.focus(); return; }
         rememberCap(inp.value.trim());
+        if (kind === 'shop') {
+          const parts = splitItems(inp.value); parts.forEach(p => addItem(parseItem(p))); save(); close(); refresh();
+          toast(parts.length === 1 ? 'Steht auf der Einkaufsliste' : `${parts.length} Artikel auf der Einkaufsliste`, { action: 'Öffnen', onAction: () => { location.hash = '#/shopping'; } });
+          return;
+        }
         const x = !kind && isMoney(inp.value.trim());
         if (x) {
           const e = addExpense(x); close(); refresh();
@@ -273,6 +305,7 @@ function quickAdd() {
       });
       if (!matchMedia('(min-width: 700px)').matches) setTimeout(() => inp.focus(), 250);
     },
+    onClose() { rec?.abort(); }, // Fenster zu: Mikrofon aus
   });
 }
 
@@ -292,7 +325,7 @@ export function quickAddType(k) {
         else if (k === 'expense') money.editExpense(null);
         else if (k === 'bday') birthdays.editBday(null);
         else formSheet('Auf die Einkaufsliste', [{ name: 'text', label: 'Artikel (mehrere mit Komma trennen)', placeholder: 'z. B. 2 kg Kartoffeln, Milch', autofocus: true }], d => {
-          const parts = d.text.split(/[,;]\s*/).filter(Boolean);
+          const parts = splitItems(d.text);
           parts.forEach(p => addItem(parseItem(p)));
           save(); refresh(); if (parts.length) toast(`${parts.length} Artikel hinzugefügt`);
         }, { submitLabel: 'Hinzufügen' });
@@ -332,10 +365,17 @@ longPress($('#tabbar'), 'a', a => {
 // Kurzes Vibrieren beim Abhaken (nur wo das Gerät es unterstützt)
 document.addEventListener('change', e => { if (e.target.matches?.('input.check') && e.target.checked) navigator.vibrate?.(8); });
 
+// Zeilen und Karten, die wie Tasten funktionieren, auch mit Enter und Leertaste öffnen
+document.addEventListener('keydown', e => {
+  if ((e.key !== 'Enter' && e.key !== ' ') || e.defaultPrevented || !e.target.matches?.('[role=button][tabindex], [role=link][tabindex]') || e.target.matches('a, button')) return;
+  e.preventDefault(); e.target.click();
+});
+
 // Tastenkürzel: "/" Suche, "n" Neu, "g" + Buchstabe zum Wechseln
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); document.querySelector('.sheet-backdrop')?.click(); location.hash = '#/search'; setTimeout(() => document.getElementById('search-q')?.focus(), 80); return; }
   if (/input|textarea|select/i.test(document.activeElement?.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (document.documentElement.classList.contains('fq-playing')) return; // im Spiel gehören Ziffern und Buchstaben dem Spiel
   if (e.key === '/') { e.preventDefault(); location.hash = '#/search'; }
   else if (e.key === 'n') { e.preventDefault(); quickAdd(); }
   else if (/^[1-6]$/.test(e.key)) { const t = tabList()[Number(e.key) - 1]; if (t !== undefined) location.hash = '#/' + t; }
@@ -367,6 +407,9 @@ startReminders();
 const newsTick = () => loadNews().then(() => { refreshBg('news', ''); });
 newsTick(); setInterval(newsTick, 20 * 60 * 1000);
 focus.startFocusTicker();
+onOtherWindow(() => { applySeason(); applyMode(); applyDesign(); refreshBg(); });
+// Tägliche Sicherung, und den Browser bitten, die Daten bei Platzmangel nicht zu löschen
+setTimeout(() => { dailySnapshot(); navigator.storage?.persist?.().catch(() => {}); }, 4000);
 startSync(() => { applySeason(); applyMode(); applyDesign(); refreshBg(); });
 
 // Nach unten ziehen = alles neu laden
@@ -384,8 +427,8 @@ addEventListener('online', () => { netState(); toast('Wieder online'); }); addEv
 setUndoHook(() => { applySeason(); refresh(); });
 
 // Tageswechsel: Ansicht und Saison aktualisieren
-let lastDay = new Date().getDate();
-const tick = () => { if (state.settings.mode === 'time') applyMode(); const d = new Date().getDate(); if (d !== lastDay) { lastDay = d; applySeason(); refresh(); } };
+let lastDay = todayKey();
+const tick = () => { if (state.settings.mode === 'time') applyMode(); const d = todayKey(); if (d !== lastDay) { lastDay = d; applySeason(); renderNav(); refreshBg(); dailySnapshot(); } };
 setInterval(tick, 60_000);
 // Beim Zurückkehren in die App (iPhone pausiert Timer im Hintergrund) sofort auf neuen Tag prüfen
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick(); });
@@ -423,8 +466,28 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.22b';
+const APP_VERSION = '2026.12.22h';
+const newsItem = ([ic, tone, t, d]) => `<li>${badge(ic, tone)}<div><b>${t}</b><span class="small muted">${d}</span></div></li>`;
 const WHATS_NEW = [
+  ['sparkle', 'amber', 'Dein Jahr 2026', 'Unter Rückblick gibt es jetzt neben der Woche auch das ganze Jahr: Aufgaben, Ziele, Trainings, Stimmung, Lernzeit und Ausgaben. Rund um Silvester steht es auch auf der Startseite. Teilen geht ohne die Ausgaben.'],
+  ['dumbbell', 'indigo', 'Fortschritt im Training', 'Tippe auf eine Übung und sieh, wie sich dein Gewicht entwickelt hat. Neue Bestwerte meldet die App nach dem Training. In den Finanzen zeigt ein Tipp auf eine Kategorie nur deren Buchungen.'],
+  ['check', 'green', 'Aufgaben und Notizen', 'Überfälliges legst du mit „Alle auf heute“ auf einen Schlag um, und Titel haben mehr Platz. In Notizen machst du mit einer Taste aus einer Zeile eine Checkliste, Enter setzt sie fort.'],
+  ['mic', 'violet', 'Schnelleingabe versteht mehr', '„Montagmorgen 9 Uhr“, „jeden Abend lesen“, „in 30 Minuten Wäsche“ und „Miete am 5.“ werden richtig erkannt. Beim Einkauf landet Apfelsaft bei den Getränken statt beim Obst, und die Liste merkt sich, wenn du einen Artikel selbst umsortierst. Auch Ausgaben werden besser einsortiert.'],
+  ['dumbbell', 'blue', 'Training läuft weiter', 'Eingetippte Gewichte bleiben stehen, wenn du zwischendurch woanders hinwechselst oder die App neu startet. Der Fokus-Timer darf jetzt auch auf dem iPhone klingeln, solange die App offen ist.'],
+  ['heart', 'green', 'Robuster', 'Ein beschädigter oder unvollständiger Eintrag, zum Beispiel aus einem alten Backup, lässt die App nicht mehr leer. Klappt ein Bereich nicht, zeigt er einen Hinweis und der Rest läuft weiter. „Rückgängig“ nimmt nur noch die eine Aktion zurück und lässt stehen, was du danach eingetragen hast.'],
+  ['sun', 'amber', 'Besser lesbar', 'Schrift auf farbigem Grund ist in allen Farben, hell und dunkel, kräftiger. Kleine Tasten lassen sich leichter treffen, und VoiceOver liest bei jedem Kästchen vor, wozu es gehört.'],
+  ['flag', 'red', 'Aktien: Wichtig für dich', 'Oben im Überblick steht jetzt nur, was deine Werte wirklich betrifft: ungewöhnliche Kurse, Quartalszahlen, Übernahmen und andere echte Ereignisse, Kursalarme, Sparpläne und Ausschüttungen. Ist nichts los, steht das auch da. Das Börsen-Briefing entfällt dafür, Vorschläge findest du unter „Entdecken“, und automatisch erzeugte Meldungen sind aus „Für mich“ verschwunden.'],
+  ['trend', 'green', 'Aktien rechnen genauer', 'Nachts und morgens zeigte „heute“ oft die Veränderung von zwei Tagen, das stimmt jetzt. Der Depot-Verlauf zeigt deine echte Rendite ab dem ersten Kauf. Der Freibetrag rechnet wie das Finanzamt: älteste Käufe zuerst, Dividenden nur für Aktien, die du schon hattest. Börsenfeiertage und Aktiensplits kennt die App jetzt auch.'],
+  ['repeat', 'violet', 'Sync repariert', 'Der Abgleich zwischen Geräten scheiterte, sobald viele Daten da waren. Er läuft jetzt und führt Änderungen von beiden Geräten zusammen, statt eine Seite zu überschreiben.'],
+  ['download', 'green', 'Automatische Sicherungen', 'Einmal am Tag merkt sich die App deinen Stand. Unter Einstellungen > Backup holst du einen früheren Tag zurück. Schließt du ein Fenster aus Versehen, bringt „Weiter bearbeiten“ deine Eingaben wieder.'],
+  ['calendar', 'red', 'Kalender: Serien, Urlaub, Ort', 'Bei wiederholten Terminen änderst oder löschst du nur einen, alle ab einem Tag oder die ganze Serie. Termine können mehrere Tage dauern, einen Ort haben (öffnet Karten) und an einem Tag enden. Der Import aus Google und Apple versteht jetzt auch Ausnahmen und mehrtägige Termine.'],
+  ['habit', 'teal', 'Gewohnheiten mit Wochenziel', 'Zum Beispiel „Gym, 3-mal pro Woche“. Die Serie zählt dann Wochen statt Tage.'],
+  ['wallet', 'green', 'Finanzen: Verlauf', 'Die letzten 6 Monate als Balken, antippen öffnet den Monat. Beträge wie „1.234,50“ und „2 Döner 14 €“ werden richtig gelesen, und pausierte Abos behalten ihre alten Abbuchungen.'],
+  ['check', 'green', 'Aufgaben und Texteingabe', 'Wiederholte Aufgaben entstehen nicht mehr doppelt. „Halb 8“, „heute Abend“ oder „nächste Woche Freitag“ werden verstanden, und „Kapitel 3-4 lesen“ wird kein Termin mehr. Beim Plus geht Text auch direkt auf die Einkaufsliste.'],
+  ['search', 'blue', 'Suche findet mehr', 'Mehrere Wörter in beliebiger Reihenfolge, dazu Tagebuch, Gewohnheiten und alle Bereiche.'],
+  ['sudoku', 'blue', 'Neu: Sudoku', 'Jeden Tag ein neues Rätsel, dazu freie Rätsel in drei Stufen. Mit Notizen, und die Tipps erklären dir, warum eine Zahl passt. Alle Rätsel sind ohne Raten lösbar.'],
+  ['tiles', 'orange', 'Neu: 2048', 'Wische gleiche Zahlen zusammen, bis du 2048 erreichst. Dein Stand bleibt gespeichert, und dreimal pro Spiel kannst du einen Zug zurücknehmen.'],
+  ['gamepad', 'violet', 'Spiele merken sich deinen Stand', 'Den Denk-Test, freie Wortjagd und freie Zielzahl kannst du unterbrechen und später weiterspielen. Oben siehst du, wie viele Tagesrätsel du diese Woche jeden Tag gelöst hast. Am PC springt die App beim Tippen im Spiel nicht mehr in einen anderen Bereich.'],
   ['sparkle', 'amber', 'Flüssiger und schneller', 'Der Kartenstil „Glas“ ruckelt beim Scrollen nicht mehr, die App startet aus dem Speicher statt jede Datei neu abzufragen, und neue Kurse oder News laden erst nach, wenn du gerade nicht scrollst oder tippst.'],
   ['check', 'green', 'Anzeigefehler behoben', 'Farbflecken im Hintergrund laufen weicher aus, Prozentwerte bei Aktien werden nicht mehr abgeschnitten, Rot ist im Dunkelmodus besser lesbar, gewählte Tasten heben sich dort klarer ab, und mit großer Schrift läuft nichts mehr über den Rand. In den Suchfeldern springt der Cursor beim Tippen nicht mehr ans Ende.'],
   ['sparkle', 'violet', 'Alle Symbole neu gezeichnet', 'Jeder Bereich hat jetzt sein eigenes Symbol in zwei Tönen und seine eigene Farbe. In der Leiste unten ist das Symbol gefüllt, wo du gerade bist. Lieber dezenter? Einstellungen > Design > Symbol-Kacheln > Zart.'],
@@ -535,7 +598,7 @@ const WHATS_NEW = [
   ['sunrise', 'amber', 'Briefing erweitert', 'Zeigt jetzt auch Geburtstage, Abbuchungen und ablaufende Lebensmittel.'],
 ];
 function whatsNew() {
-  openSheet('Neu in deiner App', `<ul class="whatsnew">${WHATS_NEW.map(([ic, tone, t, d]) => `<li>${badge(ic, tone)}<div><b>${t}</b><span class="small muted">${d}</span></div></li>`).join('')}</ul>
+  openSheet('Neu in deiner App', `<ul class="whatsnew">${WHATS_NEW.slice(0, 12).map(newsItem).join('')}</ul><details class="wn-old"><summary>Ältere Neuerungen</summary><ul class="whatsnew">${WHATS_NEW.slice(12).map(newsItem).join('')}</ul></details>
     <div class="actions"><button class="btn" data-close style="flex:1">Alles klar</button></div>`);
 }
 export const showWhatsNew = whatsNew;

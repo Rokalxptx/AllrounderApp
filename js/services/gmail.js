@@ -43,7 +43,7 @@ export function disconnect() {
 }
 
 async function api(path) {
-  const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/${path}`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => { throw new Error('Keine Verbindung zu Gmail'); });
   if (r.status === 401) { token = null; throw new Error('Anmeldung abgelaufen, bitte neu verbinden'); }
   if (!r.ok) throw new Error(`Gmail-Fehler ${r.status}`);
   return r.json();
@@ -87,13 +87,15 @@ function decode(s) { const t = document.createElement('textarea'); t.innerHTML =
 
 // Sucht ein Datum wie 24.12.2026 oder 24.12. im Text
 export function findDate(text) {
-  const m = text.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{2,4})?/);
+  const m = text.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})?(?!\d)/);
   if (!m) return null;
   const now = new Date();
   let y = m[3] ? Number(m[3].length === 2 ? '20' + m[3] : m[3]) : now.getFullYear();
   const d = Number(m[1]), mo = Number(m[2]);
   if (d < 1 || d > 31 || mo < 1 || mo > 12) return null;
   if (!m[3] && new Date(y, mo - 1, d) < new Date(now.getFullYear(), now.getMonth(), now.getDate())) y++;
+  if (new Date(y, mo - 1, d).getDate() !== d) return null; // z. B. 31.4.
+  if (new Date(y, mo - 1, d) < new Date(now.getFullYear(), now.getMonth(), now.getDate())) return null; // vorbei („Rechnung vom 03.01.“): kein Termin
   return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 

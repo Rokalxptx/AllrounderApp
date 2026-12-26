@@ -1,9 +1,10 @@
 // Fokus-Timer (Pomodoro)
 import { state, save } from '../store.js';
-import { esc, today, on } from '../util.js';
+import { esc, today, dkey, on } from '../util.js';
 import { toast } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
+import { notify } from '../services/reminders.js';
 import { logMinutes, fmtMin, weekMinutes } from '../services/study.js';
 
 const MODES = { focus: ['Fokus', 'focusMin'], short: ['Kurze Pause', 'shortMin'], long: ['Lange Pause', 'longMin'] };
@@ -17,9 +18,14 @@ export function remaining() {
 }
 const mmss = sec => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 
+// Das iPhone lässt Ton nur zu, wenn er beim Tippen freigeschaltet wurde: deshalb schon beim Start vorbereiten
+let ctx = null;
+function unlockSound() {
+  try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); } catch { /* kein Ton */ }
+}
 function beep() {
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    unlockSound();
     [0, .25, .5].forEach(t => {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
@@ -30,20 +36,26 @@ function beep() {
 }
 
 function finish() {
-  const s = f();
+  const s = f(), k = dkey(new Date(s.endAt || Date.now())); // zählt für den Tag, an dem die Runde zu Ende war
   s.running = false; s.endAt = null; s.remaining = null;
   if (s.mode === 'focus') {
-    const k = today(); s.sessions[k] = (s.sessions[k] || 0) + 1;
+    s.sessions[k] = (s.sessions[k] || 0) + 1;
     s.mode = s.sessions[k] % 4 === 0 ? 'long' : 'short';
     const subj = s.subject && state.study?.subjects.find(x => x.id === s.subject);
-    if (subj) { logMinutes(subj.id, s.focusMin); toast(`Fokus-Runde geschafft · ${subj.name}: ${fmtMin(weekMinutes(subj.id))} diese Woche`); }
+    if (subj) { logMinutes(subj.id, s.focusMin, k); toast(`Fokus-Runde geschafft · ${subj.name}: ${fmtMin(weekMinutes(subj.id))} diese Woche`); }
     else toast('Fokus-Runde geschafft. Zeit für eine Pause.');
   } else { s.mode = 'focus'; toast('Pause vorbei. Weiter geht’s.'); }
-  if ('Notification' in window && Notification.permission === 'granted') {
-    try { new Notification('Fokus-Timer', { body: s.mode === 'focus' ? 'Pause vorbei' : 'Fokus-Runde geschafft' }); } catch { /* */ }
-  }
+  if (state.settings.notifications && 'Notification' in window && Notification.permission === 'granted') notify('Fokus-Timer', s.mode === 'focus' ? 'Pause vorbei' : 'Fokus-Runde geschafft');
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
   beep();
+  save();
+}
+
+// Weiter zur nächsten Phase, ohne die Runde zu zählen
+function skip() {
+  const s = f();
+  s.running = false; s.endAt = null; s.remaining = null;
+  s.mode = s.mode === 'focus' ? 'short' : 'focus';
   save();
 }
 
@@ -96,17 +108,18 @@ export function render(el) {
   if (el.dataset.bound) return;
   el.dataset.bound = '1';
   on(el, 'click', '[data-toggle]', () => {
+    unlockSound();
     const s2 = f();
     if (s2.running) { s2.remaining = remaining(); s2.running = false; s2.endAt = null; }
     else { s2.endAt = Date.now() + remaining() * 1000; s2.running = true; s2.remaining = null; }
     save(); refresh();
   });
   on(el, 'click', '[data-reset]', () => { const s2 = f(); s2.running = false; s2.endAt = null; s2.remaining = null; save(); refresh(); });
-  on(el, 'click', '[data-skip]', () => { finish(); refresh(); });
+  on(el, 'click', '[data-skip]', () => { skip(); refresh(); });
   on(el, 'click', '[data-mode]', (e, t) => { const s2 = f(); s2.mode = t.dataset.mode; s2.running = false; s2.endAt = null; s2.remaining = null; save(); refresh(); });
   on(el, 'change', '[data-dur]', (e, t) => { const s2 = f(); s2[t.dataset.dur] = Math.max(1, Math.min(120, Number(t.value) || 25)); if (!s2.running) s2.remaining = null; save(); refresh(); });
   on(el, 'change', '#focus-subj', (e, t) => { f().subject = t.value; save(); });
-  on(el, 'change', '#focus-task', (e, t) => { f().task = t.value; save(); });
+  on(el, 'input', '#focus-task', (e, t) => { f().task = t.value; save(); });
 }
 
 export const focusRunning = () => f().running;

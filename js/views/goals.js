@@ -5,17 +5,19 @@ import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { G, yearProgress, pct, pace, addGoal, bump, toggleGoal, goalYears } from '../services/goals.js';
 
-let year = new Date().getFullYear();
+let thisYear = new Date().getFullYear(), year = thisYear;
 const nowYear = () => new Date().getFullYear();
 const n = v => fmtNum(v, Number.isInteger(v) ? 0 : 1);
 
 export function render(el) {
+  const y = new Date().getFullYear();
+  if (y !== thisYear) { if (year === thisYear) year = y; thisYear = y; } // Silvester bei offener App
   const years = goalYears();
   if (!years.includes(year)) year = new Date().getFullYear();
   const all = G().filter(g => g.year === year);
   const open = all.filter(g => !g.done), done = all.filter(g => g.done);
   const yp = yearProgress(year);
-  const carry = year >= nowYear() ? G().filter(g => g.year === year - 1 && !g.done) : [];
+  const carry = year >= nowYear() ? G().filter(g => g.year === year - 1 && !g.done && !G().some(x => x.year === year && x.title === g.title)) : [];
   const avg = all.length ? all.reduce((a, g) => a + pct(g), 0) / all.length : 0;
   const nowY = new Date().getFullYear();
   const yearChips = [...new Set([...years, ...(new Date().getMonth() >= 10 ? [nowY + 1] : [])])];
@@ -28,17 +30,17 @@ export function render(el) {
       <div class="card"><div class="meta">Fortschritt</div><div class="kpi">${Math.round(avg * 100)} %</div><span class="small muted">im Schnitt</span></div></div>` : ''}
     ${open.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('goal', 'green')}Offen</h2></div><ul class="list goal-list">${open.map(g => goalRow(g, yp)).join('')}</ul></section>` : ''}
     ${done.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('check', 'green')}Erreicht</h2></div><ul class="list goal-list">${done.map(g => goalRow(g, yp)).join('')}</ul></section>` : ''}
-    ${!all.length && carry.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('repeat', 'amber')}Aus ${year - 1} offen</h2></div>
+    ${carry.length ? `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('repeat', 'amber')}Aus ${year - 1} offen</h2></div>
       <p class="small muted" style="margin:-4px 0 10px">${carry.map(g => esc(g.title)).join(' · ')}</p>
       <button class="btn" data-gcarry>${icon('plus', 15)} ${carry.length === 1 ? 'Ziel' : `${carry.length} Ziele`} nach ${year} übernehmen</button></section>` : ''}
     ${!all.length ? `<section class="card"><div class="empty empty-cta">Noch keine Ziele für ${year}. Was möchtest du dieses Jahr schaffen?
-      <div class="chips" style="margin:0">${['12 Bücher lesen', '100 Trainings', '500 km laufen', 'Führerschein machen', '1000 € sparen'].map(x => `<button class="chip" data-gidea="${esc(x)}">${icon('plus', 13)} ${esc(x)}</button>`).join('')}</div></div></section>` : ''}`;
+      <div class="chips" style="margin:0;flex-wrap:wrap">${['12 Bücher lesen', '100 Trainings', '500 km laufen', 'Führerschein machen', '1000 € sparen'].map(x => `<button class="chip" data-gidea="${esc(x)}">${icon('plus', 13)} ${esc(x)}</button>`).join('')}</div></div></section>` : ''}`;
   bind(el);
 }
 
 function goalRow(g, yp) {
   const p = pct(g), pc = pace(g);
-  if (g.kind === 'check') return `<li><input type="checkbox" class="check" data-gcheck="${g.id}" ${g.done ? 'checked' : ''} aria-label="Erledigt"><div class="grow" data-gedit="${g.id}" style="cursor:pointer"><div class="title">${esc(g.title)}</div>${g.done && g.doneAt ? `<div class="meta">geschafft am ${new Date(g.doneAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}</div>` : ''}</div></li>`;
+  if (g.kind === 'check') return `<li><input type="checkbox" class="check" data-gcheck="${g.id}" ${g.done ? 'checked' : ''} aria-label="${esc(g.title)}"><div class="grow" data-gedit="${g.id}" style="cursor:pointer"><div class="title">${esc(g.title)}</div>${g.done && g.doneAt ? `<div class="meta">geschafft am ${new Date(g.doneAt).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}</div>` : ''}</div></li>`;
   return `<li class="goal"><div class="grow" data-gedit="${g.id}" style="cursor:pointer">
       <div class="row nowrap"><span class="grow title">${esc(g.title)}</span><b>${n(g.progress || 0)} / ${n(g.target)}${g.unit ? ' ' + esc(g.unit) : ''}</b></div>
       <div class="bar goal-bar ${g.done ? 'done' : ''}"><i style="width:${p * 100}%"></i>${!g.done && g.year === new Date().getFullYear() ? `<em style="left:${yp * 100}%"></em>` : ''}</div>
@@ -61,7 +63,7 @@ export function editGoal(g, preset) {
       { name: 'unit', label: 'Einheit', value: g?.unit ?? preset?.unit ?? '', placeholder: 'z. B. Bücher' },
     ] },
     ...(g?.kind === 'count' ? [{ name: 'progress', label: 'Aktueller Stand', type: 'number', step: 'any', value: g.progress ?? 0 }] : []),
-    { name: 'year', label: 'Jahr', type: 'select', value: g?.year || year, options: Object.fromEntries([nowY - 1, nowY, nowY + 1].map(y => [y, String(y)])) },
+    { name: 'year', label: 'Jahr', type: 'select', value: g?.year || year, options: Object.fromEntries([...new Set([g?.year || year, nowY - 1, nowY, nowY + 1])].sort().map(y => [y, String(y)])) },
   ], d => {
     if (!d.title) return false;
     const target = d.target > 0 ? d.target : null;

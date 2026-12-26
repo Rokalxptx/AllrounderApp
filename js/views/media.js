@@ -226,7 +226,7 @@ function quickRate() {
   openSheet('Schnell bewerten', `<div id="qr-wrap">${one()}</div>`, {
     onMount(sh, close) {
       const wrap = sh.querySelector('#qr-wrap');
-      const next = () => { queue.shift(); if (queue.length < 5) queue = quickQueue(k, 60).filter(y => !queue.includes(y)).concat(queue); wrap.innerHTML = one(); const c = wrap.querySelector('.md-qr-card'); c?.classList.add('in'); wrap.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close)); };
+      const next = () => { queue.shift(); if (queue.length < 5) queue = queue.concat(quickQueue(k, 60).filter(y => !queue.includes(y))); wrap.innerHTML = one(); const c = wrap.querySelector('.md-qr-card'); c?.classList.add('in'); wrap.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', close)); };
       wrap.addEventListener('click', e => {
         const x = queue[0]; if (!x) return;
         const f = e.target.closest('[data-qr]');
@@ -269,7 +269,6 @@ function bind(el) {
   });
   on(el, 'click', '[data-mhide]', (e, t) => { e.stopPropagation(); const key = t.dataset.mhide; hide(key); refresh(); toast('Wird nicht mehr vorgeschlagen', { action: 'Rückgängig', onAction: () => { unhide(key); refresh(); } }); });
   on(el, 'click', '[data-md]', (e, t) => { if (e.target.closest('[data-mlist],[data-mseen],[data-mhide]')) return; openDetail(t.dataset.md); });
-  on(el, 'keydown', '[data-md]', (e, t) => { if (e.key === 'Enter' && e.target === t) openDetail(t.dataset.md); });
   let tmr = null;
   on(el, 'input', '#md-q', (e, t) => { q = t.value; clearTimeout(tmr); tmr = setTimeout(() => showResults(el), 120); });
 }

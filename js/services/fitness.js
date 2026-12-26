@@ -38,9 +38,19 @@ export const sessionOn = k => F().sessions.find(s => s.date === k);
 
 // Letztes Gewicht je Übung (für die Vorgabe beim nächsten Training)
 export function lastWeight(name) {
-  const s = [...F().sessions].reverse().find(x => x.weights?.[name] != null);
-  return s ? s.weights[name] : null;
+  return exerciseHistory(name).at(-1)?.v ?? null; // nach Datum: der Sync kann die Reihenfolge der Einheiten ändern
 }
+
+// Verlauf einer Übung: [{ date, v }], ältester zuerst
+export const exerciseHistory = name => [...F().sessions].sort((a, b) => a.date.localeCompare(b.date)).filter(s => s.weights?.[name] > 0).map(s => ({ date: s.date, v: s.weights[name] }));
+// Übungen mit mindestens zwei Einträgen, zuletzt trainierte zuerst
+export function exerciseProgress() {
+  const names = [...new Set([...F().sessions].sort((a, b) => b.date.localeCompare(a.date)).flatMap(s => Object.keys(s.weights || {})))];
+  return names.map(name => ({ name, h: exerciseHistory(name) })).filter(x => x.h.length > 1)
+    .map(({ name, h }) => ({ name, n: h.length, now: h.at(-1).v, first: h[0].v, best: Math.max(...h.map(p => p.v)) }));
+}
+// Welche Gewichte sind neue Bestwerte (mehr als an allen anderen Tagen)?
+export const newRecords = (weights, k = today()) => Object.entries(weights).filter(([name, v]) => { const old = exerciseHistory(name).filter(p => p.date !== k); return old.length && v > Math.max(...old.map(p => p.v)); }).map(([name]) => name);
 
 export function finishSession(w, weights = {}, k = today()) {
   const f = F();
@@ -49,6 +59,14 @@ export function finishSession(w, weights = {}, k = today()) {
   f.sessions.sort((a, b) => a.date.localeCompare(b.date));
   save();
 }
+
+// Angefangenes Training: getippte Gewichte bleiben, auch wenn man zwischendurch woanders hinwechselt oder die App neu startet
+const DRAFT = 'hub.training';
+export function draft(k = today()) {
+  try { const d = JSON.parse(localStorage.getItem(DRAFT)); return d?.date === k && workoutById(d.id) ? d : null; } catch { return null; }
+}
+export function saveDraft(id, w = {}, k = today()) { try { localStorage.setItem(DRAFT, JSON.stringify({ date: k, id, w })); } catch { /* Speicher voll */ } }
+export function clearDraft() { localStorage.removeItem(DRAFT); }
 
 export function undoSession(k = today()) { const f = F(); f.sessions = f.sessions.filter(s => s.date !== k); save(); }
 
@@ -68,7 +86,9 @@ export function weekStreak() {
   return n;
 }
 
-export const latestBody = () => [...F().body].sort((a, b) => a.date.localeCompare(b.date)).at(-1) || null;
+export const latestBody = () => bodySorted().at(-1) || null;
+// Letztes Gewicht, auch wenn danach nur Maße eingetragen wurden
+export const latestWeight = () => bodySorted().filter(b => b.weight != null).at(-1) || null;
 export const bodySorted = () => [...F().body].sort((a, b) => a.date.localeCompare(b.date));
 export function addBody(entry) {
   const f = F();

@@ -46,7 +46,7 @@ function todayView() {
         ${ring(bal.protein, state.meals.goalProtein, 'g Protein', `Ziel ${state.meals.goalProtein} g`)}
         ${ring(bal.kcal, state.meals.goalKcal, 'kcal', `Ziel ${state.meals.goalKcal} kcal`)}
       </div>
-      <p class="small muted" style="text-align:center;margin:10px 0 0">Hake ab, was du gegessen hast. ${bal.protein >= state.meals.goalProtein ? '<b style="color:var(--good)">Proteinziel erreicht.</b>' : `Noch ${Math.max(0, state.meals.goalProtein - bal.protein)} g bis zum Ziel.`}</p>
+      <p class="small muted" style="text-align:center;margin:10px 0 0">Hake ab, was du gegessen hast. ${bal.protein >= state.meals.goalProtein ? '<b style="color:var(--good-t)">Proteinziel erreicht.</b>' : `Noch ${Math.max(0, state.meals.goalProtein - bal.protein)} g bis zum Ziel.`}</p>
       ${gapHint(plan[idx], k, bal)}
     </section>
     <section class="card" style="margin-bottom:14px">
@@ -134,7 +134,7 @@ function recipesView() {
     <div class="grid cols-2" style="margin-bottom:8px">${rs.map(r => `
       <div class="meal card" data-open="${r.id}" style="padding:10px">
         ${slotBadge(s)}
-        <div class="grow"><div class="title" style="font-weight:600">${esc(r.name)} ${favs.includes(r.id) ? `<span style="color:var(--warn)">${icon('star', 14)}</span>` : ''}${r.custom ? ' <span class="chip" style="padding:1px 7px">Eigenes</span>' : ''}</div>
+        <div class="grow"><div class="title" style="font-weight:600">${esc(r.name)} ${favs.includes(r.id) ? `<span style="color:var(--warn-t)">${icon('star', 14)}</span>` : ''}${r.custom ? ' <span class="chip" style="padding:1px 7px">Eigenes</span>' : ''}</div>
         <div class="macro"><span><b>${r.protein}</b> g Protein</span><span>${r.kcal} kcal</span><span>${r.time} Min.</span></div></div>
       </div>`).join('')}</div>` : ''; }).join('') || '<div class="empty">Kein Rezept gefunden.</div>'}`;
 }
@@ -171,8 +171,8 @@ export function openRecipe(id) {
   const s = slotOf(r);
   openSheet(r.name, `
     <div class="row" style="margin-bottom:12px">
-      <span class="chip green">${r.protein} g Protein</span><span class="chip">${r.kcal} kcal</span>
-      <span class="chip">${r.carbs} g KH</span><span class="chip">${r.fat} g Fett</span><span class="chip">${r.time} Min.</span>${r.veg ? '<span class="chip green">Vegetarisch</span>' : ''}
+      <span class="chip green">${r.protein} g Protein</span><span class="chip gray">${r.kcal} kcal</span>
+      <span class="chip gray">${r.carbs} g KH</span><span class="chip gray">${r.fat} g Fett</span><span class="chip gray">${r.time} Min.</span>${r.veg ? '<span class="chip green">Vegetarisch</span>' : ''}
     </div>
     <div class="group-label">Zutaten für ${sv} Portion${sv > 1 ? 'en' : ''}</div>
     <ul class="list">${r.ingredients.map(i => `<li><span class="grow">${esc(i.name)}</span><span class="muted">${esc(fmtQty(Math.round(i.qty * sv * 100) / 100, i.unit))}</span></li>`).join('')}</ul>

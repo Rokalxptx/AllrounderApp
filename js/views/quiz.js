@@ -3,7 +3,7 @@ import { state, save } from '../store.js';
 import { esc, on, dkey } from '../util.js';
 import { toast } from '../ui.js';
 import { icon, badge } from '../icons.js';
-import { addXp, answerXp, levelCard, levelGain, xpOf } from '../services/quizlevel.js';
+import { addXp, answerXp, levelCard, levelGain, xpOf, beatsBest } from '../services/quizlevel.js';
 import { QUIZ, CATS, ESTIMATE } from '../data/quiz.js';
 
 const Z = () => (state.quiz ||= { best: {}, seen: {}, wrong: [], wr: {}, opt: {} });
@@ -93,7 +93,8 @@ const val = g => (['classic', 'review', 'daily'].includes(g.mode) ? (g.total ? M
 function finish() {
   stop();
   const b = Z().best, k = key(G.mode, G.o), old = b[k], v = val(G);
-  G.prevBest = old; G.newBest = G.total > 0 && (!old || v > old.v);
+  G.prevBest = old;
+  G.newBest = beatsBest(old, v, { total: G.total, round: ['classic', 'review', 'daily'].includes(G.mode) ? G.list.length : 0, fixed: G.mode !== 'review' });
   if (G.newBest) b[k] = { v, s: G.score, n: G.total, d: Date.now() };
   // Bonus-XP: fehlerfreie Runde ab 10 Fragen, neuer Bestwert
   const perfect = ['classic', 'review'].includes(G.mode) && G.total >= 10 && G.score === G.total;
@@ -124,7 +125,7 @@ export function render(el) {
 const draw = () => { if (viewEl?.isConnected) render(viewEl); };
 
 function homeHtml() {
-  const o = opt(), z = Z(), n = pool(o).length, seenN = Object.keys(z.seen).length;
+  const o = opt(), z = Z(), n = pool(o).length, seenN = Object.keys(z.seen).filter(k => k[0] !== 'e').length; // „e…“ sind Schätzfragen
   const right = QUIZ.length ? Math.round((seenN / QUIZ.length) * 100) : 0;
   return `<div class="page-head"><div><h1>Allgemeinwissen</h1><p class="sub">${QUIZ.length} Fragen · ${seenN ? `${right}\u00a0% schon gesehen` : '9 Kategorien'}</p></div>
       <a class="btn ghost sm" href="#/flags">${icon('globe', 15)} Flaggen-Quiz</a></div>

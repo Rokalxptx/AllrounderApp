@@ -1,7 +1,7 @@
 // Vorrat: {id, name, qty, min, unit, category, expiry}
 import { state, save, uid } from '../store.js';
 import { daysUntil } from '../util.js';
-import { guessCategory, addItem } from './shopping.js';
+import { guessCategory, addItem, convert, round } from './shopping.js';
 
 export const P = () => state.pantry;
 const normU = u => (u || '').replace(/^Stk$/i, '');
@@ -11,7 +11,7 @@ export const expiringSoon = (days = 3) => P().filter(i => i.expiry && (i.qty ?? 
 
 export function addPantry({ name, qty = 1, min = null, unit = '', category, expiry = '' }) {
   const ex = P().find(i => i.name.toLowerCase() === name.toLowerCase() && (i.unit || '') === (unit || ''));
-  if (ex) { ex.qty = (ex.qty || 0) + (qty ?? 1); if (expiry) ex.expiry = expiry; save(); return ex; }
+  if (ex) { ex.qty = round((ex.qty || 0) + (qty ?? 1)); if (expiry) ex.expiry = expiry; save(); return ex; }
   const i = { id: uid(), name, qty: qty ?? 1, min, unit, category: category || guessCategory(name), expiry };
   P().push(i); save();
   return i;
@@ -27,19 +27,22 @@ export function restock(i) {
   return true;
 }
 
+// Wie viel ein Einkauf in der Einheit des Vorrats ist. Passt die Einheit nicht zusammen, zählt er als eins
+function amountFor(i, item) {
+  const n = item.qty ? convert(item.qty, normU(item.unit), normU(i.unit)) : null;
+  return n ?? 1;
+}
 // Beim Abhaken im Einkauf: passenden Vorrat auffüllen
 export function stockFromShopping(item) {
   const i = P().find(x => x.name.toLowerCase() === item.name.toLowerCase());
   if (!i) return null;
-  const sameUnit = normU(i.unit) === normU(item.unit);
-  i.qty = (i.qty || 0) + (sameUnit && item.qty ? item.qty : 1);
+  i.qty = round((i.qty || 0) + amountFor(i, item));
   save();
   return i;
 }
 export function unstockFromShopping(item) {
   const i = P().find(x => x.name.toLowerCase() === item.name.toLowerCase());
   if (!i) return;
-  const sameUnit = normU(i.unit) === normU(item.unit);
-  i.qty = Math.max(0, (i.qty || 0) - (sameUnit && item.qty ? item.qty : 1));
+  i.qty = Math.max(0, round((i.qty || 0) - amountFor(i, item)));
   save();
 }

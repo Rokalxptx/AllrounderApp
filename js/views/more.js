@@ -38,7 +38,7 @@ export function render(el) {
     study: ['grad', 'indigo', 'Studium', nx ? `${esc(nx.name)} ${inDays(nx.examDate)}` : 'Klausur-Arena & Noten'],
     goals: ['goal', 'green', 'Ziele', openGoals ? `${openGoals} offen` : 'Jahresziele'],
     focus: ['timer', 'red', 'Fokus-Timer', (state.focus?.sessions?.[today()] || 0) ? `${state.focus.sessions[today()]} Runden heute` : 'Konzentriert arbeiten'],
-    review: ['chart', 'blue', 'Rückblick', 'Deine Woche in Zahlen'],
+    review: ['chart', 'blue', 'Rückblick', 'Woche und Jahr in Zahlen'],
     media: ['tv', 'pink', 'Anime & Serien', (() => { const n = Object.keys(state.media?.seen || {}).length; return n ? `${n} bewertet · Tipps für dich` : 'Empfehlungen für dich'; })()],
     flags: ['globe', 'blue', 'Flaggen-Quiz', (() => { const n = Object.keys(state.flags?.st || {}).length, x = state.flags?.xp; return x ? `Level ${levelOf(x).level} · ${titleOf('flags', levelOf(x).level)}` : n ? `${n} Flaggen geübt` : '197 Länder, 6 Spielmodi'; })()],
     quiz: ['quiz', 'orange', 'Allgemeinwissen', (() => { const n = Object.keys(state.quiz?.seen || {}).length, x = state.quiz?.xp, d = state.quiz?.daily?.date === today(); return x ? `Level ${levelOf(x).level} · ${titleOf('quiz', levelOf(x).level)}${d ? '' : ' · Tagesquiz offen'}` : n ? `${n} Fragen beantwortet` : '394 Fragen + 62 Schätzfragen'; })()],

@@ -27,11 +27,15 @@ export function loadDb(k) {
       x._fi = fi; x._fv = fv; x._n = Math.sqrt(nn) || 1;
     });
     // Suchtexte im Hintergrund vorbereiten
-    (window.requestIdleCallback || setTimeout)(() => { for (const x of items) x.norm ||= norm([x.t, x.r, ...(x.sy || [])].filter(Boolean).join(' | ')); });
+    // in kleinen Stücken, damit das Wischen dabei nicht stockt
+    const later = window.requestIdleCallback || (fn => setTimeout(fn, 30));
+    const prep = i => { const end = Math.min(items.length, i + 150); for (; i < end; i++) items[i].norm ||= normOf(items[i]); if (i < items.length) later(() => prep(i)); };
+    later(() => prep(0));
     return db[k];
   }).catch(e => { loading[k] = null; throw e; });
 }
 export const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const normOf = x => norm([x.t, x.r, ...(x.sy || [])].filter(Boolean).join(' | '));
 export const byKey = key => db[key[0]]?.byId.get(Number(key.slice(1)));
 const GDE = { Adventure: 'Abenteuer', Comedy: 'Komödie', Music: 'Musik', Mystery: 'Mystery', Psychological: 'Psycho', Sports: 'Sport', Supernatural: 'Übernatürlich', 'Slice of Life': 'Alltag', 'Science-Fiction': 'Sci-Fi', Crime: 'Krimi', History: 'Geschichte', Medical: 'Medizin', Family: 'Familie', Espionage: 'Spionage', Legal: 'Justiz', War: 'Krieg', Nature: 'Natur', Food: 'Essen', Travel: 'Reisen', Children: 'Kinder', Adult: 'Erwachsene', 'Mahou Shoujo': 'Magical Girl' };
 export const gName = g => GDE[g] || g;
