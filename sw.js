@@ -2,7 +2,7 @@
 // VERSION, ASSETS und die Vorlade-Liste in index.html schreibt scripts/build-sw.mjs. Nach jeder Änderung an der App ausführen,
 // sonst bekommen Geräte die neue Version nicht.
 /* build:start */
-const VERSION = 'hub-a763794392e9';
+const VERSION = 'hub-54c1ff7831bc';
 const ASSETS = [
   './',
   'index.html',
@@ -11,6 +11,7 @@ const ASSETS = [
   'js/app.js',
   'js/data/allowed5.js',
   'js/data/capitals.js',
+  'js/data/exercises.js',
   'js/data/flags.js',
   'js/data/quiz.js',
   'js/data/recipes.js',
@@ -50,6 +51,7 @@ const ASSETS = [
   'js/views/calendar.js',
   'js/views/cookmode.js',
   'js/views/dashboard.js',
+  'js/views/exercises.js',
   'js/views/fitness.js',
   'js/views/flags.js',
   'js/views/focus.js',

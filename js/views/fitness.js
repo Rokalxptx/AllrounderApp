@@ -2,6 +2,7 @@ import { state, save, uid } from '../store.js';
 import { esc, today, dkey, addDays, fmtNum, DOW, DOW_LONG, on } from '../util.js';
 import { openSheet, formSheet, toast, tip, ask } from '../ui.js';
 import { refresh } from '../app.js';
+import { pickExercises } from './exercises.js';
 import { icon, badge } from '../icons.js';
 import { F, PRESETS, applyPreset, workoutById, plannedFor, sessionOn, lastWeight, finishSession, undoSession, weekSessions, weekStreak, latestBody, bodySorted, addBody, bodyAgo, parseExercises, exercisesText } from '../services/fitness.js';
 
@@ -54,7 +55,7 @@ function todayView() {
 let override = null; // gewähltes Training an einem Ruhetag
 function workoutCard(w) {
   return `<section class="card" style="margin-bottom:14px">
-    <div class="card-head"><h2>${badge('dumbbell', 'indigo')}${esc(w.name)}</h2><span class="muted small">${w.exercises.length} Übungen</span></div>
+    <div class="card-head"><h2>${badge('dumbbell', 'indigo')}${esc(w.name)}</h2><button type="button" class="btn ghost sm" data-expick="${w.id}">${icon('plus', 15)} Übungen</button></div>
     <form data-session="${w.id}">
       <ul class="list ex-list">${w.exercises.map((x, i) => { const lw = lastWeight(x.name); return `<li>
         <div class="grow"><div class="title">${esc(x.name)}</div><div class="meta">${x.sets} × ${esc(x.reps)}${lw != null ? ` · zuletzt ${n1(lw)} kg` : ''}</div></div>
@@ -90,7 +91,7 @@ function planView() {
 
 function editWorkout(w) {
   const f = F(), isNew = !w;
-  formSheet(isNew ? 'Neues Training' : 'Training bearbeiten', [
+  const { el } = formSheet(isNew ? 'Neues Training' : 'Training bearbeiten', [
     { name: 'name', label: 'Name', value: w?.name || '', placeholder: 'z. B. Oberkörper', required: true, autofocus: isNew },
     { name: 'ex', label: 'Übungen (eine pro Zeile, z. B. „Bankdrücken 3x8“)', type: 'textarea', value: w ? exercisesText(w.exercises) : '', placeholder: 'Bankdrücken 3x8\nRudern 3x10\nPlank 3x45 s' },
   ], d => {
@@ -98,7 +99,23 @@ function editWorkout(w) {
     const exercises = parseExercises(d.ex || '');
     if (isNew) f.workouts.push({ id: uid(), name: d.name, exercises }); else Object.assign(w, { name: d.name, exercises });
     save(); refresh();
-  }, { onDelete: isNew ? null : () => { f.workouts = f.workouts.filter(x => x.id !== w.id); for (const k of Object.keys(f.plan)) if (f.plan[k] === w.id) delete f.plan[k]; save(); refresh(); } });
+  }, { extra: `<button type="button" class="btn ghost" data-expick style="width:100%;justify-content:center">${icon('plus', 16)} Übungen aussuchen</button>`, onDelete: isNew ? null : () => { f.workouts = f.workouts.filter(x => x.id !== w.id); for (const k of Object.keys(f.plan)) if (f.plan[k] === w.id) delete f.plan[k]; save(); refresh(); } });
+  const form = el.querySelector('form');
+  form.querySelector('[data-expick]').onclick = () => pickExercises({ name: form.elements.name.value.trim(), exercises: parseExercises(form.elements.ex.value) }, list => { form.elements.ex.value = exercisesText(list); });
+}
+
+// Übungen direkt am heutigen Training ändern: nur die Karte neu zeichnen, eingetippte Gewichte bleiben stehen
+function pickForToday(w, btn) {
+  const card = btn.closest('section');
+  pickExercises(w, list => {
+    const typed = Object.fromEntries(w.exercises.map((x, i) => [x.name, card.querySelector(`[name=w${i}]`)?.value]));
+    w.exercises = list; save();
+    if (!card.isConnected) { refresh(); return; }
+    const box = document.createElement('div'); box.innerHTML = workoutCard(w);
+    list.forEach((x, i) => { if (typed[x.name]) box.querySelector(`[name=w${i}]`).value = typed[x.name]; });
+    card.replaceWith(box.firstElementChild);
+    toast('Training angepasst');
+  });
 }
 
 function editDay(d) {
@@ -199,6 +216,7 @@ function bind(el) {
   on(el, 'click', '[data-pday]', (e, t) => editDay(Number(t.dataset.pday)));
   on(el, 'click', '[data-wedit]', (e, t) => editWorkout(workoutById(t.dataset.wedit)));
   on(el, 'click', '[data-wnew]', () => editWorkout(null));
+  on(el, 'click', '[data-expick]', (e, t) => pickForToday(workoutById(t.dataset.expick), t));
   on(el, 'click', '[data-body]', () => editBody(null));
   on(el, 'click', '[data-bedit]', (e, t) => editBody(t.dataset.bedit));
   on(el, 'click', '[data-cf]', (e, t) => { chartField = t.dataset.cf; refresh(); });

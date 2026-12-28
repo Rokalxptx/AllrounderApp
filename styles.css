@@ -626,6 +626,10 @@ kbd { display: inline-block; min-width: 44px; text-align: center; padding: 3px 8
 .fday .dot-lg { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; color: #fff; }
 .fday.done .dot-lg { background: var(--good); border-color: var(--good); }
 .ex-list li { align-items: center; }
+.ex-pick { display: flex; align-items: center; gap: 12px; width: 100%; cursor: pointer; }
+.ex-pick .check { flex: none; }
+.ex-pick .title, .ex-pick .meta { display: block; }
+.ex-done { position: sticky; bottom: 0; width: 100%; justify-content: center; padding: 12px; margin-top: 14px; z-index: 1; }
 .kg { display: flex; align-items: center; gap: 4px; flex: none; }
 .kg input { width: 74px; padding: 8px; text-align: right; }
 .kg span { font-size: 13px; color: var(--muted); }
