@@ -79,7 +79,50 @@ const DAYS = [
 export function groupsFor(name, exercises = []) {
   const n = name.toLowerCase();
   let hit = DAYS.filter(([re]) => re.test(n)).flatMap(([, g]) => g);
-  if (!hit.length) hit = exercises.map(x => findExercise(x.name)?.group);
+  if (!hit.length) hit = exercises.map(x => musclesOf(x.name).main);
   const out = ALL.filter(g => hit.includes(g));
   return out.length ? out : ALL;
+}
+
+// Kurze Namen für die farbigen Schilder
+export const MUSCLES = { ...GROUPS, po: 'Po und Beinbeuger', bauch: 'Bauch', cardio: 'Ganzkörper' };
+// Was außer der Hauptmuskelgruppe noch mitarbeitet
+const ALSO = new Map([
+  ['Trizeps, Schulter', ['Bankdrücken', 'Schrägbankdrücken', 'Negativbankdrücken', 'Kurzhantel-Bankdrücken', 'Schrägbank Kurzhantel', 'Brustpresse', 'Dips', 'Liegestütze', 'Erhöhte Liegestütze', 'Enge Liegestütze']],
+  ['Schulter', ['Fliegende', 'Butterfly', 'Cable Crossover']],
+  ['Bizeps', ['Klimmzüge', 'Klimmzüge im Untergriff', 'Latziehen', 'Latziehen eng']],
+  ['Bizeps, hintere Schulter', ['Rudern mit Langhantel', 'Einarmiges Kurzhantelrudern', 'Kabelrudern', 'T-Bar-Rudern', 'Rudermaschine für den Rücken', 'Brustgestütztes Rudern', 'Umgekehrtes Rudern']],
+  ['Trizeps', ['Überzüge am Kabel', 'Schulterdrücken', 'Kurzhantel-Schulterdrücken', 'Arnold Press', 'Schulterpresse']],
+  ['Po, Beine', ['Kreuzheben']], ['Nacken', ['Shrugs']], ['Po, Beinbeuger', ['Rückenstrecker']], ['Po', ['Superman']],
+  ['Trizeps, Rumpf', ['Pike-Liegestütze', 'Handstand an der Wand']],
+  ['oberer Rücken', ['Face Pulls', 'Reverse Butterfly', 'Vorgebeugtes Seitheben', 'Reverse Flys am Kabel', 'Y-Heben in Bauchlage']],
+  ['Unterarme', ['Hammercurls', 'Hammercurls am Seil']],
+  ['Brust, Schulter', ['Enges Bankdrücken', 'Trizeps-Dips an der Bank']],
+  ['Po, Rumpf', ['Kniebeugen', 'Frontkniebeugen', 'Goblet Squats']],
+  ['Po, Beinbeuger', ['Hackenschmidt-Kniebeugen', 'Beinpresse', 'Bulgarian Split Squats', 'Ausfallschritte', 'Gehende Ausfallschritte', 'Step-ups', 'Seitliche Ausfallschritte']],
+  ['Po, Waden', ['Sprungkniebeugen']],
+  ['unterer Rücken', ['Rumänisches Kreuzheben', 'Kurzhantel-Kreuzheben', 'Einbeiniges Kreuzheben', 'Good Mornings']],
+  ['Beine, unterer Rücken', ['Sumo-Kreuzheben']], ['Beine', ['Hip Thrust']], ['Rumpf, Schulter', ['Kettlebell Swings']],
+  ['Schulter', ['Plank', 'Seitstütz', 'Mountain Climbers']], ['Hüftbeuger', ['Beinheben', 'Hängendes Beinheben']], ['Rücken, Schulter', ['Ab Wheel']], ['Rücken, Po', ['Bird Dog']],
+  ['Brust, Beine', ['Burpees']], ['Waden', ['Hampelmänner', 'Seilspringen', 'High Knees']], ['Beine, Schulter', ['Thruster']], ['Unterarme, Rumpf', ['Farmers Walk']], ['Beine', ['Laufband', 'Crosstrainer', 'Fahrrad-Ergometer']], ['Rücken, Beine', ['Rudergerät']],
+].flatMap(([also, names]) => names.map(n => [n, also])));
+
+// Eigene Übungen: am Namen erkennen, was trainiert wird
+const GUESS = [
+  [/trizeps|kickback|skull/, 'trizeps'], [/beinbeuge|leg curl|kreuzheb|deadlift|hip|\bpo\b|glute/, 'po'], [/wade|calf/, 'waden'], [/bizeps|curl/, 'bizeps'], [/reverse|hintere schulter|rear/, 'hschulter'],
+  [/klimm|latz|ruder|row|rücken|pull/, 'ruecken'], [/schulter|seitheb|shoulder|overhead/, 'schulter'], [/bank|brust|liegest|bench|chest|push|flieg|fly/, 'brust'], [/bein(?!heb)|knie|squat|ausfall|lunge|leg/, 'beine'],
+  [/bauch|crunch|plank|sit.?up|beinheb|rumpf|core|twist/, 'bauch'], [/lauf|jogg|rad|cardio|seil|burpee|schwimm|sprint/, 'cardio'],
+];
+// { main: Muskelgruppe oder null, also: Text oder '' }
+export function musclesOf(name) {
+  const x = findExercise(name);
+  if (x) return { main: x.group, also: ALSO.get(x.name) || '' };
+  const n = name.toLowerCase();
+  return { main: GUESS.find(([re]) => re.test(n))?.[1] || null, also: '' };
+}
+// Muskelgruppen eines Trainings mit Anzahl der Übungen: [['brust', 2], …]
+export function muscleCount(exercises) {
+  const n = {};
+  for (const x of exercises) { const m = musclesOf(x.name).main; if (m) n[m] = (n[m] || 0) + 1; }
+  return ALL.filter(g => n[g]).map(g => [g, n[g]]);
 }

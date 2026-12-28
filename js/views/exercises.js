@@ -3,9 +3,19 @@ import { esc } from '../util.js';
 import { openSheet } from '../ui.js';
 import { icon } from '../icons.js';
 import { parseExercises } from '../services/fitness.js';
-import { EXERCISES, GROUPS, findExercise, sameExercise, groupsFor } from '../data/exercises.js';
+import { EXERCISES, GROUPS, findExercise, sameExercise, groupsFor, MUSCLES, musclesOf, muscleCount } from '../data/exercises.js';
 
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ß]+/g, ' ').trim();
+
+// Farbiges Schild für eine Muskelgruppe, z. B. „Brust“ oder „Brust 2“
+const tag = (g, n) => `<span class="mus" data-m="${g}">${esc(MUSCLES[g])}${n > 1 ? ` <b>${n}</b>` : ''}</span>`;
+// Schild einer Übung und was sonst noch mitarbeitet
+export function muscleLine(name) {
+  const { main, also } = musclesOf(name);
+  return main ? `<span class="mus-line">${tag(main)}${also ? `<span class="mus-also">auch ${esc(also)}</span>` : ''}</span>` : '';
+}
+// Alle Muskelgruppen eines Trainings
+export const muscleTags = exercises => { const c = muscleCount(exercises); return c.length ? `<span class="mus-line">${c.map(([g, n]) => tag(g, n)).join('')}</span>` : ''; };
 
 // workout: { name, exercises } ; onDone(neueListe) läuft beim Schließen, wenn sich etwas geändert hat
 export function pickExercises(workout, onDone) {
@@ -19,7 +29,7 @@ export function pickExercises(workout, onDone) {
   let free = /zuhause|zu hause|home/i.test(workout.name) || (start.length > 0 && start.every(x => findExercise(x.name)?.free));
 
   const row = x => { const cur = list.find(y => sameExercise(y.name, x.name)) || x;
-    return `<li><label class="ex-pick"><input type="checkbox" class="check" data-ex="${esc(x.name)}" ${has(x.name) ? 'checked' : ''}><span class="grow"><span class="title">${esc(x.name)}</span><span class="meta">${cur.sets} × ${esc(cur.reps)}${x.gear ? ` · ${esc(x.gear)}` : ''}</span></span></label></li>`; };
+    return `<li><label class="ex-pick"><input type="checkbox" class="check" data-ex="${esc(x.name)}" ${has(x.name) ? 'checked' : ''}><span class="grow"><span class="title">${esc(x.name)}</span><span class="meta">${cur.sets} × ${esc(cur.reps)}${x.gear ? ` · ${esc(x.gear)}` : ''}</span>${muscleLine(x.name)}</span></label></li>`; };
   const section = (label, items) => items.length ? `<div class="group-label">${esc(label)}</div><ul class="list">${items.map(row).join('')}</ul>` : '';
   const chips = () => `<button type="button" class="chip ${free ? 'on' : ''}" data-free aria-pressed="${free}">${free ? icon('check', 13) : ''}Ohne Geräte</button>${[['fit', fit.length === Object.keys(GROUPS).length ? 'Alle' : 'Passend'], ...Object.entries(GROUPS)].map(([k, l]) => `<button type="button" class="chip ${group === k ? 'on' : ''}" data-g="${k}">${esc(l)}</button>`).join('')}`;
   function results() {
@@ -39,10 +49,10 @@ export function pickExercises(workout, onDone) {
 
   openSheet(`Übungen für ${workout.name || 'dein Training'}`, `<div class="searchbox">${icon('search', 18)}<input type="search" id="ex-q" placeholder="Übung suchen" aria-label="Übung suchen" autocomplete="off"></div>
     <div class="chips" data-chips></div><div data-results></div>
-    <button type="button" class="btn ex-done" data-close></button>`, {
+    <div class="ex-foot"><div data-sum></div><button type="button" class="btn" data-close></button></div>`, {
     onMount(el) {
-      const $c = el.querySelector('[data-chips]'), $r = el.querySelector('[data-results]'), $b = el.querySelector('.ex-done'), $q = el.querySelector('#ex-q');
-      const count = () => { $b.textContent = `Fertig · ${list.length} ${list.length === 1 ? 'Übung' : 'Übungen'}`; };
+      const $c = el.querySelector('[data-chips]'), $r = el.querySelector('[data-results]'), $b = el.querySelector('.ex-foot .btn'), $q = el.querySelector('#ex-q');
+      const count = () => { $b.textContent = `Fertig · ${list.length} ${list.length === 1 ? 'Übung' : 'Übungen'}`; el.querySelector('[data-sum]').innerHTML = muscleTags(list); };
       const draw = () => { const left = $c.scrollLeft; $c.innerHTML = chips(); $c.scrollLeft = left; $r.innerHTML = results(); };
       draw(); count();
       $q.oninput = () => { q = $q.value; $r.innerHTML = results(); };

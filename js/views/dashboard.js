@@ -18,6 +18,7 @@ import { buildBriefing } from '../services/briefing.js';
 import { myEarnings, earnTimeTxt } from '../services/stocks.js';
 import { topNews, newsFeed, NEWS_LABELS } from '../services/news.js';
 import { F, plannedFor, sessionOn, weekSessions, latestBody } from '../services/fitness.js';
+import { muscleTags } from './exercises.js';
 import { monthSummary, eur, M, nextCharge } from '../services/money.js';
 import { upcoming as upcomingBdays, bdaysOn, turning } from '../services/birthdays.js';
 import { G, pct, yearProgress } from '../services/goals.js';
@@ -99,7 +100,7 @@ function fitnessCard() {
   const done = sessionOn(today()), w = plannedFor();
   const week = weekSessions();
   return `<section class="card" data-card="fitness"><div class="card-head"><h2>${badge('dumbbell', 'indigo')}Fitness</h2><a href="#/fitness">Öffnen</a></div>
-    <div class="row nowrap" style="gap:10px;margin-bottom:10px"><div class="grow"><div class="meta">Heute</div><div class="title" style="font-weight:600">${done ? `${esc(done.name)} erledigt` : w ? esc(w.name) : 'Ruhetag'}</div></div>
+    <div class="row nowrap" style="gap:10px;margin-bottom:10px"><div class="grow"><div class="meta">Heute</div><div class="title" style="font-weight:600">${done ? `${esc(done.name)} erledigt` : w ? esc(w.name) : 'Ruhetag'}</div>${!done && w ? muscleTags(w.exercises) : ''}</div>
       ${!done && w ? `<a class="btn sm" href="#/fitness">Starten</a>` : done ? `<span class="chip green">${icon('check', 13)} Erledigt</span>` : ''}</div>
     <div class="fweek mini">${week.map(({ k: d, s }, i) => `<div class="fday ${s ? 'done' : ''} ${d === today() ? 'today' : ''}"><span class="meta">${DOW[i]}</span><span class="dot-lg">${s ? icon('check', 12) : ''}</span></div>`).join('')}</div>
     ${b?.weight ? `<div class="small muted" style="margin-top:8px">Gewicht ${fmtNum(b.weight, Number.isInteger(b.weight) ? 0 : 1)} kg · eingetragen ${esc(relDay(b.date))}</div>` : ''}

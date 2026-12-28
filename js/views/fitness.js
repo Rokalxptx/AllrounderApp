@@ -2,7 +2,7 @@ import { state, save, uid } from '../store.js';
 import { esc, today, dkey, addDays, fmtNum, DOW, DOW_LONG, on } from '../util.js';
 import { openSheet, formSheet, toast, tip, ask } from '../ui.js';
 import { refresh } from '../app.js';
-import { pickExercises } from './exercises.js';
+import { pickExercises, muscleLine, muscleTags } from './exercises.js';
 import { icon, badge } from '../icons.js';
 import { F, PRESETS, applyPreset, workoutById, plannedFor, sessionOn, lastWeight, finishSession, undoSession, weekSessions, weekStreak, latestBody, bodySorted, addBody, bodyAgo, parseExercises, exercisesText } from '../services/fitness.js';
 
@@ -56,9 +56,10 @@ let override = null; // gewähltes Training an einem Ruhetag
 function workoutCard(w) {
   return `<section class="card" style="margin-bottom:14px">
     <div class="card-head"><h2>${badge('dumbbell', 'indigo')}${esc(w.name)}</h2><button type="button" class="btn ghost sm" data-expick="${w.id}">${icon('plus', 15)} Übungen</button></div>
+    ${muscleTags(w.exercises)}
     <form data-session="${w.id}">
       <ul class="list ex-list">${w.exercises.map((x, i) => { const lw = lastWeight(x.name); return `<li>
-        <div class="grow"><div class="title">${esc(x.name)}</div><div class="meta">${x.sets} × ${esc(x.reps)}${lw != null ? ` · zuletzt ${n1(lw)} kg` : ''}</div></div>
+        <div class="grow"><div class="title">${esc(x.name)}</div><div class="meta">${x.sets} × ${esc(x.reps)}${lw != null ? ` · zuletzt ${n1(lw)} kg` : ''}</div>${muscleLine(x.name)}</div>
         <label class="kg"><input type="number" inputmode="decimal" step="any" min="0" name="w${i}" placeholder="${lw != null ? n1(lw).replace('.', ',') : 'kg'}" aria-label="Gewicht für ${esc(x.name)} in kg"><span>kg</span></label></li>`; }).join('')}</ul>
       <p class="small muted" style="margin:8px 0 10px">Gewichte sind freiwillig. Leer lassen übernimmt nichts.</p>
       <button class="btn" style="width:100%;justify-content:center;padding:12px">${icon('check', 18)} Training abschließen</button>
@@ -83,9 +84,9 @@ function planView() {
   const f = F();
   if (!f.workouts.length) return presetPicker();
   return `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('calendar')}Wochenplan</h2><span class="muted small">Tippe einen Tag zum Ändern</span></div>
-      <ul class="list">${[1, 2, 3, 4, 5, 6, 0].map(d => { const w = workoutById(f.plan[d]); return `<li data-pday="${d}" style="cursor:pointer"><span class="grow"><b>${DOW_LONG[(d + 6) % 7]}</b></span><span class="${w ? '' : 'muted'}">${esc(w ? w.name : 'Ruhetag')}</span>${icon('right', 16)}</li>`; }).join('')}</ul></section>
+      <ul class="list">${[1, 2, 3, 4, 5, 6, 0].map(d => { const w = workoutById(f.plan[d]); return `<li data-pday="${d}" style="cursor:pointer"><div class="grow"><div class="row" style="justify-content:space-between"><b>${DOW_LONG[(d + 6) % 7]}</b><span class="${w ? '' : 'muted'}">${esc(w ? w.name : 'Ruhetag')}</span></div>${w ? muscleTags(w.exercises) : ''}</div>${icon('right', 16)}</li>`; }).join('')}</ul></section>
     <section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('dumbbell', 'indigo')}Trainings</h2><button class="btn ghost sm" data-wnew>${icon('plus', 15)} Neu</button></div>
-      <ul class="list">${f.workouts.map(w => `<li data-wedit="${w.id}" style="cursor:pointer"><div class="grow"><div class="title">${esc(w.name)}</div><div class="meta">${w.exercises.map(x => esc(x.name)).join(', ')}</div></div>${icon('right', 16)}</li>`).join('')}</ul></section>
+      <ul class="list">${f.workouts.map(w => `<li data-wedit="${w.id}" style="cursor:pointer"><div class="grow"><div class="title">${esc(w.name)}</div>${muscleTags(w.exercises)}<div class="meta" style="margin-top:5px">${w.exercises.map(x => esc(x.name)).join(', ')}</div></div>${icon('right', 16)}</li>`).join('')}</ul></section>
     <details class="card"><summary class="small muted" style="cursor:pointer">Anderen fertigen Plan wählen</summary><div style="margin-top:10px">${presetPicker('Fertige Pläne').replace('<section class="card">', '<div>').replace(/<\/section>$/, '</div>')}</div></details>`;
 }
 
