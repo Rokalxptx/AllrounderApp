@@ -57,8 +57,9 @@ export function render(el) {
     ['Freizeit', ['games', 'media', 'flags', 'quiz']],
     ['Info & Einstellungen', ['news', 'search', 'settings']],
   ];
+  const art = document.documentElement.dataset.art !== 'off';
   const inBar = new Set(tabList());
-  const tile = k => { const [ico, tone, t, s] = T[k]; return `<a class="tile" href="#/${k}">${badge(ico, tone).replace('class="ib', 'class="ib lg')}<b>${t}</b><span class="muted">${s}</span></a>`; };
+  const tile = k => { const [ico, tone, t, s] = T[k]; return `<a class="tile" href="#/${k}">${art ? `<img class="world" src="img/worlds/${k || 'home'}.svg" alt="" width="68" height="68">` : badge(ico, tone).replace('class="ib', 'class="ib lg')}<b>${t}</b><span class="muted">${s}</span></a>`; };
   el.innerHTML = `<div class="page-head"><div><h1>Mehr</h1><p class="sub">Alle Bereiche deiner App</p></div><button class="btn ghost sm" data-edit-tabs>${icon('grid', 15)} Leiste anpassen</button></div>
     ${GROUPS.map(([g, keys]) => { const ks = keys.filter(k => !inBar.has(k)); return ks.length ? `<div class="group-label more-group">${g}</div><div class="tiles">${ks.map(tile).join('')}</div>` : ''; }).join('')}`;
   if (!el.dataset.bound) {

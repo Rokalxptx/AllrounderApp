@@ -4,7 +4,7 @@ import { toast, ask, openSheet } from '../ui.js';
 import { refresh, showWhatsNew, tabList, TAB_CHOICES, routeInfo, DEFAULT_TABS, MAX_TABS, setTabs } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { SEASONS, detectSeason, applySeason } from '../seasons.js';
-import { hexToHsl, hslToHex, customVars, CUSTOM_L, THEMES, FONTS, SIZES, RADII, BGS, PATTERNS, DENSITY, CARDS, TABSTYLE, HEADS, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS, GLASS_STYLES, ICONW, ICONTILE, getPhoto, storePhoto, clearPhoto } from '../design.js';
+import { hexToHsl, hslToHex, customVars, CUSTOM_L, THEMES, FONTS, SIZES, RADII, BGS, PATTERNS, DENSITY, CARDS, TABSTYLE, HEADS, PRESETS, designDefaults, applyDesign, GLASS_DEFAULTS, GLASS_STYLES, ICONW, ICONTILE, ART, getPhoto, storePhoto, clearPhoto } from '../design.js';
 import { setCity, locateMe } from '../services/weather.js';
 import { requestNotifications } from '../services/reminders.js';
 import { STATES } from '../services/holidays.js';
@@ -167,6 +167,7 @@ function designHtml() {
         <div class="field"><span>Leiste unten</span>${seg('tabStyle', TABSTYLE)}</div>
         <div class="field"><span>Überschriften</span>${seg('head', HEADS)}</div>
         <div class="field"><span>Symbole</span>${seg('iconW', ICONW)}</div>
+        <div class="field"><span>Bilder (Himmel und Planeten)</span>${seg('art', ART)}</div>
         <div class="field"><span>Symbol-Kacheln</span>${seg('iconTile', ICONTILE)}</div>
       </div>
     </div>
