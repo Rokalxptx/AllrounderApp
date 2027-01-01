@@ -1,16 +1,16 @@
 import { state, save, uid } from '../store.js';
-import { esc, today, dkey, addDays, fmtNum, DOW, DOW_LONG, on } from '../util.js';
+import { esc, fmtDate, today, dkey, addDays, fmtNum, DOW, DOW_LONG, on } from '../util.js';
 import { openSheet, formSheet, toast, tip, ask } from '../ui.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
-import { F, PRESETS, applyPreset, workoutById, plannedFor, sessionOn, lastWeight, finishSession, undoSession, weekSessions, weekStreak, latestBody, bodySorted, addBody, bodyAgo, parseExercises, exercisesText } from '../services/fitness.js';
+import { F, PRESETS, applyPreset, workoutById, plannedFor, sessionOn, lastWeight, finishSession, undoSession, draft, saveDraft, clearDraft, weekSessions, weekStreak, latestBody, latestWeight, bodySorted, addBody, bodyAgo, parseExercises, exercisesText, exerciseHistory, exerciseProgress, newRecords } from '../services/fitness.js';
 
 let tab = 'today';
 // Kurzname für die Wochenleiste: "Ganzkörper A" → "Ganzk. A"
 const short = n => n.split(' ').map((w, i) => i === 0 && w.length > 6 ? w.slice(0, 5) + '.' : w).join(' ');
 let chartField = 'weight';
 const FIELDS = { weight: ['Gewicht', 'kg'], waist: ['Taille', 'cm'], chest: ['Brust', 'cm'], arm: ['Oberarm', 'cm'], hips: ['Hüfte', 'cm'], bodyfat: ['Körperfett', '%'] };
-const n1 = v => fmtNum(v, Number.isInteger(v) ? 0 : 1);
+const n1 = v => fmtNum(v, Number.isInteger(v) ? 0 : Number.isInteger(Math.round(v * 100) / 10) ? 1 : 2); // 41,25 kg gibt es wegen der kleinen Scheiben
 const signed = (v, unit) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${n1(Math.abs(v))} ${unit}`;
 
 export function render(el) {
@@ -34,7 +34,7 @@ function todayView() {
   if (!f.workouts.length) return tip('fitness', 'Wähle unten einen fertigen Plan. Im Bereich <b>Körper</b> trägst du Gewicht und Maße ein und siehst den Verlauf.') + presetPicker();
   const k = today();
   const done = sessionOn(k);
-  const w = done ? workoutById(done.workoutId) || plannedFor() : plannedFor();
+  const w = (draft() && workoutById(draft().id)) || plannedFor(); // angefangenes Training geht vor, z. B. an einem Ruhetag
   const week = weekSessions();
   const wk = `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('calendar')}Diese Woche</h2><span class="muted small">${weekStreak() > 1 ? `${weekStreak()} Wochen in Folge aktiv` : ''}</span></div>
     <div class="fweek">${week.map(({ k: d, s }, i) => { const pw = workoutById(f.plan[(i + 1) % 7]); return `<div class="fday ${s ? 'done' : ''} ${d === k ? 'today' : ''}"><span class="meta">${DOW[i]}</span><span class="dot-lg">${s ? icon('check', 14) : ''}</span><span class="small">${esc(short(s ? s.name : pw ? pw.name : 'Ruhe'))}</span></div>`; }).join('')}</div></section>`;
@@ -48,19 +48,39 @@ function todayView() {
       <p class="small muted" style="margin-top:0">Erholung gehört zum Training. ${nextIdx ? `Nächstes Training: <b>${esc(plannedFor(nextIdx).name)}</b> am ${DOW_LONG[(nextIdx.getDay() + 6) % 7]}.` : ''}</p>
       <div class="row">${f.workouts.map(x => `<button class="btn ghost sm" data-start="${x.id}">${icon('dumbbell', 15)} ${esc(x.name)} trotzdem</button>`).join('')}</div></section>`;
   } else main = workoutCard(w);
-  return main + wk + statsCard();
+  return main + wk + progressCard() + statsCard();
 }
 
-let override = null; // gewähltes Training an einem Ruhetag
+// Wie sich die Gewichte je Übung entwickeln
+let allEx = false;
+function progressCard() {
+  const list = exerciseProgress(); if (!list.length) return '';
+  const shown = allEx ? list : list.slice(0, 5);
+  return `<section class="card" style="margin-bottom:14px"><div class="card-head"><h2>${badge('trend', 'green')}Fortschritt</h2><span class="muted small">seit dem ersten Mal</span></div>
+    <ul class="list">${shown.map(x => { const d = Math.round((x.now - x.first) * 100) / 100; return `<li data-exh="${esc(x.name)}" role="button" tabindex="0" style="cursor:pointer"><div class="grow"><div class="title">${esc(x.name)}</div><div class="meta">${x.n}-mal · Bestwert ${n1(x.best)} kg</div></div>
+      <div style="text-align:right"><b>${n1(x.now)} kg</b><div class="small ${d > 0 ? 'up' : 'muted'}">${d ? signed(d, 'kg') : 'gleich'}</div></div>${icon('right', 16)}</li>`; }).join('')}</ul>
+    ${list.length > shown.length ? `<button class="btn ghost sm more-btn" data-exall>${icon('arrowdown', 15)} ${list.length - shown.length} weitere</button>` : ''}</section>`;
+}
+function openExercise(name) {
+  const h = exerciseHistory(name); if (!h.length) return;
+  const best = h.reduce((a, p) => (p.v > a.v ? p : a));
+  openSheet(name, `<div class="kpis"><div><div class="meta">Zuletzt</div><div class="kpi">${n1(h.at(-1).v)} kg</div></div><div><div class="meta">Bestwert</div><div class="kpi">${n1(best.v)} kg</div></div><div><div class="meta">Seit Beginn</div><div class="kpi">${h.length > 1 ? signed(Math.round((h.at(-1).v - h[0].v) * 100) / 100, 'kg') : '–'}</div></div></div>
+    ${lineChart(h, 'kg')}
+    <ul class="list" style="margin-top:12px">${[...h].reverse().slice(0, 8).map(p => `<li><span class="grow">${fmtDate(p.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>${p === best ? '<span class="chip green">Bestwert</span>' : ''}<b>${n1(p.v)} kg</b></li>`).join('')}</ul>
+    <div class="actions"><button type="button" class="btn ghost" data-close>Schließen</button></div>`);
+}
+
 function workoutCard(w) {
+  const d = draft(), typed = d?.id === w.id ? d.w : {};
   return `<section class="card" style="margin-bottom:14px">
     <div class="card-head"><h2>${badge('dumbbell', 'indigo')}${esc(w.name)}</h2><span class="muted small">${w.exercises.length} Übungen</span></div>
     <form data-session="${w.id}">
       <ul class="list ex-list">${w.exercises.map((x, i) => { const lw = lastWeight(x.name); return `<li>
-        <div class="grow"><div class="title">${esc(x.name)}</div><div class="meta">${x.sets} × ${esc(x.reps)}${lw != null ? ` · zuletzt ${n1(lw)} kg` : ''}</div></div>
-        <label class="kg"><input type="number" inputmode="decimal" step="any" min="0" name="w${i}" placeholder="${lw != null ? n1(lw).replace('.', ',') : 'kg'}" aria-label="Gewicht für ${esc(x.name)} in kg"><span>kg</span></label></li>`; }).join('')}</ul>
+        <div class="grow" ${lw != null ? `data-exh="${esc(x.name)}" role="button" tabindex="0" style="cursor:pointer"` : ''}><div class="title">${esc(x.name)}</div><div class="meta">${x.sets} × ${esc(x.reps)}${lw != null ? ` · zuletzt ${n1(lw)} kg` : ''}</div></div>
+        <label class="kg"><input type="number" inputmode="decimal" step="any" min="0" name="w${i}" value="${esc(typed[x.name] ?? '')}" placeholder="${lw != null ? n1(lw).replace('.', ',') : 'kg'}" aria-label="Gewicht für ${esc(x.name)} in kg"><span>kg</span></label></li>`; }).join('')}</ul>
       <p class="small muted" style="margin:8px 0 10px">Gewichte sind freiwillig. Leer lassen übernimmt nichts.</p>
       <button class="btn" style="width:100%;justify-content:center;padding:12px">${icon('check', 18)} Training abschließen</button>
+      ${plannedFor()?.id !== w.id ? '<button type="button" class="btn plain sm" data-nostart style="display:block;margin:8px auto 0">Doch nicht trainieren</button>' : ''}
     </form></section>`;
 }
 
@@ -68,7 +88,7 @@ function statsCard() {
   const f = F();
   const month = f.sessions.filter(s => s.date >= dkey(addDays(new Date(), -29))).length;
   const total = f.sessions.length;
-  const b = latestBody();
+  const b = latestWeight();
   return `<div class="kpi-tiles">
     <div class="card"><div class="meta">Letzte 30 Tage</div><div class="kpi">${month}</div><span class="small muted">Trainings</span></div>
     <div class="card"><div class="meta">Insgesamt</div><div class="kpi">${total}</div><span class="small muted">Trainings</span></div>
@@ -119,7 +139,7 @@ function lineChart(points, unit) {
   const x = t => P + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (W - 2 * P);
   const y = v => H - P - (v - lo) / r * (H - 2 * P);
   const pts = points.map((p, i) => `${x(ts[i]).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-  const fmtD = k => new Date(k + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+  const fmtD = k => fmtDate(k, { day: 'numeric', month: 'short' });
   return `<svg class="fchart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Verlauf">
       <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
       ${points.map((p, i) => `<circle cx="${x(ts[i]).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3" fill="var(--accent)" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
@@ -138,7 +158,7 @@ function bodyView() {
   return `<section class="card" style="margin-bottom:14px">
       <div class="card-head"><h2>${badge('scale', 'blue')}Körperwerte</h2><button class="btn sm" data-body>${icon('plus', 15)} Eintragen</button></div>
       ${w ? `<div class="kpis"><div><div class="meta">Gewicht</div><div class="kpi">${n1(w)} kg</div></div>
-        <div><div class="meta">30 Tage</div><div class="kpi">${w30 && w30.date !== list.at(-1).date ? signed(Math.round((w - w30.weight) * 10) / 10, 'kg') : '–'}</div></div>
+        <div><div class="meta">30 Tage</div><div class="kpi">${w30 && w30.date !== latestWeight().date ? signed(Math.round((w - w30.weight) * 10) / 10, 'kg') : '–'}</div></div>
         <div><div class="meta">Ziel</div><div class="kpi">${f.goalWeight ? `${n1(f.goalWeight)} kg` : '<a href="#" data-goalw class="small" style="font-weight:600">festlegen</a>'}</div></div></div>
         ${f.goalWeight ? `<p class="small muted" style="margin:-4px 0 10px">${Math.abs(w - f.goalWeight) < 0.3 ? 'Ziel erreicht.' : `Noch ${n1(Math.round(Math.abs(w - f.goalWeight) * 10) / 10)} kg bis zum Ziel. <a href="#" data-goalw>ändern</a>`}</p>` : ''}` : '<p class="small muted" style="margin-top:0">Trag dein Gewicht und wenn du magst Maße wie Taille oder Oberarm ein. Am besten immer zur selben Tageszeit, z. B. morgens.</p>'}
       ${has.length > 1 ? `<div class="chips">${has.map(k => `<button class="chip ${chartField === k ? 'on' : ''}" data-cf="${k}">${FIELDS[k][0]}</button>`).join('')}</div>` : ''}
@@ -148,7 +168,7 @@ function bodyView() {
       <p class="small" style="margin-top:0">Für Muskelaufbau werden meist <b>1,6 bis 2,2 g Protein pro kg</b> Körpergewicht empfohlen, bei dir also etwa <b>${lo} bis ${hi} g</b> am Tag. Dein Ziel liegt bei <b>${state.meals.goalProtein} g</b>.</p>
       ${Math.abs(state.meals.goalProtein - rec) >= 5 ? `<button class="btn ghost sm" data-setprot="${rec}">Ziel auf ${rec} g setzen (2 g pro kg)</button>` : '<p class="small muted" style="margin:0">Dein Ziel passt gut.</p>'}</section>` : ''}
     ${list.length ? `<section class="card"><div class="card-head"><h2>${badge('note', 'gray')}Einträge</h2></div>
-      <ul class="list">${[...list].reverse().slice(0, 20).map(x => `<li data-bedit="${x.date}" style="cursor:pointer"><div class="grow"><div class="title">${new Date(x.date + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</div>
+      <ul class="list">${[...list].reverse().slice(0, 20).map(x => `<li data-bedit="${x.date}" style="cursor:pointer"><div class="grow"><div class="title">${fmtDate(x.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</div>
         <div class="meta">${Object.entries(FIELDS).filter(([k]) => x[k] != null).map(([k, [l, u]]) => `${l} ${n1(x[k])} ${u}`).join(' · ')}</div></div>${icon('right', 16)}</li>`).join('')}</ul></section>` : ''}`;
 }
 
@@ -176,7 +196,7 @@ function editBody(date) {
   }, { submitLabel: 'Speichern', onDelete: date ? () => { f.body = f.body.filter(b => b.date !== date); save(); refresh(); } : null });
 }
 
-const num = v => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : Math.round(n * 10) / 10; };
+const num = v => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : Math.round(n * 100) / 100; };
 
 function bind(el) {
   if (el.dataset.bound) return;
@@ -192,10 +212,20 @@ function bind(el) {
     const w = workoutById(t.dataset.session); if (!w) return;
     const fd = new FormData(t); const weights = {};
     w.exercises.forEach((x, i) => { const v = num(fd.get('w' + i)); if (v != null) weights[x.name] = v; });
-    finishSession(w, weights); override = null; refresh(); toast('Training gespeichert. Stark!');
+    const rec = newRecords(weights);
+    finishSession(w, weights); clearDraft(); refresh();
+    toast(rec.length ? `Neuer Bestwert: ${rec.slice(0, 2).join(' und ')}${rec.length > 2 ? ` und ${rec.length - 2} mehr` : ''}. Stark!` : 'Training gespeichert. Stark!');
   });
-  on(el, 'click', '[data-start]', (e, t) => { override = t.dataset.start; const w = workoutById(override); const card = el.querySelector('[data-start]').closest('section'); card.outerHTML = workoutCard(w); });
-  on(el, 'click', '[data-undo]', () => { undoSession(); refresh(); });
+  on(el, 'click', '[data-start]', (e, t) => { saveDraft(t.dataset.start); refresh(); });
+  on(el, 'click', '[data-nostart]', () => { clearDraft(); refresh(); });
+  on(el, 'input', '[data-session] input', (e, t) => {
+    const f2 = t.form, w = workoutById(f2.dataset.session); if (!w) return;
+    saveDraft(w.id, Object.fromEntries(w.exercises.map((x, i) => [x.name, f2.elements['w' + i].value]).filter(([, v]) => v !== '')));
+  });
+  // Zurück zum offenen Training, die eingetragenen Gewichte stehen wieder drin
+  on(el, 'click', '[data-undo]', () => { const s = sessionOn(today()); undoSession(); if (s && workoutById(s.workoutId)) saveDraft(s.workoutId, s.weights); refresh(); });
+  on(el, 'click', '[data-exh]', (e, t) => openExercise(t.dataset.exh));
+  on(el, 'click', '[data-exall]', () => { allEx = true; refresh(); });
   on(el, 'click', '[data-pday]', (e, t) => editDay(Number(t.dataset.pday)));
   on(el, 'click', '[data-wedit]', (e, t) => editWorkout(workoutById(t.dataset.wedit)));
   on(el, 'click', '[data-wnew]', () => editWorkout(null));

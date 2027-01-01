@@ -10,6 +10,7 @@ import { requestNotifications } from '../services/reminders.js';
 import { STATES } from '../services/holidays.js';
 import { cfg as syncCfg, isSetup as syncOn, setup as syncSetup, disable as syncOff, syncNow, syncStatus, onSyncChange } from '../services/sync.js';
 import { timeAgo } from '../util.js';
+import { listSnapshots, restoreSnapshot, takeSnapshot } from '../services/snapshots.js';
 
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -65,11 +66,21 @@ export function editTabs() {
   });
 }
 
+// Sprungmarken oben auf der langen Seite. openSection('Sync') öffnet die Einstellungen direkt an der Stelle
+const SECTIONS = ['Design', 'Allgemein', 'Wetter', 'Mitteilungen', 'Ernährung', 'Kalender', 'Sync', 'Backup'];
+let jumpTo = null;
+function jump(el, name) {
+  const h = [...el.querySelectorAll('h2')].find(x => x.textContent.trim().startsWith(name));
+  if (h) window.scrollTo({ top: h.getBoundingClientRect().top + window.scrollY - 70, behavior: document.documentElement.dataset.motion === 'off' ? 'auto' : 'smooth' });
+}
+export function openSection(name) { jumpTo = name; location.hash = '#/settings'; }
+
 export function render(el) {
   const s = state.settings;
   const auto = SEASONS[detectSeason()].label;
   el.innerHTML = `
     <div class="page-head"><div><h1>Einstellungen</h1></div></div>
+    <div class="chips" aria-label="Direkt zu">${SECTIONS.map(n => `<button type="button" class="chip" data-jump="${n}">${n}</button>`).join('')}</div>
     <section class="card" id="design-card" style="margin-bottom:14px">${designHtml()}</section>
     <div class="grid cols-2">
       <section class="card">
@@ -105,7 +116,7 @@ export function render(el) {
         <h2 style="margin-bottom:14px">${badge('external')}Verbindungen</h2>
         <label class="field"><span>Finnhub API-Schlüssel (Aktien)</span><input type="password" id="set-fh" value="${esc(state.stocks.apiKey)}" autocomplete="off"></label>
         <label class="field"><span>Google OAuth Client-ID (Gmail)</span><input type="text" id="set-gid" value="${esc(state.mail.clientId)}" autocomplete="off"></label>
-        <p class="small muted">Schlüssel bleiben nur auf diesem Gerät gespeichert.</p>
+        <p class="small muted">Schlüssel bleiben auf deinen Geräten. Mit eingeschaltetem Sync gehen sie verschlüsselt mit, im exportierten Backup stehen sie lesbar.</p>
       </section>
 
       <section class="card">
@@ -124,9 +135,12 @@ export function render(el) {
           <label class="btn ghost sm" style="cursor:pointer">${icon('upload', 15)} Importieren<input type="file" accept="application/json,.json" data-import hidden></label>
           <button class="btn danger sm" data-reset>Alles zurücksetzen</button>
         </div>
+        <div class="group-label" style="margin-top:16px">Automatische Sicherungen</div>
+        <p class="small muted" style="margin:0 0 6px">Einmal am Tag merkt sich die App deinen Stand auf diesem Gerät. Wenn etwas verloren geht, holst du ihn hier zurück.</p>
+        <div id="snap-list"></div>
       </section>
 
-      <section class="card">
+      <section class="card" id="set-install">
         <h2 style="margin-bottom:14px">${badge('grid')}Als App installieren</h2>
         ${standalone ? '<p class="small">Läuft bereits als App.</p>' : `
         <p class="small"><b>iPhone/iPad:</b> In Safari auf <b>Teilen</b> tippen → <b>Zum Home-Bildschirm</b>.</p>
@@ -134,7 +148,15 @@ export function render(el) {
         <p class="small"><b>Windows:</b> In Edge oder Chrome auf das Installieren-Symbol in der Adressleiste klicken.</p>`}
       </section>
     </div>`;
+  paintSnaps(el);
   bind(el);
+  if (jumpTo) { const n = jumpTo; jumpTo = null; setTimeout(() => jump(el, n), 60); }
+}
+
+async function paintSnaps(el) {
+  const list = await listSnapshots().catch(() => []);
+  const box = el.querySelector('#snap-list'); if (!box) return;
+  box.innerHTML = list.length ? `<ul class="list">${list.map(s => `<li><div class="grow"><div class="title">${esc(new Date(s.at).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} Uhr</div><div class="meta">${esc(s.why)} · ${s.n} Einträge</div></div><button type="button" class="btn ghost sm" data-snap="${esc(s.key)}">Zurückholen</button></li>`).join('')}</ul>` : '<p class="small muted" style="margin:0">Noch keine Sicherung. Die erste entsteht, sobald du etwas eingetragen hast.</p>';
 }
 
 function designHtml() {
@@ -160,7 +182,7 @@ function designHtml() {
         <div class="field"><span>Hintergrund</span>${seg('bg', BGS)}</div>
         ${d.bg === 'photo' ? `<div class="ph-ctl">${getPhoto() ? `<div class="ph-prev" style="background-image:url('${getPhoto()}')"></div>` : ''}
           <div class="row" style="gap:8px;margin-bottom:8px"><label class="btn sm">${icon('upload', 15)} ${getPhoto() ? 'Anderes Foto' : 'Foto wählen'}<input type="file" accept="image/*" data-photo hidden></label>${getPhoto() ? '<button type="button" class="btn ghost sm" data-photodel>Entfernen</button>' : ''}</div>
-          ${getPhoto() ? [['photoDim', 'Abdunkeln', 0, 85, '%'], ['photoBlur', 'Unschärfe', 0, 20, ' px']].map(([k, l, lo, hi, u]) => `<label class="rng"><span>${l}</span><output data-gout="${k}">${d[k]}${u}</output><input type="range" min="${lo}" max="${hi}" step="1" value="${d[k]}" data-gr="${k}" data-unit="${u}" aria-label="${l}"></label>`).join('') : '<p class="small muted" style="margin:0">Wähle ein Foto aus deiner Mediathek. Es bleibt nur auf diesem Gerät und ist nicht im Backup.</p>'}</div>` : ''}
+          ${getPhoto() ? [['photoDim', 'Abdunkeln', 0, 85, '%'], ['photoBlur', 'Unschärfe', 0, 20, ' px']].map(([k, l, lo, hi, u]) => `<label class="rng"><span>${l}</span><output data-gout="${k}">${d[k]}${u}</output><input type="range" aria-label="${l}" min="${lo}" max="${hi}" step="1" value="${d[k]}" data-gr="${k}" data-unit="${u}" aria-label="${l}"></label>`).join('') : '<p class="small muted" style="margin:0">Wähle ein Foto aus deiner Mediathek. Es bleibt nur auf diesem Gerät und ist nicht im Backup.</p>'}</div>` : ''}
         <div class="field"><span>Muster</span>${seg('pattern', PATTERNS)}</div>
         <div class="field"><span>Abstände</span>${seg('density', DENSITY)}</div>
         <div class="field"><span>Karten</span>${seg('cards', CARDS)}</div>
@@ -184,7 +206,7 @@ function designHtml() {
         <label class="field row nowrap"><input type="checkbox" data-dzc="particles" ${d.particles ? 'checked' : ''}> <span style="margin:0">Schneeflocken und Saison-Deko im Hintergrund</span></label>
         ${(d.cards || 'glass') === 'glass' && d.glass !== false ? `<div class="meta" style="margin:4px 0 8px">Glas-Optik</div><div class="glass-ctl">
           <div class="chips" style="margin-bottom:12px">${Object.entries(GLASS_STYLES).map(([k, g]) => `<button type="button" class="chip ${d.glassT === g.glassT && d.glassBlur === g.glassBlur && d.glassGlow === g.glassGlow ? 'on' : ''}" data-gstyle="${k}">${g.label}</button>`).join('')}</div>
-          ${[['glassT', 'Durchsichtigkeit', 0, 85, '%'], ['glassBlur', 'Unschärfe', 0, 40, ' px'], ['glassGlow', 'Farbschimmer im Hintergrund', 0, 200, '%']].map(([k, l, lo, hi, u]) => `<label class="rng"><span>${l}</span><output data-gout="${k}">${d[k]}${u}</output><input type="range" min="${lo}" max="${hi}" step="1" value="${d[k]}" data-gr="${k}" data-unit="${u}" aria-label="${l}"></label>`).join('')}
+          ${[['glassT', 'Durchsichtigkeit', 0, 85, '%'], ['glassBlur', 'Unschärfe', 0, 40, ' px'], ['glassGlow', 'Farbschimmer im Hintergrund', 0, 200, '%']].map(([k, l, lo, hi, u]) => `<label class="rng"><span>${l}</span><output data-gout="${k}">${d[k]}${u}</output><input type="range" aria-label="${l}" min="${lo}" max="${hi}" step="1" value="${d[k]}" data-gr="${k}" data-unit="${u}" aria-label="${l}"></label>`).join('')}
         </div>` : ''}
         <label class="field row nowrap"><input type="checkbox" data-dzc="motion" ${d.motion ? 'checked' : ''}> <span style="margin:0">Animationen</span></label>
       </div>
@@ -201,7 +223,7 @@ function setDesign(patch) {
 function syncHtml() {
   const st = syncStatus();
   if (syncOn()) return `<h2 style="margin-bottom:14px">${badge('refresh', 'green')}Sync zwischen Geräten</h2>
-    <p class="small">${st.state === 'busy' ? 'Synchronisiere …' : st.state === 'error' ? `<span style="color:var(--bad)">${esc(st.error)}</span>` : `Aktiv. Zuletzt synchronisiert ${timeAgo(st.at)}.`}</p>
+    <p class="small">${st.state === 'busy' ? 'Synchronisiere …' : st.state === 'error' ? `<span style="color:var(--bad-t)">${esc(st.error)}</span>` : `Aktiv. Zuletzt synchronisiert ${timeAgo(st.at)}.`}</p>
     <p class="small muted">Änderungen werden automatisch verschlüsselt übertragen. Auf jedem Gerät denselben Token und dasselbe Passwort eintragen.</p>
     <div class="row"><button class="btn ghost sm" data-syncnow>${icon('refresh', 15)} Jetzt synchronisieren</button><button class="btn plain sm" data-syncoff>Ausschalten</button></div>`;
   return `<h2 style="margin-bottom:14px">${badge('refresh')}Sync zwischen Geräten</h2>
@@ -217,9 +239,10 @@ function syncHtml() {
     </form>`;
 }
 
+onSyncChange(() => { const c = document.getElementById('sync-card'); if (c && !c.querySelector('form')?.contains(document.activeElement)) c.innerHTML = syncHtml(); });
 function bind(el) {
   if (el.dataset.bound) return;
-  onSyncChange(() => { const c = document.getElementById('sync-card'); if (c) c.innerHTML = syncHtml(); });
+  on(el, 'click', '[data-jump]', (e, t) => jump(el, t.dataset.jump));
   on(el, 'submit', '[data-syncform]', async e => {
     e.preventDefault();
     const token = el.querySelector('#sync-token').value.trim(), pass = el.querySelector('#sync-pass').value;
@@ -283,13 +306,17 @@ function bind(el) {
     a.download = `hub-backup-${dkey()}.json`;
     a.click();
     state.settings.lastBackup = Date.now(); save({ touch: false });
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // das iPhone liest die Datei erst nach der Rückfrage
   });
   on(el, 'change', '[data-import]', async (e, t) => {
     const f = t.files[0]; if (!f) return;
-    try { importData(await f.text()); toast('Backup importiert'); refresh(); } catch (e) { toast(e instanceof SyntaxError || !e?.message ? 'Datei konnte nicht gelesen werden' : e.message); }
+    try { const text = await f.text(); await takeSnapshot('Vor dem Import'); importData(text); toast('Backup importiert'); refresh(); } catch (e) { toast(e instanceof SyntaxError || !e?.message ? 'Datei konnte nicht gelesen werden' : e.message); }
   });
-  on(el, 'click', '[data-reset]', async () => { if (await ask('Alle Daten auf diesem Gerät werden gelöscht. Mach vorher am besten ein Backup.', { ok: 'Alles löschen', danger: true })) { resetAll(); refresh(); } });
+  on(el, 'click', '[data-reset]', async () => { if (await ask(`Alle Daten auf diesem Gerät werden gelöscht. ${syncOn() ? 'Der Sync wird dabei ausgeschaltet, deine anderen Geräte behalten alles.' : 'Mach vorher am besten ein Backup.'}`, { ok: 'Alles löschen', danger: true })) { await takeSnapshot('Vor dem Zurücksetzen'); syncOff(); resetAll(); refresh(); } });
+  on(el, 'click', '[data-snap]', async (e, t) => {
+    if (!await ask('Aufgaben, Termine, Notizen, Depot und alles andere werden auf diesen Stand gesetzt. Dein jetziger Stand wird vorher gesichert.', { ok: 'Zurückholen', title: 'Diesen Stand zurückholen?' })) return;
+    try { await restoreSnapshot(t.dataset.snap); applyDesign(); applySeason(); refresh(); toast('Stand zurückgeholt'); } catch (err) { toast(err.message); }
+  });
 }
 
 // Eigene Farbe: eigener Farbwähler (statt des System-Pickers, der auf dem iPhone hakt)
@@ -302,7 +329,7 @@ function openColorPicker() {
   const curHex = () => exact || hslToHex(h, sat, l);
   const fromHex = v => { const [a, b, c] = hexToHsl(v); h = a; sat = Math.max(15, b); l = Math.min(CUSTOM_L[1], Math.max(CUSTOM_L[0], c)); exact = (sat === b && l === c) ? v.toLowerCase() : null; };
   if (/^#[0-9a-f]{6}$/i.test(before.customColor)) fromHex(before.customColor);
-  const rng = (k, lbl, min, max, v) => `<label class="rng"><span>${lbl}</span><output data-o="${k}"></output><input type="range" data-cc="${k}" min="${min}" max="${max}" value="${v}"></label>`;
+  const rng = (k, lbl, min, max, v) => `<label class="rng"><span>${lbl}</span><output data-o="${k}"></output><input type="range" aria-label="${lbl}" data-cc="${k}" min="${min}" max="${max}" value="${v}"></label>`;
   openSheet('Eigene Farbe', `
     <div class="cc-prev"><b>Vorschau</b><div class="row"><span class="cc-btn">Knopf</span><span class="chip">Chip</span><span class="cc-ring"></span></div></div>
     <div class="cc-sw">${CC_SWATCHES.map(c => `<button data-csw="${c}" style="background:${c}" aria-label="Farbe ${c}"></button>`).join('')}</div>

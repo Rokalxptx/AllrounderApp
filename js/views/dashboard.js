@@ -1,5 +1,5 @@
 import { state, save } from '../store.js';
-import { esc, today, occursOn, fmtNum, timeAgo, on, dkey, addDays, relDay, fmtDate, nextOccurrence, daysUntil, DOW } from '../util.js';
+import { esc, today, fmtNum, timeAgo, on, dkey, addDays, relDay, fmtDate, nextOccurrence, occurrenceStart, daysUntil, DOW } from '../util.js';
 import { holidayOn, nextHoliday } from '../services/holidays.js';
 import { currentSeason, SEASONS } from '../seasons.js';
 import { getWeather, peekWeather, wxIcon, wxText, fromToday, usingDefault } from '../services/weather.js';
@@ -7,17 +7,19 @@ import { todaysMeals, dayBalance, isEaten, toggleEaten } from '../services/meals
 import { senderName } from '../services/gmail.js';
 import { refresh, quickAddType } from '../app.js';
 import { openSheet, longPress, actionMenu, toast } from '../ui.js';
-import { weekCard } from './review.js';
-import { briefingHtml } from './briefingCard.js';
+import { weekCard, yearCard } from './review.js';
+import { importantHtml } from './importantCard.js';
 import { icon, badge } from '../icons.js';
 import { openRecipe } from './meals.js';
-import { editEvent, eventMenu } from './calendar.js';
+import { openEvent, eventMenu } from './calendar.js';
+import { eventsOn, startHm, endHm, whenText } from '../services/events.js';
+import { dueToday, goalOf, weekCount } from '../services/habits.js';
 import { toggleTodo, snoozeTodo } from './todos.js';
 import { habitIcon } from './habits.js';
-import { buildBriefing } from '../services/briefing.js';
+import { marketMood } from '../services/important.js';
 import { myEarnings, earnTimeTxt } from '../services/stocks.js';
 import { topNews, newsFeed, NEWS_LABELS } from '../services/news.js';
-import { F, plannedFor, sessionOn, weekSessions, latestBody } from '../services/fitness.js';
+import { F, plannedFor, sessionOn, weekSessions, latestWeight } from '../services/fitness.js';
 import { monthSummary, eur, M, nextCharge } from '../services/money.js';
 import { upcoming as upcomingBdays, bdaysOn, turning } from '../services/birthdays.js';
 import { G, pct, yearProgress } from '../services/goals.js';
@@ -37,26 +39,22 @@ function greeting() {
   return 'Gute Nacht';
 }
 
-export function eventsOn(k) {
-  return state.events.filter(e => occursOn(e, k)).sort((a, b) => (a.allDay ? '' : a.time || '').localeCompare(b.allDay ? '' : b.time || ''));
-}
-
 // Morgen-Briefing: der Tag in ein paar Sätzen
 function briefCard() {
   const h = new Date().getHours();
   const evening = h >= 17;
   const k = evening ? dkey(addDays(new Date(), 1)) : today();
   const nowHm = new Date().toTimeString().slice(0, 5);
-  const evs = eventsOn(k).filter(e => evening || e.allDay || !e.time || (e.endTime || e.time) >= nowHm);
+  const evs = eventsOn(k).filter(e => evening || endHm(e, k) >= nowHm);
   const tds = state.todos.filter(t => !t.done && (evening ? t.due === k : (!t.due || t.due <= k)));
   const over = state.todos.filter(t => !t.done && t.due && t.due < today()).length;
   const important = tds.filter(t => t.priority === 3).slice(0, 2);
   const title = h < 11 ? 'Dein Morgen-Briefing' : evening ? 'Ausblick auf morgen' : 'Dein Tag im Überblick';
   const lines = [];
   lines.push(`<li id="brief-wx">${icon('cloudsun', 16)}<span class="skel" aria-label="Wetter wird geladen"></span></li>`);
-  const first = evs.find(e => !e.allDay && e.time);
-  lines.push(`<li>${icon('calendar', 16)}<span>${evs.length ? `<b>${evs.length} Termin${evs.length > 1 ? 'e' : ''}</b>${first ? `, ${evening ? 'der erste' : 'als Nächstes'} um ${esc(first.time)}: ${esc(first.title)}` : `: ${esc(evs[0].title)}`}.` : `Keine Termine ${evening ? 'morgen' : 'mehr heute'}.`}</span></li>`);
-  lines.push(`<li>${icon('check', 16)}<span>${tds.length ? `<b>${tds.length} Aufgabe${tds.length > 1 ? 'n' : ''}</b> ${evening ? 'für morgen' : 'offen'}${over ? `, davon ${over} überfällig` : ''}.${important.length ? ` Wichtig: ${important.map(t => esc(t.title)).join(', ')}.` : ''}` : evening ? 'Für morgen ist keine Aufgabe fällig.' : 'Keine offenen Aufgaben. Stark!'}</span></li>`);
+  const first = evs.find(e => startHm(e, k) && (evening || startHm(e, k) >= nowHm)), running = !evening && evs.find(e => startHm(e, k) && startHm(e, k) < nowHm);
+  lines.push(`<li>${icon('calendar', 16)}<span>${evs.length ? `<b>${evs.length} Termin${evs.length > 1 ? 'e' : ''}</b>${first ? `, ${evening ? 'der erste' : 'als Nächstes'} um ${esc(first.time)}: ${esc(first.title)}${first.place ? ` (${esc(first.place)})` : ''}` : running ? `, gerade läuft: ${esc(running.title)}` : `: ${esc(evs[0].title)}`}.` : `Keine Termine ${evening ? 'morgen' : 'mehr heute'}.`}</span></li>`);
+  lines.push(`<li>${icon('check', 16)}<span>${tds.length ? `<b>${tds.length} Aufgabe${tds.length > 1 ? 'n' : ''}</b> ${evening ? 'für morgen' : 'offen'}${over && !evening ? `, davon ${over} überfällig` : ''}.${over && evening ? ` ${over} ${over === 1 ? 'ist' : 'sind'} noch überfällig.` : ''}${important.length ? ` Wichtig: ${important.map(t => esc(t.title)).join(', ')}.` : ''}` : evening ? `Für morgen ist keine Aufgabe fällig.${over ? ` ${over} ${over === 1 ? 'ist' : 'sind'} noch überfällig.` : ''}` : 'Keine offenen Aufgaben. Stark!'}</span></li>`);
   const f = F();
   if (f.workouts.length) {
     const d = evening ? addDays(new Date(), 1) : new Date();
@@ -75,14 +73,14 @@ function briefCard() {
   if (charges.length) lines.push(`<li>${icon('repeat', 16)}<span>${evening ? 'Morgen' : 'Heute'} abgebucht: <a href="#/money">${charges.map(x => `${esc(x.name)} ${eur(x.amount)}`).join(', ')}</a>.</span></li>`);
   const exp = expiringSoon(evening ? 2 : 1);
   if (exp.length) lines.push(`<li>${icon('pantry', 16)}<span>Bald verbrauchen: <a href="#/pantry">${exp.slice(0, 3).map(i => esc(i.name)).join(', ')}${exp.length > 3 ? ` und ${exp.length - 3} weitere` : ''}</a>.</span></li>`);
-  const b = buildBriefing();
+  const mood = marketMood();
   const dax = state.stocks.quotes['^GDAXI'];
   { // Quartalszahlen deiner Aktien am betreffenden Tag
     const day = evening ? dkey(addDays(new Date(), 1)) : dkey();
     const er = myEarnings(2).filter(e => e.date === day);
     if (er.length) lines.push(`<li>${icon('calendar', 16)}<span>Quartalszahlen ${evening ? 'morgen' : 'heute'}: ${er.slice(0, 3).map(e => `<a href="#/stocks?s=${encodeURIComponent(e.sym)}"><b>${esc(state.stocks.quotes[e.sym]?.name || e.sym)}</b></a>${e.time ? ` ${earnTimeTxt(e.time)}` : ''}`).join(', ')}.</span></li>`);
   }
-  if (b.items.length) lines.push(`<li>${icon('trend', 16)}<span>Börse: <a href="#/stocks">${esc(b.headline)}</a>${dax ? `, DAX <b class="${dax.pct >= 0 ? 'up' : 'down'}">${dax.pct >= 0 ? '+' : '−'}${fmtNum(Math.abs(dax.pct))} %</b>` : ''}.</span></li>`);
+  if (mood) lines.push(`<li>${icon('trend', 16)}<span>Börse: <a href="#/stocks">${esc(mood)}</a>${dax ? `, DAX <b class="${dax.pct >= 0 ? 'up' : 'down'}">${dax.pct >= 0 ? '+' : '−'}${fmtNum(Math.abs(dax.pct))} %</b>` : ''}.</span></li>`);
   const news = topNews(3);
   return `<section class="card brief-day" data-card="brief">
     <div class="card-head"><h2>${badge(h < 11 ? 'sunrise' : evening ? 'moon' : 'sun', 'amber')}${title}</h2><span class="muted small">${esc(new Date(k + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }))}</span></div>
@@ -93,7 +91,7 @@ function briefCard() {
 
 function fitnessCard() {
   const f = F();
-  const b = latestBody();
+  const b = latestWeight();
   if (!f.workouts.length) return `<section class="card" data-card="fitness"><div class="card-head"><h2>${badge('dumbbell', 'indigo')}Fitness</h2><a href="#/fitness">Öffnen</a></div>
     <div class="empty empty-cta">Noch kein Trainingsplan. In einer Minute eingerichtet.<a class="btn ghost sm" href="#/fitness">Plan wählen</a></div></section>`;
   const done = sessionOn(today()), w = plannedFor();
@@ -113,7 +111,7 @@ function moneyCard() {
   return `<section class="card" data-card="money"><div class="card-head"><h2>${badge('wallet', 'green')}Finanzen</h2><a href="#/money">Öffnen</a></div>
     <div class="money-mini"><span class="kpi">${eur(s.total)}</span><span class="small muted">im ${esc(new Date().toLocaleDateString('de-DE', { month: 'long' }))}${s.budget ? ` von ${eur(s.budget, 0)}` : ''}</span></div>
     ${s.budget ? `<div class="bar budget ${s.left < 0 ? 'over' : used > 85 ? 'warn' : ''}" style="margin-top:8px"><i style="width:${used}%"></i></div>
-      <div class="small muted" style="margin-top:6px">${s.left < 0 ? `<b style="color:var(--bad)">${eur(-s.left)} drüber</b>` : `Noch ${eur(s.left)} frei · ${eur(s.perDay, 0)} pro Tag`}</div>` : ''}
+      <div class="small muted" style="margin-top:6px">${s.left < 0 ? `<b style="color:var(--bad-t)">${eur(-s.left)} drüber</b>` : `Noch ${eur(s.left)} frei · ${eur(s.perDay, 0)} pro Tag`}</div>` : ''}
     ${nexts.length ? `<div class="group-label">Nächste Abbuchungen</div><ul class="list">${nexts.slice(0, 3).map(({ x, d }) => `<li>${badge('repeat', 'violet')}<span class="grow title">${esc(x.name)}</span><span class="meta">${esc(relDay(d))}</span><b>${eur(x.amount)}</b></li>`).join('')}</ul>` : ''}
     <a class="btn ghost sm" href="#/money" style="margin-top:10px">${icon('plus', 15)} Ausgabe erfassen</a>
   </section>`;
@@ -165,7 +163,8 @@ export function render(el) {
   const k = today();
   const s = state.settings;
   const events = eventsOn(k);
-  const openTodos = state.todos.filter(t => !t.done && (!t.due || t.due <= k)).sort((a, b) => (b.priority || 0) - (a.priority || 0)).slice(0, 6);
+  const allOpen = state.todos.filter(t => !t.done && (!t.due || t.due <= k)).sort((a, b) => (b.priority || 0) - (a.priority || 0) || (a.due || '9').localeCompare(b.due || '9'));
+  const openTodos = allOpen.slice(0, 6);
   const shopOpen = state.shopping.filter(i => !i.done);
   const meals = todaysMeals();
   const protein = meals.reduce((a, m) => a + m.recipe.protein, 0);
@@ -178,7 +177,7 @@ export function render(el) {
   const upcoming = [];
   for (let i = 1; i <= 6 && upcoming.length < 5; i++) {
     const dk = dkey(addDays(new Date(), i));
-    for (const e of eventsOn(dk)) if (upcoming.length < 5) upcoming.push({ e, dk });
+    for (const e of eventsOn(dk)) if (occurrenceStart(e, dk) === dk && upcoming.length < 5) upcoming.push({ e, dk });
   }
   const countdowns = state.events.filter(e => e.countdown).map(e => ({ title: e.title, date: nextOccurrence(e) })).filter(x => x.date);
   const nh = nextHoliday();
@@ -189,18 +188,18 @@ export function render(el) {
 
   const dp = dayProgress();
   const nowHm = new Date().toTimeString().slice(0, 5);
-  const next = events.find(e => !e.allDay && e.time && (e.endTime || e.time) >= nowHm);
+  const next = events.find(e => startHm(e, k) && endHm(e, k) >= nowHm);
   const inMin = next ? (Number(next.time.slice(0, 2)) * 60 + Number(next.time.slice(3))) - (new Date().getHours() * 60 + new Date().getMinutes()) : null;
-  const nextTxt = next ? (inMin <= 0 ? 'läuft gerade' : inMin < 60 ? `in ${inMin} Min.` : `in ${Math.floor(inMin / 60)} Std.${inMin % 60 >= 10 ? ` ${inMin % 60} Min.` : ''}`) : '';
+  const nextTxt = next ? (inMin <= 0 ? 'läuft' : inMin < 60 ? `in ${inMin} Min.` : `in ${Math.floor(inMin / 60)} Std.${inMin % 60 >= 10 ? ` ${inMin % 60} Min.` : ''}`) : '';
   el.innerHTML = `
     <section class="hero">
       <div class="row nowrap" style="align-items:flex-start"><p class="sub">${esc(dateStr)}</p><span class="spacer"></span><div class="wx" id="wx"></div></div>
       <h1>${esc(greeting())}${s.name ? ', ' + esc(s.name) : ''}</h1>
-      ${next ? `<button class="next-up" data-ev="${next.id}">${icon('clock', 15)} <span><b>${esc(next.title)}</b> · ${esc(next.time)} Uhr · ${nextTxt}</span></button>` : ''}
+      ${next ? `<button class="next-up" data-ev="${next.id}" data-k="${k}">${icon('clock', 15)} <span><b>${esc(next.title)}</b> · ${esc(next.time)} Uhr · ${nextTxt}</span></button>` : ''}
       <div class="stats">
         ${dp.total ? ringHtml(dp) : ''}
         <a class="stat" href="#/calendar">${icon('calendar', 14)} ${events.length ? `${events.length} Termin${events.length > 1 ? 'e' : ''}` : 'Keine Termine'}</a>
-        <a class="stat" href="#/todos">${icon('check', 14)} ${openTodos.length} offen</a>
+        <a class="stat" href="#/todos">${icon('check', 14)} ${allOpen.length} offen</a>
         <a class="stat" href="#/meals">${icon('utensils', 14)} ${bal.protein} / ${state.meals.goalProtein} g Protein</a>
       </div>
       ${season.deco ? `<div class="deco">${icon(season.deco, 130)}</div>` : ''}
@@ -210,7 +209,7 @@ export function render(el) {
     ${backupHint()}
     <div class="grid cols-2" id="dash-grid">
       ${briefCard()}
-      ${weekCard()}
+      ${yearCard() || weekCard()}
       ${fitnessCard()}
       ${newsCard()}
       ${moneyCard()}
@@ -220,21 +219,22 @@ export function render(el) {
         <div class="card-head"><h2>${badge('calendar', 'red')}Heute</h2><a href="#/calendar">Kalender</a></div>
         ${hol ? `<div class="chip green" style="margin-bottom:8px">${esc(hol.name)}</div>` : ''}
         ${events.length ? `<ul class="list">${events.map(e => `
-          <li data-ev="${e.id}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')}"></span>
-            <div class="grow"><div class="title">${esc(e.title)}</div><div class="meta">${e.allDay ? 'Ganztägig' : esc(e.time || '') + (e.endTime ? '–' + esc(e.endTime) : '') + ' Uhr'}</div></div></li>`).join('')}</ul>`
+          <li data-ev="${e.id}" data-k="${k}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')}"></span>
+            <div class="grow"><div class="title">${esc(e.title)}</div><div class="meta">${esc(whenText(e, k))}${e.place ? ` · ${esc(e.place)}` : ''}</div></div></li>`).join('')}</ul>`
           : '<div class="empty">Keine Termine heute.</div>'}
         ${upcoming.length ? `<div class="group-label">Demnächst</div><ul class="list">${upcoming.map(({ e, dk }) => `
-          <li data-ev="${e.id}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')};opacity:.55"></span>
+          <li data-ev="${e.id}" data-k="${dk}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')};opacity:.55"></span>
             <div class="grow"><div class="title">${esc(e.title)}</div><div class="meta">${esc(relDay(dk))}${e.allDay || !e.time ? '' : ' · ' + esc(e.time) + ' Uhr'}</div></div></li>`).join('')}</ul>` : ''}
       </section>
 
       <section class="card" data-card="todos">
         <div class="card-head"><h2>${badge('check', 'green')}Aufgaben</h2><a href="#/todos">Alle</a></div>
         ${openTodos.length ? `<ul class="list">${openTodos.map(t => `
-          <li><input type="checkbox" class="check" data-todo="${t.id}">
-            <div class="grow"><div class="title">${esc(t.title)}</div>${t.due && t.due < k ? '<div class="meta" style="color:var(--bad)">überfällig</div>' : ''}</div>
+          <li><input type="checkbox" class="check" data-todo="${t.id}" aria-label="${esc(t.title)}">
+            <div class="grow"><div class="title">${esc(t.title)}</div>${t.due && t.due < k ? '<div class="meta" style="color:var(--bad-t)">überfällig</div>' : ''}</div>
             ${t.priority === 3 ? '<span class="chip red">Hoch</span>' : ''}<button class="snooze" data-later="${t.id}" aria-label="Auf morgen verschieben">Morgen</button></li>`).join('')}</ul>`
           : '<div class="empty">Alles erledigt.</div>'}
+        ${allOpen.length > openTodos.length ? `<a class="btn ghost sm more-btn" href="#/todos">${allOpen.length - openTodos.length} weitere</a>` : ''}
       </section>
 
       <section class="card" data-card="meals">
@@ -243,7 +243,7 @@ export function render(el) {
           <li data-recipe="${m.recipe.id}" style="cursor:pointer">${badge(m.slot.icon, m.slot.tone)}
             <div class="grow"><div class="meta">${esc(m.slot.label)}</div><div class="title">${esc(m.recipe.name)}</div></div>
             <span class="chip">${m.recipe.protein} g</span>
-            <input type="checkbox" class="check" data-eat="${m.slot.key}" ${isEaten(k, m.slot.key) ? 'checked' : ''} aria-label="Gegessen"></li>`).join('')}</ul>
+            <input type="checkbox" class="check" data-eat="${m.slot.key}" ${isEaten(k, m.slot.key) ? 'checked' : ''} aria-label="${esc(m.recipe.name)} gegessen"></li>`).join('')}</ul>
         <div class="row small muted" style="margin-top:8px">Gegessen: <b style="color:var(--text)">${bal.protein} g Protein</b> von ${state.meals.goalProtein} g · geplant ${protein} g</div>
         <div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, bal.protein / state.meals.goalProtein * 100)}%"></i></div>
       </section>
@@ -254,7 +254,7 @@ export function render(el) {
           : '<div class="empty">Liste ist leer</div>'}
       </section>
 
-      ${briefingHtml({ compact: true }).replace('<section class="card', '<section data-card="stocks" class="card')}
+      ${importantHtml({ compact: true })}
 
       <section class="card" data-card="mail">
         <div class="card-head"><h2>${badge('mail', 'blue')}Wichtige E-Mails</h2><a href="#/mail">Postfach</a></div>
@@ -279,8 +279,8 @@ export function render(el) {
 
       ${state.habits.length ? `<section class="card" data-card="habits">
         <div class="card-head"><h2>${badge('habit', 'teal')}Gewohnheiten</h2><a href="#/habits">Alle</a></div>
-        <ul class="list">${state.habits.map(h => `<li>${badge(habitIcon(h), 'gray')}<div class="grow title">${esc(h.name)}</div>
-          <input type="checkbox" class="check" data-habit="${h.id}" ${h.log[k] ? 'checked' : ''}></li>`).join('')}</ul>
+        <ul class="list">${state.habits.map(h => `<li>${badge(habitIcon(h), 'gray')}<div class="grow"><div class="title">${esc(h.name)}</div>${goalOf(h) < 7 ? `<div class="meta">${weekCount(h)} von ${goalOf(h)} diese Woche</div>` : ''}</div>
+          <input type="checkbox" class="check" data-habit="${h.id}" ${h.log[k] ? 'checked' : ''} aria-label="${esc(h.name)}"></li>`).join('')}</ul>
       </section>` : ''}
     </div>
     <div class="row" style="justify-content:center;margin-top:16px"><button class="btn plain sm" data-customize>${icon('settings', 15)} Startseite anpassen</button></div>`;
@@ -340,7 +340,7 @@ export function dayProgress() {
   }
   for (const m of todaysMeals()) { total++; if (isEaten(k, m.slot.key)) done++; }
   if (state.water?.goal) { total++; if ((state.water.log[k] || 0) >= state.water.goal) done++; }
-  for (const h of state.habits || []) { total++; if (h.log?.[k]) done++; }
+  for (const h of (state.habits || []).filter(dueToday)) { total++; if (h.log?.[k]) done++; }
   return { done, total, pct: total ? done / total : 0 };
 }
 
@@ -370,13 +370,13 @@ function daySheet() {
     const k = today(), p = dayProgress();
     const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
     const tds = state.todos.filter(t => t.done ? t.doneAt >= dayStart.getTime() : t.due && t.due <= k);
-    const row = (attr, on, title, meta = '') => `<li><input type="checkbox" class="check" ${attr} ${on ? 'checked' : ''}><div class="grow"><div class="title">${esc(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</div></li>`;
+    const row = (attr, on, title, meta = '') => `<li><input type="checkbox" class="check" ${attr} ${on ? 'checked' : ''} aria-label="${esc(title)}"><div class="grow"><div class="title">${esc(title)}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</div></li>`;
     const water = state.water.log[k] || 0;
     return `<div class="day-head"><b>${p.done} von ${p.total}</b> geschafft<div class="bar"><i style="width:${Math.round(p.pct * 100)}%"></i></div></div>
-      ${tds.length ? `<div class="group-label">Aufgaben</div><ul class="list">${tds.map(t => row(`data-dt="${t.id}"`, t.done, t.title, t.due && t.due < k && !t.done ? '<span style="color:var(--bad)">überfällig</span>' : '')).join('')}</ul>` : ''}
+      ${tds.length ? `<div class="group-label">Aufgaben</div><ul class="list">${tds.map(t => row(`data-dt="${t.id}"`, t.done, t.title, t.due && t.due < k && !t.done ? '<span style="color:var(--bad-t)">überfällig</span>' : '')).join('')}</ul>` : ''}
       ${todaysMeals().length ? `<div class="group-label">Essen</div><ul class="list">${todaysMeals().map(m => row(`data-dm="${m.slot.key}"`, isEaten(k, m.slot.key), m.recipe.name, esc(m.slot.label || ''))).join('')}</ul>` : ''}
       ${state.water?.goal ? `<div class="group-label">Wasser</div><div class="row nowrap" style="gap:10px"><button class="btn ghost sm" data-dw="-1" aria-label="Ein Glas weniger">${icon('minus', 15)}</button><b>${water} / ${state.water.goal} Gläser</b><button class="btn sm" data-dw="1" aria-label="Ein Glas mehr">${icon('plus', 15)}</button></div>` : ''}
-      ${state.habits.length ? `<div class="group-label">Gewohnheiten</div><ul class="list">${state.habits.map(h => row(`data-dh="${h.id}"`, h.log?.[k], h.name)).join('')}</ul>` : ''}
+      ${state.habits.some(dueToday) ? `<div class="group-label">Gewohnheiten</div><ul class="list">${state.habits.filter(dueToday).map(h => row(`data-dh="${h.id}"`, h.log?.[k], h.name)).join('')}</ul>` : ''}
       ${p.total && p.done === p.total ? `<p class="day-done">${icon('check', 16)} Alles geschafft. Starker Tag!</p>` : ''}`;
   };
   openSheet('Dein Tag', `<div data-daybox>${body()}</div>`, {
@@ -442,7 +442,7 @@ function cardMenu(k) {
 function customize() {
   let o = order(); const hidden = new Set(state.settings.dashHidden || []);
   const body = () => `<p class="small muted" style="margin-top:0">Wähle, was auf der Startseite erscheint. Zum Sortieren am Griff ziehen oder die Pfeile nutzen. Tipp: Langes Drücken auf eine Kartenüberschrift öffnet ein Schnellmenü.</p>
-    <ul class="list dash-sort">${o.map((k, i) => `<li data-k="${k}"><span class="drag-h" data-drag aria-hidden="true">${icon('grip', 18)}</span><input type="checkbox" class="check" data-show="${k}" ${hidden.has(k) ? '' : 'checked'}><span class="grow">${CARDS[k]}</span>
+    <ul class="list dash-sort">${o.map((k, i) => `<li data-k="${k}"><span class="drag-h" data-drag aria-hidden="true">${icon('grip', 18)}</span><input type="checkbox" class="check" data-show="${k}" ${hidden.has(k) ? '' : 'checked'} aria-label="${esc(CARDS[k])} anzeigen"><span class="grow">${CARDS[k]}</span>
       <button type="button" class="icon-btn" data-mv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Nach oben">${icon('left', 16).replace('<svg', '<svg style="transform:rotate(90deg)"')}</button>
       <button type="button" class="icon-btn" data-mv="${i}:1" ${i === o.length - 1 ? 'disabled' : ''} aria-label="Nach unten">${icon('right', 16).replace('<svg', '<svg style="transform:rotate(90deg)"')}</button></li>`).join('')}</ul>
     <div class="actions"><button type="button" class="btn plain" data-resetdash>Standard</button><span class="spacer"></span><button type="button" class="btn" data-close>Fertig</button></div>`;
@@ -482,13 +482,13 @@ function bind(el) {
   on(el, 'click', '[data-qa]', (e, t) => quickAddType(t.dataset.qa));
   on(el, 'click', '[data-customize]', customize);
   on(el, 'click', '[data-day]', daySheet);
-  longPress(el, '[data-ev]', it => eventMenu(it.dataset.ev));
+  longPress(el, '[data-ev]', it => eventMenu(it.dataset.ev, it.dataset.k));
   longPress(el, '[data-card] > .card-head', it => cardMenu(it.closest('[data-card]').dataset.card));
   on(el, 'click', '[data-later]', (e, t) => { e.stopPropagation(); snoozeTodo(t.dataset.later); });
   on(el, 'change', '[data-todo]', (e, t) => { toggleTodo(t.dataset.todo); setTimeout(refresh, 250); });
   on(el, 'change', '[data-habit]', (e, t) => {
     const h = state.habits.find(x => x.id === t.dataset.habit); const k = today();
-    if (h.log[k]) delete h.log[k]; else h.log[k] = true; save();
+    if (h.log[k]) delete h.log[k]; else h.log[k] = true; save(); setTimeout(refresh, 250);
   });
   on(el, 'click', '[data-water]', (e, t) => {
     const n = Number(t.dataset.water), k = today();
@@ -497,5 +497,5 @@ function bind(el) {
   on(el, 'click', '[data-recipe]', (e, t) => { if (!e.target.closest('[data-eat]')) openRecipe(t.dataset.recipe); });
   on(el, 'change', '[data-eat]', (e, t) => { toggleEaten(today(), t.dataset.eat); refresh(); });
   on(el, 'click', '[data-snooze]', () => { state.settings.backupHintSnooze = Date.now(); save({ touch: false }); refresh(); });
-  on(el, 'click', '[data-ev]', (e, t) => { editEvent(state.events.find(x => x.id === t.dataset.ev)); });
+  on(el, 'click', '[data-ev]', (e, t) => { openEvent(t.dataset.ev, t.dataset.k); });
 }

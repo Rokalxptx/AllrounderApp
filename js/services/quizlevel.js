@@ -46,6 +46,12 @@ export function addXp(ns, n) {
   }
   return { before, after };
 }
+// Neuer Bestwert? Bei Prozenten zählt nur eine ganze Runde, sonst wäre ein Abbruch nach „1 von 1“ für immer unschlagbar.
+// Solche alten Einträge (weniger Fragen als eine ganze Runde) werden vom nächsten echten Ergebnis ersetzt.
+export function beatsBest(old, v, { total, round = 0, fixed = true }) {
+  if (!total || total < round) return false;
+  return !old || v > old.v || (fixed && round > 0 && old.n < round);
+}
 // XP für eine richtige Antwort: Grundwert + Schwierigkeit + Serie
 export const answerXp = (diffBonus, streak) => 10 + diffBonus + Math.min(10, Math.max(0, streak - 2) * 2);
 

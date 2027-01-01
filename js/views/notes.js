@@ -1,6 +1,7 @@
 import { state, save, uid } from '../store.js';
 import { esc, timeAgo, on } from '../util.js';
 import { formSheet, redrawAround } from '../ui.js';
+import { nextLine, toggleCheck } from '../services/checklist.js';
 import { refresh } from '../app.js';
 import { icon, badge } from '../icons.js';
 
@@ -33,7 +34,7 @@ export function render(el) {
     ${all.length > 3 ? `<div class="searchbox">${icon('search', 18)}<input id="note-q" type="search" placeholder="Notizen durchsuchen" value="${esc(q)}" autocomplete="off"></div>` : ''}
     ${notes.length ? `<div class="notes">${notes.map(n => `
       <div class="card note" data-edit="${n.id}">
-        <h3>${n.pinned ? `<span style="color:var(--accent)">${icon('pinned', 15)}</span> ` : ''}${esc(n.title || 'Ohne Titel')}</h3>
+        <h3>${n.pinned ? `<span style="color:var(--accent-t)">${icon('pinned', 15)}</span> ` : ''}${esc(n.title || 'Ohne Titel')}</h3>
         <div class="small nbody">${bodyHtml(n)}</div>
         <div class="small muted" style="margin-top:6px">${timeAgo(n.updatedAt)}</div>
       </div>`).join('')}</div>${cut ? `<button class="btn ghost sm more-btn" data-more>${icon('arrowdown', 15)} ${cut} weitere Notizen</button>` : ''}` : `<section class="card"><div class="empty">${ql ? 'Nichts gefunden.' : 'Noch keine Notizen. Tipp: Mit „Liste“ legst du eine Checkliste an, z. B. zum Packen.'}</div></section>`}`;
@@ -59,7 +60,7 @@ export function editNote(note, preset = {}) {
   const n = note || { title: '', body: '', pinned: false, ...preset };
   formSheet(isNew ? 'Neue Notiz' : 'Notiz', [
     { name: 'title', label: 'Titel', value: n.title, autofocus: isNew },
-    { name: 'body', label: 'Text (Zeilen mit „- [ ]“ werden zur Checkliste)', type: 'textarea', value: n.body },
+    { name: 'body', label: 'Text', type: 'textarea', value: n.body },
     { name: 'pinned', label: 'Oben anheften', type: 'checkbox', value: n.pinned },
   ], data => {
     data.body = (data.body || '').replace(/^\s*-\s*\[ \]\s*$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
@@ -68,5 +69,17 @@ export function editNote(note, preset = {}) {
     else Object.assign(note, data, { updatedAt: Date.now() });
     save(); refresh();
   }, { onDelete: isNew ? null : () => { state.notes = state.notes.filter(x => x.id !== note.id); refresh(); } });
-  setTimeout(() => { const ta = document.querySelector('.sheet textarea'); if (ta) ta.style.minHeight = '220px'; });
+  const ta = document.querySelector('.sheet textarea'); if (!ta) return;
+  ta.style.minHeight = '220px';
+  const put = r => { ta.value = r.text; ta.setSelectionRange(r.pos, r.pos); };
+  // Taste „Checkliste“: Zeile zum Abhaken machen und zurück. Enter setzt die Liste fort, in einer leeren Zeile endet sie
+  ta.closest('.field').insertAdjacentHTML('afterend', `<button type="button" class="btn ghost sm" data-mkcheck style="margin:-4px 0 12px">${icon('check', 15)} Zeile abhakbar machen</button>`);
+  const btn = document.querySelector('.sheet [data-mkcheck]');
+  btn.addEventListener('pointerdown', e => e.preventDefault()); // Tastatur bleibt offen
+  btn.addEventListener('click', () => { put(toggleCheck(ta.value, ta.selectionStart)); ta.focus(); });
+  ta.addEventListener('beforeinput', e => {
+    if (e.inputType !== 'insertLineBreak' && e.inputType !== 'insertParagraph' || ta.selectionStart !== ta.selectionEnd) return;
+    const r = nextLine(ta.value, ta.selectionStart); if (!r) return;
+    e.preventDefault(); put(r);
+  });
 }

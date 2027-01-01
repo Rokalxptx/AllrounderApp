@@ -60,6 +60,7 @@ export async function getWeather() {
     let last = null;
     try { last = JSON.parse(localStorage.getItem(LS)); } catch { /* */ }
     if (last && last.lat === loc.lat) return { ...last, stale: true };
+    if (loc !== DEFAULT) return null; // der mitgelieferte Stand gilt nur für Berlin
     try {
       const snap = await (await fetch('data/weather.json')).json();
       return { ...snap, stale: true };
@@ -70,7 +71,7 @@ export async function getWeather() {
 // Ab heute: Tage aus einem älteren Stand herausfiltern
 export function fromToday(w) {
   const t = new Date(); const k = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-  const d = w.data.daily; const i0 = Math.max(0, d.time.findIndex(x => x >= k));
+  const d = w.data.daily; const i = d.time.findIndex(x => x >= k), i0 = i < 0 ? d.time.length : i; // liegt alles in der Vergangenheit, bleibt nichts übrig
   const pick = arr => (arr || []).slice(i0);
   return { time: pick(d.time), weather_code: pick(d.weather_code), temperature_2m_max: pick(d.temperature_2m_max), temperature_2m_min: pick(d.temperature_2m_min), precipitation_probability_max: pick(d.precipitation_probability_max) };
 }
