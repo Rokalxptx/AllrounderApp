@@ -36,7 +36,7 @@ python3 -m http.server 8000
 ```
 
 ## Änderungen veröffentlichen
-Die App startet auf den Geräten aus dem Speicher. Nach jeder Änderung an `js/`, `styles.css`, `index.html`, `icons/`, `img/` oder `fonts/` deshalb:
+Die App startet auf den Geräten aus dem Speicher. Nach jeder Änderung an `js/`, `styles.css`, `look.css`, `index.html`, `icons/`, `img/` oder `fonts/` deshalb:
 ```
 node scripts/build-sw.mjs
 ```
