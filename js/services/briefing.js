@@ -23,7 +23,10 @@ export function buildBriefing() {
 
   let headline = 'Märkte im Überblick', tone = '';
   if (avg != null) {
-    if (avg >= 1.5) { headline = 'Starker Tag an den Börsen'; tone = 'up'; }
+    // DAX und USA laufen auseinander: „Leichte Verluste“ neben einem DAX im Plus wäre irreführend
+    const mixed = idx.some(x => x.q.pct > 0.1) && idx.some(x => x.q.pct < -0.1);
+    if (mixed && Math.abs(avg) < 1.5) headline = 'Gemischtes Bild an den Börsen';
+    else if (avg >= 1.5) { headline = 'Starker Tag an den Börsen'; tone = 'up'; }
     else if (avg >= 0.3) { headline = 'Freundlicher Handel'; tone = 'up'; }
     else if (avg > -0.3) { headline = 'Börsen treten auf der Stelle'; }
     else if (avg > -1.5) { headline = 'Leichte Verluste'; tone = 'down'; }

@@ -1,5 +1,5 @@
 import { state, save } from '../store.js';
-import { esc, today, occursOn, fmtNum, timeAgo, on, dkey, addDays, relDay, fmtDate, nextOccurrence, daysUntil, DOW } from '../util.js';
+import { esc, today, fmtNum, timeAgo, on, dkey, addDays, relDay, fmtDate, nextOccurrence, occurrenceStart, daysUntil, DOW } from '../util.js';
 import { holidayOn, nextHoliday } from '../services/holidays.js';
 import { currentSeason, SEASONS } from '../seasons.js';
 import { getWeather, peekWeather, wxIcon, wxText, fromToday, usingDefault } from '../services/weather.js';
@@ -11,7 +11,9 @@ import { weekCard } from './review.js';
 import { briefingHtml } from './briefingCard.js';
 import { icon, badge } from '../icons.js';
 import { openRecipe } from './meals.js';
-import { editEvent, eventMenu } from './calendar.js';
+import { openEvent, eventMenu } from './calendar.js';
+import { eventsOn, startHm, endHm, whenText } from '../services/events.js';
+import { dueToday, goalOf, weekCount } from '../services/habits.js';
 import { toggleTodo, snoozeTodo } from './todos.js';
 import { habitIcon } from './habits.js';
 import { buildBriefing } from '../services/briefing.js';
@@ -37,26 +39,22 @@ function greeting() {
   return 'Gute Nacht';
 }
 
-export function eventsOn(k) {
-  return state.events.filter(e => occursOn(e, k)).sort((a, b) => (a.allDay ? '' : a.time || '').localeCompare(b.allDay ? '' : b.time || ''));
-}
-
 // Morgen-Briefing: der Tag in ein paar Sätzen
 function briefCard() {
   const h = new Date().getHours();
   const evening = h >= 17;
   const k = evening ? dkey(addDays(new Date(), 1)) : today();
   const nowHm = new Date().toTimeString().slice(0, 5);
-  const evs = eventsOn(k).filter(e => evening || e.allDay || !e.time || (e.endTime || e.time) >= nowHm);
+  const evs = eventsOn(k).filter(e => evening || endHm(e, k) >= nowHm);
   const tds = state.todos.filter(t => !t.done && (evening ? t.due === k : (!t.due || t.due <= k)));
   const over = state.todos.filter(t => !t.done && t.due && t.due < today()).length;
   const important = tds.filter(t => t.priority === 3).slice(0, 2);
   const title = h < 11 ? 'Dein Morgen-Briefing' : evening ? 'Ausblick auf morgen' : 'Dein Tag im Überblick';
   const lines = [];
   lines.push(`<li id="brief-wx">${icon('cloudsun', 16)}<span class="skel" aria-label="Wetter wird geladen"></span></li>`);
-  const first = evs.find(e => !e.allDay && e.time);
-  lines.push(`<li>${icon('calendar', 16)}<span>${evs.length ? `<b>${evs.length} Termin${evs.length > 1 ? 'e' : ''}</b>${first ? `, ${evening ? 'der erste' : 'als Nächstes'} um ${esc(first.time)}: ${esc(first.title)}` : `: ${esc(evs[0].title)}`}.` : `Keine Termine ${evening ? 'morgen' : 'mehr heute'}.`}</span></li>`);
-  lines.push(`<li>${icon('check', 16)}<span>${tds.length ? `<b>${tds.length} Aufgabe${tds.length > 1 ? 'n' : ''}</b> ${evening ? 'für morgen' : 'offen'}${over ? `, davon ${over} überfällig` : ''}.${important.length ? ` Wichtig: ${important.map(t => esc(t.title)).join(', ')}.` : ''}` : evening ? 'Für morgen ist keine Aufgabe fällig.' : 'Keine offenen Aufgaben. Stark!'}</span></li>`);
+  const first = evs.find(e => startHm(e, k) && (evening || startHm(e, k) >= nowHm)), running = !evening && evs.find(e => startHm(e, k) && startHm(e, k) < nowHm);
+  lines.push(`<li>${icon('calendar', 16)}<span>${evs.length ? `<b>${evs.length} Termin${evs.length > 1 ? 'e' : ''}</b>${first ? `, ${evening ? 'der erste' : 'als Nächstes'} um ${esc(first.time)}: ${esc(first.title)}${first.place ? ` (${esc(first.place)})` : ''}` : running ? `, gerade läuft: ${esc(running.title)}` : `: ${esc(evs[0].title)}`}.` : `Keine Termine ${evening ? 'morgen' : 'mehr heute'}.`}</span></li>`);
+  lines.push(`<li>${icon('check', 16)}<span>${tds.length ? `<b>${tds.length} Aufgabe${tds.length > 1 ? 'n' : ''}</b> ${evening ? 'für morgen' : 'offen'}${over && !evening ? `, davon ${over} überfällig` : ''}.${over && evening ? ` ${over} ${over === 1 ? 'ist' : 'sind'} noch überfällig.` : ''}${important.length ? ` Wichtig: ${important.map(t => esc(t.title)).join(', ')}.` : ''}` : evening ? `Für morgen ist keine Aufgabe fällig.${over ? ` ${over} ${over === 1 ? 'ist' : 'sind'} noch überfällig.` : ''}` : 'Keine offenen Aufgaben. Stark!'}</span></li>`);
   const f = F();
   if (f.workouts.length) {
     const d = evening ? addDays(new Date(), 1) : new Date();
@@ -165,7 +163,8 @@ export function render(el) {
   const k = today();
   const s = state.settings;
   const events = eventsOn(k);
-  const openTodos = state.todos.filter(t => !t.done && (!t.due || t.due <= k)).sort((a, b) => (b.priority || 0) - (a.priority || 0)).slice(0, 6);
+  const allOpen = state.todos.filter(t => !t.done && (!t.due || t.due <= k)).sort((a, b) => (b.priority || 0) - (a.priority || 0) || (a.due || '9').localeCompare(b.due || '9'));
+  const openTodos = allOpen.slice(0, 6);
   const shopOpen = state.shopping.filter(i => !i.done);
   const meals = todaysMeals();
   const protein = meals.reduce((a, m) => a + m.recipe.protein, 0);
@@ -178,7 +177,7 @@ export function render(el) {
   const upcoming = [];
   for (let i = 1; i <= 6 && upcoming.length < 5; i++) {
     const dk = dkey(addDays(new Date(), i));
-    for (const e of eventsOn(dk)) if (upcoming.length < 5) upcoming.push({ e, dk });
+    for (const e of eventsOn(dk)) if (occurrenceStart(e, dk) === dk && upcoming.length < 5) upcoming.push({ e, dk });
   }
   const countdowns = state.events.filter(e => e.countdown).map(e => ({ title: e.title, date: nextOccurrence(e) })).filter(x => x.date);
   const nh = nextHoliday();
@@ -189,18 +188,18 @@ export function render(el) {
 
   const dp = dayProgress();
   const nowHm = new Date().toTimeString().slice(0, 5);
-  const next = events.find(e => !e.allDay && e.time && (e.endTime || e.time) >= nowHm);
+  const next = events.find(e => startHm(e, k) && endHm(e, k) >= nowHm);
   const inMin = next ? (Number(next.time.slice(0, 2)) * 60 + Number(next.time.slice(3))) - (new Date().getHours() * 60 + new Date().getMinutes()) : null;
-  const nextTxt = next ? (inMin <= 0 ? 'läuft gerade' : inMin < 60 ? `in ${inMin} Min.` : `in ${Math.floor(inMin / 60)} Std.${inMin % 60 >= 10 ? ` ${inMin % 60} Min.` : ''}`) : '';
+  const nextTxt = next ? (inMin <= 0 ? 'läuft' : inMin < 60 ? `in ${inMin} Min.` : `in ${Math.floor(inMin / 60)} Std.${inMin % 60 >= 10 ? ` ${inMin % 60} Min.` : ''}`) : '';
   el.innerHTML = `
     <section class="hero">
       <div class="row nowrap" style="align-items:flex-start"><p class="sub">${esc(dateStr)}</p><span class="spacer"></span><div class="wx" id="wx"></div></div>
       <h1>${esc(greeting())}${s.name ? ', ' + esc(s.name) : ''}</h1>
-      ${next ? `<button class="next-up" data-ev="${next.id}">${icon('clock', 15)} <span><b>${esc(next.title)}</b> · ${esc(next.time)} Uhr · ${nextTxt}</span></button>` : ''}
+      ${next ? `<button class="next-up" data-ev="${next.id}" data-k="${k}">${icon('clock', 15)} <span><b>${esc(next.title)}</b> · ${esc(next.time)} Uhr · ${nextTxt}</span></button>` : ''}
       <div class="stats">
         ${dp.total ? ringHtml(dp) : ''}
         <a class="stat" href="#/calendar">${icon('calendar', 14)} ${events.length ? `${events.length} Termin${events.length > 1 ? 'e' : ''}` : 'Keine Termine'}</a>
-        <a class="stat" href="#/todos">${icon('check', 14)} ${openTodos.length} offen</a>
+        <a class="stat" href="#/todos">${icon('check', 14)} ${allOpen.length} offen</a>
         <a class="stat" href="#/meals">${icon('utensils', 14)} ${bal.protein} / ${state.meals.goalProtein} g Protein</a>
       </div>
       ${season.deco ? `<div class="deco">${icon(season.deco, 130)}</div>` : ''}
@@ -220,11 +219,11 @@ export function render(el) {
         <div class="card-head"><h2>${badge('calendar', 'red')}Heute</h2><a href="#/calendar">Kalender</a></div>
         ${hol ? `<div class="chip green" style="margin-bottom:8px">${esc(hol.name)}</div>` : ''}
         ${events.length ? `<ul class="list">${events.map(e => `
-          <li data-ev="${e.id}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')}"></span>
-            <div class="grow"><div class="title">${esc(e.title)}</div><div class="meta">${e.allDay ? 'Ganztägig' : esc(e.time || '') + (e.endTime ? '–' + esc(e.endTime) : '') + ' Uhr'}</div></div></li>`).join('')}</ul>`
+          <li data-ev="${e.id}" data-k="${k}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')}"></span>
+            <div class="grow"><div class="title">${esc(e.title)}</div><div class="meta">${esc(whenText(e, k))}${e.place ? ` · ${esc(e.place)}` : ''}</div></div></li>`).join('')}</ul>`
           : '<div class="empty">Keine Termine heute.</div>'}
         ${upcoming.length ? `<div class="group-label">Demnächst</div><ul class="list">${upcoming.map(({ e, dk }) => `
-          <li data-ev="${e.id}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')};opacity:.55"></span>
+          <li data-ev="${e.id}" data-k="${dk}" style="cursor:pointer"><span class="timebar" style="background:${esc(e.color || 'var(--accent)')};opacity:.55"></span>
             <div class="grow"><div class="title">${esc(e.title)}</div><div class="meta">${esc(relDay(dk))}${e.allDay || !e.time ? '' : ' · ' + esc(e.time) + ' Uhr'}</div></div></li>`).join('')}</ul>` : ''}
       </section>
 
@@ -235,6 +234,7 @@ export function render(el) {
             <div class="grow"><div class="title">${esc(t.title)}</div>${t.due && t.due < k ? '<div class="meta" style="color:var(--bad)">überfällig</div>' : ''}</div>
             ${t.priority === 3 ? '<span class="chip red">Hoch</span>' : ''}<button class="snooze" data-later="${t.id}" aria-label="Auf morgen verschieben">Morgen</button></li>`).join('')}</ul>`
           : '<div class="empty">Alles erledigt.</div>'}
+        ${allOpen.length > openTodos.length ? `<a class="btn ghost sm more-btn" href="#/todos">${allOpen.length - openTodos.length} weitere</a>` : ''}
       </section>
 
       <section class="card" data-card="meals">
@@ -279,7 +279,7 @@ export function render(el) {
 
       ${state.habits.length ? `<section class="card" data-card="habits">
         <div class="card-head"><h2>${badge('habit', 'teal')}Gewohnheiten</h2><a href="#/habits">Alle</a></div>
-        <ul class="list">${state.habits.map(h => `<li>${badge(habitIcon(h), 'gray')}<div class="grow title">${esc(h.name)}</div>
+        <ul class="list">${state.habits.map(h => `<li>${badge(habitIcon(h), 'gray')}<div class="grow"><div class="title">${esc(h.name)}</div>${goalOf(h) < 7 ? `<div class="meta">${weekCount(h)} von ${goalOf(h)} diese Woche</div>` : ''}</div>
           <input type="checkbox" class="check" data-habit="${h.id}" ${h.log[k] ? 'checked' : ''}></li>`).join('')}</ul>
       </section>` : ''}
     </div>
@@ -340,7 +340,7 @@ export function dayProgress() {
   }
   for (const m of todaysMeals()) { total++; if (isEaten(k, m.slot.key)) done++; }
   if (state.water?.goal) { total++; if ((state.water.log[k] || 0) >= state.water.goal) done++; }
-  for (const h of state.habits || []) { total++; if (h.log?.[k]) done++; }
+  for (const h of (state.habits || []).filter(dueToday)) { total++; if (h.log?.[k]) done++; }
   return { done, total, pct: total ? done / total : 0 };
 }
 
@@ -376,7 +376,7 @@ function daySheet() {
       ${tds.length ? `<div class="group-label">Aufgaben</div><ul class="list">${tds.map(t => row(`data-dt="${t.id}"`, t.done, t.title, t.due && t.due < k && !t.done ? '<span style="color:var(--bad)">überfällig</span>' : '')).join('')}</ul>` : ''}
       ${todaysMeals().length ? `<div class="group-label">Essen</div><ul class="list">${todaysMeals().map(m => row(`data-dm="${m.slot.key}"`, isEaten(k, m.slot.key), m.recipe.name, esc(m.slot.label || ''))).join('')}</ul>` : ''}
       ${state.water?.goal ? `<div class="group-label">Wasser</div><div class="row nowrap" style="gap:10px"><button class="btn ghost sm" data-dw="-1" aria-label="Ein Glas weniger">${icon('minus', 15)}</button><b>${water} / ${state.water.goal} Gläser</b><button class="btn sm" data-dw="1" aria-label="Ein Glas mehr">${icon('plus', 15)}</button></div>` : ''}
-      ${state.habits.length ? `<div class="group-label">Gewohnheiten</div><ul class="list">${state.habits.map(h => row(`data-dh="${h.id}"`, h.log?.[k], h.name)).join('')}</ul>` : ''}
+      ${state.habits.some(dueToday) ? `<div class="group-label">Gewohnheiten</div><ul class="list">${state.habits.filter(dueToday).map(h => row(`data-dh="${h.id}"`, h.log?.[k], h.name)).join('')}</ul>` : ''}
       ${p.total && p.done === p.total ? `<p class="day-done">${icon('check', 16)} Alles geschafft. Starker Tag!</p>` : ''}`;
   };
   openSheet('Dein Tag', `<div data-daybox>${body()}</div>`, {
@@ -482,13 +482,13 @@ function bind(el) {
   on(el, 'click', '[data-qa]', (e, t) => quickAddType(t.dataset.qa));
   on(el, 'click', '[data-customize]', customize);
   on(el, 'click', '[data-day]', daySheet);
-  longPress(el, '[data-ev]', it => eventMenu(it.dataset.ev));
+  longPress(el, '[data-ev]', it => eventMenu(it.dataset.ev, it.dataset.k));
   longPress(el, '[data-card] > .card-head', it => cardMenu(it.closest('[data-card]').dataset.card));
   on(el, 'click', '[data-later]', (e, t) => { e.stopPropagation(); snoozeTodo(t.dataset.later); });
   on(el, 'change', '[data-todo]', (e, t) => { toggleTodo(t.dataset.todo); setTimeout(refresh, 250); });
   on(el, 'change', '[data-habit]', (e, t) => {
     const h = state.habits.find(x => x.id === t.dataset.habit); const k = today();
-    if (h.log[k]) delete h.log[k]; else h.log[k] = true; save();
+    if (h.log[k]) delete h.log[k]; else h.log[k] = true; save(); setTimeout(refresh, 250);
   });
   on(el, 'click', '[data-water]', (e, t) => {
     const n = Number(t.dataset.water), k = today();
@@ -497,5 +497,5 @@ function bind(el) {
   on(el, 'click', '[data-recipe]', (e, t) => { if (!e.target.closest('[data-eat]')) openRecipe(t.dataset.recipe); });
   on(el, 'change', '[data-eat]', (e, t) => { toggleEaten(today(), t.dataset.eat); refresh(); });
   on(el, 'click', '[data-snooze]', () => { state.settings.backupHintSnooze = Date.now(); save({ touch: false }); refresh(); });
-  on(el, 'click', '[data-ev]', (e, t) => { editEvent(state.events.find(x => x.id === t.dataset.ev)); });
+  on(el, 'click', '[data-ev]', (e, t) => { openEvent(t.dataset.ev, t.dataset.k); });
 }

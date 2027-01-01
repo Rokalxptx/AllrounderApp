@@ -60,7 +60,7 @@ function editorHtml(k) {
 function upd(k, patch) {
   const j = J(), e = { ...(j.e[k] || {}), ...patch };
   if (!e.m && !(e.t || []).length && !(e.x || '').trim()) delete j.e[k]; else j.e[k] = e;
-  save({ touch: false });
+  save();
   const s = viewEl?.querySelector('[data-jsaved]'); if (s) s.textContent = 'Gespeichert';
 }
 
@@ -118,8 +118,14 @@ export function render(el) {
   }
   bind(el);
 }
-const draw = () => { if (viewEl?.isConnected) render(viewEl); };
-const txtSave = (() => { let h; return (k, v) => { clearTimeout(h); h = setTimeout(() => upd(k, { x: v }), 500); }; })();
+const draw = () => { txtFlush(); if (viewEl?.isConnected) render(viewEl); };
+// Kurz nach dem Tippen speichern, beim Verlassen oder Tageswechsel sofort
+let txtT = 0, txtP = null;
+const txtFlush = () => { clearTimeout(txtT); if (!txtP) return; const [k, v] = txtP; txtP = null; upd(k, { x: v }); };
+const txtSave = (k, v) => { if (txtP && txtP[0] !== k) txtFlush(); txtP = [k, v]; clearTimeout(txtT); txtT = setTimeout(txtFlush, 500); };
+addEventListener('hashchange', txtFlush, true);
+addEventListener('pagehide', txtFlush, true);
+addEventListener('visibilitychange', () => { if (document.hidden) txtFlush(); }, true);
 
 let lp = null;
 function bind(el) {
@@ -142,16 +148,16 @@ function bind(el) {
   on(el, 'click', '[data-jtadd]', () => formSheet('Neues Stichwort', [{ name: 'tag', label: 'Stichwort', placeholder: 'z. B. Musik' }], d => {
     const n = String(d.tag || '').trim().slice(0, 24);
     if (!n) return; if (tagList().includes(n)) { toast('Gibt es schon'); return; }
-    J().tags = [...tagList(), n]; save({ touch: false }); draw();
+    J().tags = [...tagList(), n]; save(); draw();
   }, { submitLabel: 'Hinzufügen' }));
   // langer Druck auf ein Stichwort: entfernen
-  el.addEventListener('pointerdown', e => { const t = e.target.closest('[data-jt]'); if (!t) return; lp = setTimeout(() => { lp = 'done'; const tg = t.dataset.jt; actionMenu(`Stichwort „${tg}“`, [['del', icon('trash', 18), 'Aus der Liste entfernen (alte Einträge behalten es)', true]], () => { J().tags = tagList().filter(x => x !== tg); save({ touch: false }); draw(); }); }, 650); });
+  el.addEventListener('pointerdown', e => { const t = e.target.closest('[data-jt]'); if (!t) return; lp = setTimeout(() => { lp = 'done'; const tg = t.dataset.jt; actionMenu(`Stichwort „${tg}“`, [['del', icon('trash', 18), 'Aus der Liste entfernen (alte Einträge behalten es)', true]], () => { J().tags = tagList().filter(x => x !== tg); save(); draw(); }); }, 650); });
   const stopLp = () => { if (lp && lp !== 'done') { clearTimeout(lp); lp = null; } };
   el.addEventListener('pointerup', stopLp); el.addEventListener('pointercancel', stopLp); el.addEventListener('pointermove', e => { if (Math.abs(e.movementY) > 4) stopLp(); });
   on(el, 'input', '[data-jx]', (e, t) => { const s = el.querySelector('[data-jsaved]'); if (s) s.textContent = '…'; txtSave(kOf(t), t.value); });
   on(el, 'click', '[data-jopen]', (e, t) => { location.hash = `#/journal?d=${t.dataset.jopen}`; });
   on(el, 'click', '[data-jback]', () => { if (cameFrom() === '#/journal') history.back(); else location.hash = '#/journal'; });
-  on(el, 'click', '[data-jdel]', () => { const d = dayOf(); if (!d) return; const old = J().e[d]; delete J().e[d]; save(); toast('Eintrag gelöscht', { action: 'Rückgängig', onAction: () => { J().e[d] = old; save(); draw(); } }); if (cameFrom() === '#/journal') history.back(); else location.hash = '#/journal'; });
+  on(el, 'click', '[data-jdel]', () => { const d = dayOf(); if (!d) return; txtFlush(); const old = J().e[d]; delete J().e[d]; save(); toast('Eintrag gelöscht', { action: 'Rückgängig', onAction: () => { J().e[d] = old; save(); draw(); } }); if (cameFrom() === '#/journal') history.back(); else location.hash = '#/journal'; });
   on(el, 'click', '[data-jy]', (e, t) => { year += Number(t.dataset.jy); draw(); });
   on(el, 'input', '#jr-q', (e, t) => { q = t.value; const l = el.querySelector('[data-jlist]'); if (!l) return; const qq = q.trim().toLowerCase(); const all = Object.entries(J().e).filter(([, x]) => (x.x || '').trim() || (x.t || []).length).sort((a, b) => b[0].localeCompare(a[0])); l.innerHTML = listItems(qq ? all.filter(([k, x]) => (x.x || '').toLowerCase().includes(qq) || (x.t || []).some(tg => tg.toLowerCase().includes(qq)) || fmtLong(k).toLowerCase().includes(qq)) : all); });
 }

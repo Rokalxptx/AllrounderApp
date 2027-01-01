@@ -29,9 +29,11 @@ const KEYWORDS = {
   subs: ['netflix', 'spotify', 'disney', 'prime', 'abo', 'handy', 'vertrag', 'icloud', 'youtube', 'dazn', 'sky'],
 };
 
+// Kurze Wörter nur als ganzes Wort („Eis“ steckt auch in „Reise“, „Bar“ in „Barcelona“), längere auch als Wortteil
+const hit = (s, w) => { w = w.trim(); return w.length > 4 ? s.includes(w) : new RegExp(`(^|[^a-zäöüß])${w}($|[^a-zäöüß])`).test(s); };
 export function guessCat(text) {
   const s = ` ${String(text).toLowerCase()} `;
-  for (const [k, words] of Object.entries(KEYWORDS)) if (words.some(w => s.includes(w))) return k;
+  for (const [k, words] of Object.entries(KEYWORDS)) if (words.some(w => hit(s, w))) return k;
   return 'other';
 }
 
@@ -45,9 +47,12 @@ export function parseExpense(text) {
     cat = Object.entries(CATS).find(([k, [l]]) => k === t || l.toLowerCase().startsWith(t))?.[0] || null;
     s = s.replace(tag[0], ' ');
   }
-  const m = s.match(/(\d{1,6}(?:[.,]\d{1,2})?)\s*(?:€|eur(?:o)?\b)?/i);
+  // Die Zahl mit € zählt zuerst: „2 Döner 14 €“ sind 14 €. „1.234,50“ hat einen Tausenderpunkt.
+  const N = '(\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,6}(?:[.,]\\d{1,2})?)(?!\\d)';
+  const m = s.match(new RegExp(`€\\s*${N}`, 'i')) || s.match(new RegExp(`${N}\\s*(?:€|eur(?:o)?\\b)`, 'i')) || s.match(/(\d{1,6}[.,]\d{2})(?!\d)/) || s.match(new RegExp(N, 'i'));
   if (!m) return null;
-  const amount = Math.round(Number(m[1].replace(',', '.')) * 100) / 100;
+  const raw = /^\d{1,3}(\.\d{3})+(,|$)/.test(m[1]) ? m[1].replace(/\./g, '') : m[1];
+  const amount = Math.round(Number(raw.replace(',', '.')) * 100) / 100;
   if (!(amount > 0)) return null;
   const note = (s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)).replace(/€/g, '').replace(/\s+/g, ' ').trim();
   return { amount, note, cat: cat || guessCat(note) };
@@ -85,13 +90,13 @@ function step(start, cycle, n) {
 }
 
 export function chargesIn(sub, ym) {
-  if (!sub.start || sub.paused) return [];
+  if (!sub.start || sub.paused && !sub.pausedAt) return [];
   const end = `${ym}-${pad(daysIn(ym))}`, from = `${ym}-01`;
   const out = [];
   for (let i = 0; i < 2000; i++) {
     const k = step(sub.start, sub.cycle, i);
     if (k > end) break;
-    if (sub.end && k > sub.end) break;
+    if (sub.end && k > sub.end || sub.paused && k >= sub.pausedAt) break; // Abgebuchtes vor der Pause bleibt stehen
     if (k >= from) out.push(k);
   }
   return out;
@@ -132,6 +137,9 @@ export function monthSummary(ym = ymOf()) {
   const perDay = isNow && budget ? Math.max(0, left) / Math.max(1, dim - dayNo + 1) : null;
   return { ym, ex, subCharges, charged, byCat, total, budget, left, perDay, pendingSubs, isNow, dayNo, dim };
 }
+
+// Summen der letzten n Monate (ältester zuerst)
+export const monthTotals = (n = 6, until = ymOf()) => [...Array(n)].map((_, i) => { const ym = ymShift(until, i - n + 1); return { ym, total: monthSummary(ym).total }; });
 
 export function weekSpend(keys) {
   return keys.map(k => M().expenses.filter(x => x.date === k).reduce((a, x) => a + x.amount, 0));

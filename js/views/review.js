@@ -1,10 +1,11 @@
 // Wochenrückblick: was du in den letzten 7 Tagen geschafft hast
 import { state } from '../store.js';
-import { esc, dkey, addDays, DOW, occursOn, on } from '../util.js';
+import { esc, dkey, addDays, DOW, occurrenceStart, on } from '../util.js';
 import { badge } from '../icons.js';
 import { refresh } from '../app.js';
 import { dayBalance, weekKey } from '../services/meals.js';
 import { weekSpend, eur } from '../services/money.js';
+import { goalOf } from '../services/habits.js';
 import { depot } from '../services/stocks.js';
 
 let back = 0; // Wochen zurück
@@ -18,7 +19,7 @@ function stats(endOffset) {
   const water = keys.map(k => state.water.log[k] || 0);
   const habits = state.habits.map(h => ({ h, n: keys.filter(k => h.log?.[k]).length }));
   const trainings = (state.fitness?.sessions || []).filter(x => keys.includes(x.date)).length;
-  const events = keys.reduce((a, k) => a + state.events.filter(e => occursOn(e, k)).length, 0);
+  const events = keys.reduce((a, k) => a + state.events.filter(e => occurrenceStart(e, k) === k).length, 0);
   const spend = weekSpend(keys);
   const study = keys.map(k => Object.values(state.study?.log?.[k] || {}).reduce((a, b) => a + b, 0));
   const focus = keys.reduce((a, k) => a + (state.focus?.sessions?.[k] || 0), 0);
@@ -38,12 +39,12 @@ function buildLines(s, prev) {
   const td = sum(s.todos), tdPrev = sum(prev.todos);
   const wAvg = Math.round(sum(s.water) / 7 * 10) / 10;
   const goalDays = s.protein.filter(p => p >= state.meals.goalProtein).length;
-  const best = [...s.habits].sort((a, b) => b.n - a.n)[0];
+  const best = [...s.habits].sort((a, b) => b.n / goalOf(b.h) - a.n / goalOf(a.h))[0];
   const lines = [];
   if (td) lines.push(`Du hast <b>${td} Aufgabe${td > 1 ? 'n' : ''}</b> erledigt${tdPrev ? (td >= tdPrev ? ', mehr als in der Woche davor' : ', etwas weniger als in der Woche davor') : ''}.`);
   if (s.trainings) lines.push(`Du hast <b>${s.trainings}× trainiert</b>${prev.trainings ? (s.trainings >= prev.trainings ? ', mindestens so oft wie in der Woche davor' : ', etwas seltener als in der Woche davor') : ''}.`);
   if (goalDays) lines.push(`An <b>${goalDays} von 7 Tagen</b> hast du dein Proteinziel erreicht.`);
-  if (best?.n) lines.push(`Am besten lief „${esc(best.h.name)}“ mit <b>${best.n} von 7 Tagen</b>.`);
+  if (best?.n) lines.push(`Am besten lief „${esc(best.h.name)}“ mit <b>${goalOf(best.h) === 7 ? `${best.n} von 7 Tagen` : `${best.n}-mal bei einem Ziel von ${goalOf(best.h)}-mal`}</b>.`);
   const stu = sum(s.study), stuPrev = sum(prev.study);
   if (stu) lines.push(`Du hast <b>${hm(stu)}</b> gelernt${stuPrev ? (stu >= stuPrev ? ', mehr als in der Woche davor' : ', weniger als in der Woche davor') : ''}.`);
   if (s.focus) lines.push(`<b>${s.focus} Fokus-Runde${s.focus === 1 ? '' : 'n'}</b> mit dem Timer.`);
@@ -97,7 +98,7 @@ export function render(el) {
       ${stu ? `<section class="card"><div class="card-head"><h2>${badge('grad', 'indigo')}Lernzeit</h2><span class="muted small">${hm(stu)}</span></div>${bars(s.study, 0, '', 'b')}${dayLbl}</section>` : ''}
       ${sp ? `<section class="card"><div class="card-head"><h2>${badge('wallet', 'green')}Ausgaben</h2><span class="muted small">${eur(sp)}</span></div>${bars(s.spend.map(v => Math.round(v)), 0, '', 'g')}${dayLbl}</section>` : ''}
       <section class="card"><div class="card-head"><h2>${badge('habit', 'teal')}Gewohnheiten</h2></div>
-        ${s.habits.length ? `<ul class="list">${s.habits.map(({ h, n }) => `<li><div class="grow"><div class="title">${esc(h.name)}</div><div class="bar" style="margin-top:6px"><i style="width:${Math.round(n / 7 * 100)}%"></i></div></div><span class="muted small">${n}/7</span></li>`).join('')}</ul>` : '<div class="empty">Noch keine Gewohnheiten. <a href="#/habits">Anlegen</a></div>'}
+        ${s.habits.length ? `<ul class="list">${s.habits.map(({ h, n }) => `<li><div class="grow"><div class="title">${esc(h.name)}</div><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, Math.round(n / goalOf(h) * 100))}%"></i></div></div><span class="muted small">${n}/${goalOf(h)}</span></li>`).join('')}</ul>` : '<div class="empty">Noch keine Gewohnheiten. <a href="#/habits">Anlegen</a></div>'}
       </section>
     </div>`;
   if (el.dataset.bound) return;

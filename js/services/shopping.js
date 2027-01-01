@@ -31,15 +31,17 @@ export function guessCategory(name) {
 // Parst Eingaben wie "2 kg Kartoffeln", "500g Hack", "Milch x2"
 export function parseItem(text) {
   let t = text.trim(), qty = null, unit = '';
-  let m = t.match(/^(\d+(?:[.,]\d+)?)\s*(kg|g|l|ml|stk|stück|pck|packung|dose|dosen|bund|el|tl|flasche|flaschen|becher)?\.?\s+(.+)$/i);
+  const U = 'kg|g|l|liter|ml|stk|stück|pck|packung|packungen|dose|dosen|bund|el|tl|flasche|flaschen|becher|glas|gläser|beutel|tüte|tüten|kasten|kästen|netz|tafel|tafeln';
+  let m = t.match(new RegExp(`^(\\d+(?:[.,]\\d+)?)\\s*(?:[x×]|(${U})\\.?)?\\s+(.+)$`, 'i'));
   if (m) { qty = parseFloat(m[1].replace(',', '.')); unit = normUnit(m[2] || ''); t = m[3]; }
-  else if ((m = t.match(/^(.+?)\s+x\s*(\d+)$/i))) { t = m[1]; qty = Number(m[2]); }
+  else if ((m = t.match(/^(.+?)\s+(?:[x×]\s*(\d+)|(\d+)\s*[x×])$/i))) { t = m[1]; qty = Number(m[2] || m[3]); }
+  else if ((m = t.match(new RegExp(`^(.+?)\\s+(\\d+(?:[.,]\\d+)?)\\s*(${U})$`, 'i')))) { t = m[1]; qty = parseFloat(m[2].replace(',', '.')); unit = normUnit(m[3]); }
   return { name: t.charAt(0).toUpperCase() + t.slice(1), qty, unit };
 }
 
 function normUnit(u) {
   u = u.toLowerCase();
-  return { 'stück': 'Stk', stk: 'Stk', packung: 'Pck', pck: 'Pck', dosen: 'Dose', dose: 'Dose', flaschen: 'Flasche', flasche: 'Flasche', el: 'EL', tl: 'TL', bund: 'Bund', becher: 'Becher' }[u] || u;
+  return { 'stück': 'Stk', stk: 'Stk', packung: 'Pck', packungen: 'Pck', pck: 'Pck', liter: 'l', glas: 'Glas', 'gläser': 'Glas', beutel: 'Beutel', 'tüte': 'Tüte', 'tüten': 'Tüte', kasten: 'Kasten', 'kästen': 'Kasten', netz: 'Netz', tafel: 'Tafel', tafeln: 'Tafel', dosen: 'Dose', dose: 'Dose', flaschen: 'Flasche', flasche: 'Flasche', el: 'EL', tl: 'TL', bund: 'Bund', becher: 'Becher' }[u] || u;
 }
 
 // Merkt sich, was du oft kaufst (für "Oft gekauft")
@@ -76,6 +78,9 @@ export function addIngredients(list, factor = 1) {
   save();
   return n;
 }
+
+// Eingabe mit mehreren Artikeln trennen. Das Komma in „1,5 l Milch“ gehört zur Zahl
+export const splitItems = text => text.split(/;|\n|,(?!\d)|(?<!\d),/).map(x => x.trim()).filter(Boolean);
 
 const round = n => Math.round(n * 100) / 100;
 export const fmtQty = (qty, unit) => qty == null ? '' : `${String(qty).replace('.', ',')}${unit ? ' ' + unit : ''}`;

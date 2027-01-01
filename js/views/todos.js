@@ -1,5 +1,5 @@
 import { state, save, uid } from '../store.js';
-import { esc, today, dkey, addDays, relDay, nextDate, REPEAT_LABELS, on } from '../util.js';
+import { esc, today, dkey, parseKey, addDays, relDay, nextDate, REPEAT_LABELS, on } from '../util.js';
 import { formSheet, openSheet, toast, withUndo, tip, registerSwipe } from '../ui.js';
 import { refresh } from '../app.js';
 import { parseNatural } from '../services/natural.js';
@@ -37,14 +37,14 @@ export function todoMenu(id) {
   el.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act; close();
-    const prev = { due: t.due, priority: t.priority };
+    const prev = { due: t.due, priority: t.priority, base: t.base };
     const undo = msg => toast(msg, { action: 'Rückgängig', onAction: () => { Object.assign(t, prev); save(); refresh(); } });
-    if (a === 'today') { t.due = today(); undo('Auf heute gelegt'); }
-    else if (a === 'tomorrow') { t.due = ymdIn(1); undo('Auf morgen verschoben'); }
-    else if (a === 'weekend') { t.due = ymdIn(sat); undo('Aufs Wochenende verschoben'); }
-    else if (a === 'week') { t.due = ymdIn(mon); undo('Auf nächste Woche verschoben'); }
+    if (a === 'today') { moveTodo(t, today()); undo('Auf heute gelegt'); }
+    else if (a === 'tomorrow') { moveTodo(t, ymdIn(1)); undo('Auf morgen verschoben'); }
+    else if (a === 'weekend') { moveTodo(t, ymdIn(sat)); undo('Aufs Wochenende verschoben'); }
+    else if (a === 'week') { moveTodo(t, ymdIn(mon)); undo('Auf nächste Woche verschoben'); }
     else if (a === 'prio') { t.priority = t.priority === 3 ? 0 : 3; undo(t.priority === 3 ? 'Als wichtig markiert' : 'Priorität entfernt'); }
-    else if (a === 'dup') { state.todos.push({ ...t, id: uid(), done: false, doneAt: null, createdAt: Date.now(), subtasks: (t.subtasks || []).map(x => ({ ...x, id: uid(), done: false })) }); toast('Dupliziert'); }
+    else if (a === 'dup') { const { rid, nextId, ...copy } = t; state.todos.push({ ...copy, id: uid(), done: false, doneAt: null, createdAt: Date.now(), subtasks: (t.subtasks || []).map(x => ({ ...x, id: uid(), done: false })) }); toast('Dupliziert'); }
     else if (a === 'edit') { editTodo(t); return; }
     else if (a === 'del') { withUndo('Aufgabe gelöscht', () => { state.todos = state.todos.filter(x => x.id !== id); }); refresh(); return; }
     save(); refresh();
@@ -54,10 +54,23 @@ export function todoMenu(id) {
 export function snoozeTodo(id) {
   const t = state.todos.find(x => x.id === id);
   if (!t) return;
-  const prev = t.due;
-  t.due = dkey(addDays(new Date(), 1));
+  const prev = { due: t.due, base: t.base };
+  moveTodo(t, dkey(addDays(new Date(), 1)));
   save(); refresh();
-  toast(`„${t.title.length > 28 ? t.title.slice(0, 27) + '…' : t.title}“ auf morgen verschoben`, { action: 'Rückgängig', onAction: () => { t.due = prev; save(); refresh(); } });
+  toast(`„${t.title.length > 28 ? t.title.slice(0, 27) + '…' : t.title}“ auf morgen verschoben`, { action: 'Rückgängig', onAction: () => { Object.assign(t, prev); save(); refresh(); } });
+}
+
+// Verschieben merkt sich den eigentlichen Termin: „jeden Montag“ bleibt Montag, auch wenn man einmal auf Dienstag schiebt
+function moveTodo(t, due) {
+  if (t.repeat && t.repeat !== 'none' && t.due) t.base ||= t.due;
+  t.due = due;
+}
+// Nächste Fälligkeit nach heute (Überfälliges holt nicht jeden verpassten Tag einzeln nach)
+function nextDue(t) {
+  const k = today(), from = t.base || t.due || k, day = t.dom || parseKey(from).getDate();
+  let next = from;
+  do next = nextDate(next, t.repeat, day); while (next <= k || next <= (t.due || k));
+  return { next, day };
 }
 
 export function toggleTodo(id) {
@@ -65,15 +78,26 @@ export function toggleTodo(id) {
   if (!t) return;
   t.done = !t.done;
   t.doneAt = t.done ? Date.now() : null;
-  if (t.done && t.repeat && t.repeat !== 'none') {
-    const next = nextDate(t.due || today(), t.repeat);
-    state.todos.push({ ...t, id: uid(), done: false, doneAt: null, due: next, subtasks: (t.subtasks || []).map(s => ({ ...s, id: uid(), done: false })), createdAt: Date.now() });
-    toast(`Nächste Wiederholung: ${relDay(next)}`);
+  const undo = { action: 'Rückgängig', onAction: () => { if (state.todos.find(x => x.id === id)?.done) toggleTodo(id); refresh(); } };
+  if (t.repeat && t.repeat !== 'none') {
+    if (t.done) {
+      // Feste Kennung je Termin: Haken weg und wieder dran (oder auf zwei Geräten) legt nichts doppelt an
+      const { next, day } = nextDue(t), root = t.rid || t.id;
+      t.nextId = `${root}~${next}`;
+      if (!state.todos.some(x => x.id === t.nextId)) {
+        const { base, nextId, ...rest } = t;
+        state.todos.push({ ...rest, id: nextId, rid: root, dom: day, done: false, doneAt: null, due: next, subtasks: (t.subtasks || []).map(s => ({ ...s, id: uid(), done: false })), createdAt: Date.now() });
+      }
+      toast(`Erledigt. Nächstes Mal: ${relDay(next)}`, undo);
+    } else if (t.nextId) {
+      state.todos = state.todos.filter(x => x.id !== t.nextId || x.done);
+      delete t.nextId;
+    }
   } else if (t.done) {
     const k = today();
     const left = state.todos.filter(x => !x.done && (!x.due || x.due <= k)).length;
-    if (!left) toast('Alles erledigt für heute. Stark!');
-    else toast(`Erledigt: ${t.title.length > 30 ? t.title.slice(0, 29) + '…' : t.title}`, { action: 'Rückgängig', onAction: () => { t.done = false; t.doneAt = null; save(); refresh(); } });
+    if (!left) toast('Alles erledigt für heute. Stark!', undo);
+    else toast(`Erledigt: ${t.title.length > 30 ? t.title.slice(0, 29) + '…' : t.title}`, undo);
   }
   save();
 }
@@ -95,7 +119,8 @@ let limit = 80;
 export function render(el) {
   const k = today();
   let items = visible();
-  if (filter !== 'done') items = items.sort((a, b) => (b.priority || 0) - (a.priority || 0) || (a.due || '9').localeCompare(b.due || '9') || a.createdAt - b.createdAt);
+  if (filter === 'upcoming') items = [...items].sort((a, b) => a.due.localeCompare(b.due) || (b.priority || 0) - (a.priority || 0) || a.createdAt - b.createdAt);
+  else if (filter !== 'done') items = [...items].sort((a, b) => (b.priority || 0) - (a.priority || 0) || (a.due || '9').localeCompare(b.due || '9') || a.createdAt - b.createdAt);
   const cats = categories();
   // Gruppieren nach Fälligkeit
   const groups = {};
@@ -106,8 +131,9 @@ export function render(el) {
     const g = filter === 'done' ? 'Erledigt' : !t.due ? 'Ohne Datum' : t.due < k ? 'Überfällig' : relDay(t.due);
     (groups[g] ||= []).push(t);
   }
-  const order = ['Überfällig', 'Heute'];
-  const gk = Object.keys(groups).sort((a, b) => (order.indexOf(a) + 1 || 9) - (order.indexOf(b) + 1 || 9));
+  // Überfällig zuerst, dann nach Datum, ohne Datum zuletzt
+  const rank = g => (g === 'Überfällig' ? '0' : groups[g][0].due || '9');
+  const gk = filter === 'done' ? Object.keys(groups) : Object.keys(groups).sort((a, b) => rank(a).localeCompare(rank(b)));
 
   el.innerHTML = `
     <div class="page-head"><div><h1>Aufgaben</h1><p class="sub">${state.todos.filter(t => !t.done).length} offen</p></div>
@@ -136,6 +162,7 @@ function itemHtml(t) {
       <div class="title">${esc(t.title)}</div>
       <div class="meta row" style="gap:6px;margin-top:2px">
         ${t.due ? `<span class="meta-ico">${icon('calendar', 13)} ${esc(relDay(t.due))}</span>` : ''}
+        ${t.note ? `<span class="meta-ico">${icon('note', 13)} Notiz</span>` : ''}
         ${t.repeat && t.repeat !== 'none' ? `<span class="meta-ico">${icon('repeat', 13)} ${REPEAT_LABELS[t.repeat]}</span>` : ''}
         ${subs.length ? `<span class="meta-ico">${icon('check', 13)} ${sd}/${subs.length}</span>` : ''}
         ${t.category ? `<span class="meta-ico">${icon('tag', 13)} ${esc(t.category)}</span>` : ''}
@@ -219,7 +246,7 @@ export function editTodo(todo, preset = {}) {
     data.due = data.due || null;
     if (data.repeat !== 'none' && !data.due) data.due = today();
     if (isNew) state.todos.push({ id: uid(), done: false, createdAt: Date.now(), ...data });
-    else Object.assign(todo, data);
+    else { if (data.due !== todo.due || data.repeat !== todo.repeat) { delete todo.base; delete todo.dom; } Object.assign(todo, data); }
     save(); refresh();
   }, { onDelete: isNew ? null : () => { state.todos = state.todos.filter(x => x.id !== todo.id); refresh(); } });
 }
