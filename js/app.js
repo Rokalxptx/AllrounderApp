@@ -336,6 +336,7 @@ document.addEventListener('change', e => { if (e.target.matches?.('input.check')
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); document.querySelector('.sheet-backdrop')?.click(); location.hash = '#/search'; setTimeout(() => document.getElementById('search-q')?.focus(), 80); return; }
   if (/input|textarea|select/i.test(document.activeElement?.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (document.documentElement.classList.contains('fq-playing')) return; // im Spiel gehören Ziffern und Buchstaben dem Spiel
   if (e.key === '/') { e.preventDefault(); location.hash = '#/search'; }
   else if (e.key === 'n') { e.preventDefault(); quickAdd(); }
   else if (/^[1-6]$/.test(e.key)) { const t = tabList()[Number(e.key) - 1]; if (t !== undefined) location.hash = '#/' + t; }
@@ -423,8 +424,11 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.22b';
+const APP_VERSION = '2026.12.22c';
 const WHATS_NEW = [
+  ['sudoku', 'blue', 'Neu: Sudoku', 'Jeden Tag ein neues Rätsel, dazu freie Rätsel in drei Stufen. Mit Notizen, und die Tipps erklären dir, warum eine Zahl passt. Alle Rätsel sind ohne Raten lösbar.'],
+  ['tiles', 'orange', 'Neu: 2048', 'Wische gleiche Zahlen zusammen, bis du 2048 erreichst. Dein Stand bleibt gespeichert, und dreimal pro Spiel kannst du einen Zug zurücknehmen.'],
+  ['gamepad', 'violet', 'Spiele merken sich deinen Stand', 'Den Denk-Test, freie Wortjagd und freie Zielzahl kannst du unterbrechen und später weiterspielen. Oben siehst du, wie viele Tagesrätsel du diese Woche jeden Tag gelöst hast. Am PC springt die App beim Tippen im Spiel nicht mehr in einen anderen Bereich.'],
   ['sparkle', 'amber', 'Flüssiger und schneller', 'Der Kartenstil „Glas“ ruckelt beim Scrollen nicht mehr, die App startet aus dem Speicher statt jede Datei neu abzufragen, und neue Kurse oder News laden erst nach, wenn du gerade nicht scrollst oder tippst.'],
   ['check', 'green', 'Anzeigefehler behoben', 'Farbflecken im Hintergrund laufen weicher aus, Prozentwerte bei Aktien werden nicht mehr abgeschnitten, Rot ist im Dunkelmodus besser lesbar, gewählte Tasten heben sich dort klarer ab, und mit großer Schrift läuft nichts mehr über den Rand. In den Suchfeldern springt der Cursor beim Tippen nicht mehr ans Ende.'],
   ['sparkle', 'violet', 'Alle Symbole neu gezeichnet', 'Jeder Bereich hat jetzt sein eigenes Symbol in zwei Tönen und seine eigene Farbe. In der Leiste unten ist das Symbol gefüllt, wo du gerade bist. Lieber dezenter? Einstellungen > Design > Symbol-Kacheln > Zart.'],

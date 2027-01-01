@@ -13,6 +13,7 @@ Alle Daten liegen lokal im Browser des Geräts (Backup per Export/Import in den 
 - **E-Mails**: Gmail nur lesend, Wichtigkeit nach Regeln (VIP, Schlagwörter, Gmail-„wichtig“), Datum direkt in den Kalender
 - **Saison-Designs**: Weihnachten, Silvester, Valentinstag, Ostern, Sommer, Herbst, Halloween (abschaltbar)
 - **Neu**: Schnell-Hinzufügen-Knopf, Rückgängig nach Löschen, Feiertage (je Bundesland), Countdowns, Kalender-Import/Export (.ics), 5-Tage-Wetter, eigene Rezepte, Mahlzeiten abhaken mit Protein-/Kalorienbilanz, Aktien-Depot mit Gewinn/Verlust, Fokus-Timer, verschlüsselter Sync über ein privates GitHub-Gist, Einrichtungs-Assistent, Tastenkürzel (n = neu, / = Suche, 1–6 = Bereiche)
+- **Spiele**: täglich Wortjagd, Sudoku, Zielzahl und Denk-Test, dazu 2048, Paare, Kopfrechnen, Zahlen merken, Hauptstädte, Umrisse, Flaggen- und Wissensquiz mit XP und Leveln
 - **Extras**: Wetter (Open-Meteo), Notizen, Gewohnheiten mit Serien, Wasser-Tracker mit Erinnerung, Suche („/“), Hell/Dunkel
 
 ## Einrichtung

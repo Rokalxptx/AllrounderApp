@@ -1,14 +1,16 @@
-// Spiele: Tagesrätsel (Wortjagd, Zielzahl, Denk-Test) und Quiz-Spiele (Hauptstädte, Länderumrisse, Kopfrechnen, Denksport)
+// Spiele: Tagesrätsel (Wortjagd, Sudoku, Zielzahl, Denk-Test), 2048 und Quiz-Spiele (Hauptstädte, Länderumrisse, Kopfrechnen, Denksport)
 import { state, save } from '../store.js';
-import { esc, on, today, dkey, addDays } from '../util.js';
+import { esc, on, today, dkey, addDays, startOfWeek, DOW } from '../util.js';
 import { toast } from '../ui.js';
 import { cameFrom } from '../app.js';
 import { icon, badge } from '../icons.js';
 import { FLAGS } from '../data/flags.js';
 import { capitalOf, capitalAlts } from '../data/capitals.js';
 import { WORDS } from '../data/words.js';
-import { nameOf, REGIONS, norm, lev } from './flags.js';
+import { nameOf, REGIONS, norm, lev, TWIN, srcOf } from './flags.js';
 import { addXp, answerXp, levelCard, levelGain, xpOf } from '../services/quizlevel.js';
+import * as sudoku from './sudoku.js';
+import * as merge from './merge.js';
 
 const S = () => {
   const g = (state.games ||= {});
@@ -31,8 +33,8 @@ const dayIdx = (k = today()) => Math.round((new Date(k + 'T12:00:00') - new Date
 const fmt = n => Number(n).toLocaleString('de-DE');
 
 // Tagesrätsel erledigt → Serie
-function markDay(kind) {
-  const d = S().days, k = today();
+function markDay(kind, k = today()) {
+  const d = S().days;
   (d[k] ||= {})[kind] = 1;
   const keys = Object.keys(d).sort(); if (keys.length > 120) keys.slice(0, keys.length - 120).forEach(x => delete d[x]);
 }
@@ -44,8 +46,13 @@ export function dayStreak() {
 }
 export function dailyOpen() {
   const k = today(), dl = S().daily;
-  return ['word', 'target', 'think'].filter(x => dl[x]?.date !== k || !dl[x]?.done).length;
+  return ['word', 'target', 'think'].filter(x => dl[x]?.date !== k || !dl[x]?.done).length + (sudoku.isDone() ? 0 : 1);
 }
+const thinkToday = () => { const d = S().daily.think; return d?.date === today() ? d : null; };
+// Eigenständige Spiele in eigenen Dateien
+sudoku.setup({ rngOf, hashStr, markDay, dayStreak });
+const EXT = { sudoku, merge };
+function openExt(k, ...a) { stopTimers(); pushSub(); S(); EXT[k].open(...a); sub = k; draw(); window.scrollTo(0, 0); }
 
 // ---------- Länder ----------
 const STATES = FLAGS.filter(f => !f[2]);
@@ -227,7 +234,7 @@ function goHome() {
   if (inSub()) { if (cameFrom() === '#/games') history.back(); else location.replace('#/games'); } else draw();
   window.scrollTo(0, 0);
 }
-const stopTimers = () => { clearInterval(timer); timer = null; clearTimeout(advT); advT = null; clearTimeout(memT); memT = null; };
+const stopTimers = () => { clearInterval(timer); timer = null; clearTimeout(advT); advT = null; clearTimeout(memT); memT = null; Object.values(EXT).forEach(x => x.leave()); };
 const draw = () => { if (viewEl?.isConnected) render(viewEl); };
 
 const missOf = g => ((S().miss ||= {})[g] ||= []);
@@ -237,7 +244,7 @@ async function start(game, mode) {
   stopTimers();
   if (game === 'pairs') return pairsStart(mode);
   let M = GAMES[game].modes[mode], o = opt();
-  if (M.daily && S().daily.think?.date === today()) { toast('Den Denk-Test von heute hast du schon gemacht'); return; }
+  if (M.daily && thinkToday()?.done) { toast('Den Denk-Test von heute hast du schon gemacht'); return; }
   if (game === 'shape') { try { await loadShapes(); } catch { toast('Umrisse konnten nicht geladen werden'); return; } }
   if (M.learn) {
     const miss = missOf(game).filter(c => STATES.some(f => f[0] === c) && (game !== 'shape' || SHAPES[c]));
@@ -253,7 +260,12 @@ async function start(game, mode) {
     if (pool.length < (M.learn ? 1 : 4)) { toast('Zu wenige Länder in dieser Auswahl'); G = null; return; }
     let j = 0; G.next = () => { if (j >= pool.length) { shuffle(pool); j = 0; } return pool[j++]; };
   }
-  if (M.daily) { const D = [1, 1, 1, 2, 2, 2, 2, 3, 3, 3]; G.dl = D; }
+  if (M.daily) {
+    G.dl = [1, 1, 1, 2, 2, 2, 2, 3, 3, 3]; G.day = today();
+    // Angefangenen Test fortsetzen: beantwortete Aufgaben überspringen, der Zufall bleibt dabei gleich
+    const pr = thinkToday()?.prog;
+    if (pr) { for (let j = 0; j < pr.i; j++) genThink(G, G.dl[j]); const { secs, ...rest } = pr; Object.assign(G, rest); G.misses = [...rest.misses]; G.xp0 -= G.xp; G.start = Date.now() - secs * 1000; }
+  }
   sub = 'play';
   if (M.time) { G.cd = 3; draw(); timer = setInterval(() => { if (!viewEl?.isConnected || sub !== 'play' || !G) { stopTimers(); return; } if (--G.cd > 0) { const c = viewEl.querySelector('.gm-cd b'); if (c) { c.textContent = G.cd; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; } return; } clearInterval(timer); G.cd = 0; G.start = Date.now(); G.end = G.start + M.time * 1000; nextQ(true); runClock(); }, 800); return; }
   nextQ(true);
@@ -289,6 +301,7 @@ function answer(ok, chosen, label = chosen) {
   if (G.q.mem) { memHide(); const sh = viewEl?.querySelector('[data-mshow]'); if (sh) sh.classList.remove('hid'); }
   if (ok) { G.score++; G.streak++; G.lx = answerXp(G.q.diff || 0, G.streak); G.xp += G.lx; addXp('games', G.lx); }
   else { G.streak = 0; G.misses.push({ sol: G.q.sol, chosen: label }); if (G.M.lives) G.lives--; }
+  if (G.M.daily) S().daily.think = { date: G.day, prog: { i: G.i + 1, score: G.score, total: G.total, pts: G.pts, max: G.max, streak: G.streak, xp: G.xp, misses: G.misses, secs: Math.round((Date.now() - G.start) / 1000) } };
   save({ touch: false });
   const el = viewEl;
   el.querySelectorAll('[data-ga]').forEach(b => { b.disabled = true; const k = b.dataset.ga; b.classList.add(k === G.q.ans ? 'right' : k === chosen ? 'wrong' : 'dim'); });
@@ -317,8 +330,8 @@ function finish() {
   if (G.M.daily) {
     G.dscore = Math.round(G.pts / Math.max(1, G.max) * 100);
     G.secs = Math.round((Date.now() - G.start) / 1000);
-    S().daily.think = { date: today(), done: 1, s: G.score, n: G.total, score: G.dscore, secs: G.secs };
-    markDay('think'); bonus += 30 + Math.min(7, dayStreak()) * 5;
+    S().daily.think = { date: G.day, done: 1, s: G.score, n: G.total, score: G.dscore, secs: G.secs };
+    markDay('think', G.day); bonus += 30 + Math.min(7, dayStreak()) * 5;
   }
   if (bonus) { G.xp += bonus; addXp('games', bonus); }
   sub = 'done'; save({ touch: false }); draw();
@@ -372,8 +385,9 @@ function wordStart(daily) {
   if (daily) {
     const d = S().daily.word;
     const same = d?.date === today();
-    W = { word: wordOfDay(), guesses: same ? d.guesses.slice() : [], cur: '', done: same && d.done, win: same && d.win, daily: true, hints: same ? (d.hints || []) : [] };
-  } else W = { word: WORDS[Math.floor(Math.random() * WORDS.length)], guesses: [], cur: '', done: false, win: false, daily: false, hints: [] };
+    W = { word: wordOfDay(), guesses: same ? d.guesses.slice() : [], cur: '', done: same && d.done, win: same && d.win, daily: true, day: today(), hints: same ? (d.hints || []) : [] };
+  } else if (S().wfree?.guesses?.length) W = { ...S().wfree, cur: '', done: false, win: false, daily: false };
+  else W = { word: WORDS[Math.floor(Math.random() * WORDS.length)], guesses: [], cur: '', done: false, win: false, daily: false, hints: [] };
   sub = 'word'; draw();
 }
 function score(guess, word) {
@@ -383,8 +397,8 @@ function score(guess, word) {
   return res;
 }
 function wordSave() {
-  if (!W.daily) return;
-  S().daily.word = { date: today(), guesses: W.guesses, done: W.done, win: W.win, hints: W.hints };
+  if (!W.daily) { S().wfree = W.done ? null : { word: W.word, guesses: W.guesses, hints: W.hints }; save({ touch: false }); return; }
+  S().daily.word = { date: W.day, guesses: W.guesses, done: W.done, win: W.win, hints: W.hints };
   save({ touch: false });
 }
 // Wörterbuch (ca. 4.000 echte Wörter mit 5 Buchstaben) erst beim Spielen laden
@@ -404,7 +418,7 @@ async function wordSubmit() {
     const n = W.guesses.length;
     W.xp0 = xpOf('games');
     W.gain = W.win ? Math.max(15, 70 - (n - 1) * 10 - W.hints.length * 10) + (W.daily ? 20 + Math.min(7, dayStreak()) * 5 : 0) : 5;
-    if (W.daily) markDay('word');
+    if (W.daily) markDay('word', W.day);
     addXp('games', W.gain);
     if (W.daily) { const st = (S().wstat ||= { played: 0, won: 0, dist: [0, 0, 0, 0, 0, 0] }); st.played++; if (W.win) { st.won++; st.dist[n - 1]++; } }
   }
@@ -490,15 +504,17 @@ function makeTarget(r) {
 }
 function targetStart(daily) {
   pushSub();
-  const p = makeTarget(daily ? rngOf(hashStr('zielzahl' + today())) : Math.random);
-  const d = S().daily.target, same = daily && d?.date === today();
+  const fr = !daily && S().zfree?.hist?.length ? S().zfree : null; // angefangenes freies Rätsel
+  const p = fr ? { target: fr.target, nums: fr.nums.map(x => x.v), sol: fr.sol } : makeTarget(daily ? rngOf(hashStr('zielzahl' + today())) : Math.random);
+  const d = fr || S().daily.target, same = !!fr || (daily && d?.date === today());
   const okSaved = same && Array.isArray(d.nums) && d.nums.length === 6 && d.target === p.target;
-  Z = { ...p, nums: okSaved ? d.nums.map(x => ({ v: x.v, used: !!x.used })) : p.nums.map(v => ({ v, used: false })), hist: okSaved && Array.isArray(d.hist) ? d.hist : [], sel: null, op: null, done: same && d.done, win: same && d.win, gaveUp: same && d.gaveUp, daily, best: same ? d.best : null };
+  Z = { ...p, nums: okSaved ? d.nums.map(x => ({ v: x.v, used: !!x.used })) : p.nums.map(v => ({ v, used: false })), hist: okSaved && Array.isArray(d.hist) ? d.hist : [], sel: null, op: null, done: same && d.done, win: same && d.win, gaveUp: same && d.gaveUp, daily, day: today(), best: same ? d.best : null };
   sub = 'target'; draw();
 }
 function targetSave() {
-  if (!Z.daily) return;
-  S().daily.target = { date: today(), target: Z.target, done: Z.done, win: Z.win, gaveUp: Z.gaveUp, best: Z.best, nums: Z.nums.map(x => ({ v: x.v, used: x.used })), hist: Z.hist.map(h => ({ txt: h.txt, nums: h.nums.map(x => ({ v: x.v, used: x.used })) })) };
+  if (!Z.daily && Z.done) { S().zfree = null; save({ touch: false }); return; }
+  const st = { date: Z.day, target: Z.target, done: Z.done, win: Z.win, gaveUp: Z.gaveUp, best: Z.best, nums: Z.nums.map(x => ({ v: x.v, used: x.used })), hist: Z.hist.map(h => ({ txt: h.txt, nums: h.nums.map(x => ({ v: x.v, used: x.used })) })) };
+  if (Z.daily) S().daily.target = st; else S().zfree = { ...st, sol: Z.sol };
   save({ touch: false });
 }
 function closest() { let b = null; Z.nums.forEach(n => { if (!n.used && (b == null || Math.abs(n.v - Z.target) < Math.abs(b - Z.target))) b = n.v; }); return b; }
@@ -518,7 +534,7 @@ function targetTap(i) {
   if (v === Z.target) {
     Z.done = true; Z.win = true; Z.sel = null; Z.xp0 = xpOf('games');
     Z.gain = 40 + (Z.daily ? 20 + Math.min(7, dayStreak()) * 5 : 0);
-    if (Z.daily) markDay('target');
+    if (Z.daily) markDay('target', Z.day);
     addXp('games', Z.gain); targetSave(); draw(); return;
   }
   targetSave(); drawZ();
@@ -542,7 +558,6 @@ function targetHtml() {
     ${end || `${zBoxHtml()}<div class="row" style="gap:8px;justify-content:center;margin-top:12px"><button class="btn ghost sm" data-zundo>${icon('left', 15)} Zurück</button><button class="btn ghost sm" data-zreset>${icon('refresh', 15)} Neu anfangen</button><button class="btn plain sm" data-zgive>Auflösen</button></div>`}</div>`;
 }
 
-// ---------- Übersicht ----------
 // ---------- Paare: Flaggen-Memory ----------
 let P = null; // { mode, n, cards:[{c,f}], open:[i], ok:Set, moves, t0, done, o }
 const PAIRS_N = [6, 8, 10];
@@ -550,10 +565,11 @@ const pairsKey = p => `pairs:${p.mode}:${p.o.region}:${p.o.level}`;
 function pairsStart(mode) {
   const o = opt(), n = PAIRS_N[(o.level || 1) - 1] || 8;
   R = Math.random;
-  const pool = shuffle(STATES.filter(f => inRegion(f, o.region)));
+  // fast gleiche Flaggen (z. B. Indonesien und Monaco) nie zusammen auslegen
+  const pool = shuffle(STATES.filter(f => inRegion(f, o.region))).filter((f, i, a) => !a.slice(0, i).some(x => x[0] === TWIN[f[0]]));
   if (pool.length < n) { toast('Zu wenige Länder in dieser Auswahl'); return; }
   const codes = pool.slice(0, n).map(f => f[0]);
-  codes.forEach(c => { const i = new Image(); i.src = `flags/${c.toLowerCase()}.svg`; });
+  codes.forEach(c => { const i = new Image(); i.src = srcOf(c); });
   clearTimeout(pT);
   P = { mode, n, cards: shuffle(codes.flatMap(c => [{ c, f: 'f' }, { c, f: mode === 'name' ? 'n' : 'f' }])), open: [], ok: new Set(), moves: 0, t0: 0, done: false, o: { ...o } };
   pushSub(); sub = 'pairs'; draw(); window.scrollTo(0, 0);
@@ -591,7 +607,7 @@ function pairsDone() {
 }
 function pairsHtml() {
   const cols = P.n === 6 ? 3 : 4, t = P.secs || 0;
-  const flag = c => `<img class="pr-flag" src="flags/${c.toLowerCase()}.svg" alt="" draggable="false">`;
+  const flag = c => `<img class="pr-flag" src="${srcOf(c)}" alt="" draggable="false">`;
   const end = P.done ? `<div class="card wj-end"><b class="up">${P.moves === P.n ? 'Perfekt, kein einziger Fehlgriff!' : P.newBest ? 'Neuer Bestwert!' : 'Geschafft!'}</b>
       <p class="small" style="margin:4px 0 8px">${P.moves} Züge · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} min${!P.newBest && P.prev ? ` · Bestwert ${P.prev.v} Züge` : ''}</p>
       ${levelGain('games', P.gain, P.xp0)}
@@ -611,33 +627,44 @@ async function wordShare() {
 }
 
 function dailyCard(kind) {
-  const d = S().daily[kind], k = today(), done = d?.date === k && d.done;
+  const d = S().daily[kind], k = today(), done = kind === 'sudoku' ? sudoku.isDone() : d?.date === k && d.done;
   const C = {
-    word: ['Wortjagd', 'letter', 'green', done ? (d.win ? `Gelöst in ${d.guesses.length} Versuchen` : 'Heute nicht gelöst') : d?.date === k && d.guesses?.length ? `${d.guesses.length} von 6 Versuchen` : 'Finde das Wort des Tages'],
-    target: ['Zielzahl', 'target', 'amber', done ? (d.win ? 'Zielzahl erreicht' : 'Aufgelöst') : 'Rechne dich zur Zielzahl'],
-    think: ['Denk-Test', 'puzzle', 'violet', done ? `Denk-Score ${d.score} · ${d.s}/${d.n} richtig` : '10 Aufgaben, jeden Tag neu'],
-  }[kind];
+    word: () => ['Wortjagd', 'letter', 'green', done ? (d.win ? `Gelöst in ${d.guesses.length} Versuchen` : 'Heute nicht gelöst') : d?.date === k && d.guesses?.length ? `${d.guesses.length} von 6 Versuchen` : 'Finde das Wort des Tages'],
+    target: () => ['Zielzahl', 'target', 'amber', done ? (d.win ? 'Zielzahl erreicht' : 'Aufgelöst') : 'Rechne dich zur Zielzahl'],
+    think: () => ['Denk-Test', 'puzzle', 'violet', done ? `Denk-Score ${d.score} · ${d.s}/${d.n} richtig` : thinkToday()?.prog ? `Weiter bei Aufgabe ${Math.min(10, d.prog.i + 1)} von 10` : '10 Aufgaben, jeden Tag neu'],
+    sudoku: () => ['Sudoku', 'sudoku', 'blue', sudoku.dayInfo()],
+  }[kind]();
   return `<button type="button" class="gm-day ${done ? 'done' : ''}" data-gday="${kind}">${badge(C[1], C[2])}<div class="grow"><b>${C[0]}</b><span class="small muted">${esc(C[3])}</span></div>${done ? `<span class="gm-ok">${icon('check', 16)}</span>` : `<span class="gm-go">${icon('right', 16)}</span>`}</button>`;
 }
+// Diese Woche: ein Ring je Tag, gefüllt nach gelösten Tagesrätseln
+function weekHtml() {
+  const d = S().days, mo = startOfWeek(new Date()), k0 = today();
+  return `<div class="gm-week card">${DOW.map((l, i) => { const k = dkey(addDays(mo, i)), n = Math.min(4, Object.keys(d[k] || {}).length);
+    return `<div class="${k === k0 ? 'now' : k > k0 ? 'fut' : ''}" aria-label="${l}: ${n} von 4 Tagesrätseln"><i style="--p:${n * 25}%">${n === 4 ? icon('check', 14) : n || ''}</i><span>${l}</span></div>`; }).join('')}</div>`;
+}
+// ---------- Übersicht ----------
 function homeHtml() {
   const st = dayStreak(), open = dailyOpen(), qd = state.quiz?.daily?.date === today();
   const tile = (k, href) => { const g = GAMES[k], low = k === 'pairs', vals = Object.entries(S().best).filter(([x]) => x.startsWith(k + ':')).map(([, v]) => v.v);
     const b = vals.length ? (low ? Math.min(...vals) : Math.max(...vals)) : 0, mc = (k === 'cap' || k === 'shape') ? missOf(k).length : 0;
     return `<button type="button" class="fq-mode" ${href ? `data-ghref="${href}"` : `data-gopen="${k}"`}>${badge(g.ico, g.tone)}<b>${g.t}</b><span class="small muted">${g.d}</span>${b ? `<span class="fq-best small">Bestwert ${b}${low ? ' Züge' : k === 'mem' ? ' Runden' : ''}</span>` : mc ? `<span class="fq-best small">${mc} zum Üben</span>` : ''}</button>`; };
+  const own = (attr, ic, tone, t, d, extra) => `<button type="button" class="fq-mode" ${attr}>${badge(ic, tone)}<b>${t}</b><span class="small muted">${d}</span>${extra ? `<span class="fq-best small">${extra}</span>` : ''}</button>`;
   const played = S().played || 0;
   return `<div class="page-head"><div><h1>Spiele</h1><p class="sub">${open ? `${open} Tagesrätsel offen` : 'Alle Tagesrätsel gelöst'}${st ? ` · ${icon('flame', 13)} ${st} ${st === 1 ? 'Tag' : 'Tage'} in Folge` : ''}${played ? ` · ${fmt(played)} Spiele` : ''}</p></div></div>
     ${levelCard('games')}
     <div class="group-label">Heute</div>
-    <div class="gm-days">${dailyCard('word')}${dailyCard('target')}${dailyCard('think')}
+    ${weekHtml()}
+    <div class="gm-days">${dailyCard('word')}${dailyCard('sudoku')}${dailyCard('target')}${dailyCard('think')}
       <a class="gm-day ${qd ? 'done' : ''}" href="#/quiz">${badge('quiz', 'orange')}<div class="grow"><b>Tagesquiz</b><span class="small muted">${qd ? 'Heute erledigt' : '5 Fragen Allgemeinwissen'}</span></div>${qd ? `<span class="gm-ok">${icon('check', 16)}</span>` : `<span class="gm-go">${icon('right', 16)}</span>`}</a></div>
+    <div class="group-label">Knobeln</div>
+    <div class="fq-modes four" style="margin-top:0">${own('data-gsud', 'sudoku', 'blue', 'Sudoku', '3 Stufen, mit Notizen', [1, 2, 3].some(sudoku.freeOpen) ? 'Weiterspielen' : '')}${own('data-gmerge', 'tiles', 'orange', '2048', 'Zahlen zusammenschieben', merge.info())}
+      ${own('data-wfree', 'letter', 'green', 'Wortjagd frei', 'Beliebig viele Wörter', S().wfree?.guesses?.length ? 'Weiterspielen' : '')}${own('data-zfree', 'target', 'amber', 'Zielzahl frei', 'Neues Rätsel', S().zfree?.hist?.length ? 'Weiterspielen' : '')}</div>
+    <div class="group-label">Kopf trainieren</div>
+    <div class="fq-modes four" style="margin-top:0">${tile('math')}${tile('think')}${tile('mem')}${tile('pairs')}</div>
     <div class="group-label">Wissen</div>
-    <div class="fq-modes" style="margin-top:0">${tile('cap')}${tile('shape')}${tile('pairs')}
+    <div class="fq-modes four" style="margin-top:0">${tile('cap')}${tile('shape')}
       <button type="button" class="fq-mode" data-ghref="#/flags">${badge('globe', 'blue')}<b>Flaggen</b><span class="small muted">6 Spielmodi</span></button>
       <button type="button" class="fq-mode" data-ghref="#/quiz">${badge('quiz', 'orange')}<b>Allgemeinwissen</b><span class="small muted">Quiz & Schätzfragen</span></button></div>
-    <div class="group-label">Kopf & Zahlen</div>
-    <div class="fq-modes" style="margin-top:0">${tile('math')}${tile('think')}${tile('mem')}
-      <button type="button" class="fq-mode" data-wfree>${badge('letter', 'green')}<b>Wortjagd frei</b><span class="small muted">Beliebig viele Wörter</span></button>
-      <button type="button" class="fq-mode" data-zfree>${badge('target', 'amber')}<b>Zielzahl frei</b><span class="small muted">Neues Rätsel</span></button></div>
     <p class="small muted" style="margin:14px 2px 0">Jedes Spiel bringt XP für dein Spiele-Level. Tagesrätsel geben Extra-XP, mehr noch mit Serie. Länderumrisse: Natural Earth (gemeinfrei).</p>`;
 }
 function setupHtml() {
@@ -650,7 +677,7 @@ function setupHtml() {
   return `<div class="gm-sub"><div class="page-head"><div><button class="btn plain sm fq-back" data-ghome>${icon('left', 16)} Spiele</button><h1>${g.t}</h1></div></div>
     ${g.region ? `<div class="md-chips fq-regions">${Object.entries(REGIONS).map(([k, l]) => `<button type="button" class="chip ${o.region === k ? 'on' : ''}" data-greg="${k}">${l}</button>`).join('')}</div>` : ''}
     ${g.levels ? `<div class="seg" style="margin:4px 0 6px">${g.levels.map((l, i) => `<button data-glvl="${i + 1}" class="${o.level === i + 1 ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
-    <div class="fq-modes">${Object.entries(g.modes).map(([k, m]) => { const dd = m.daily && S().daily.think?.date === today();
+    <div class="fq-modes">${Object.entries(g.modes).map(([k, m]) => { const dd = m.daily && thinkToday()?.done;
       return `<button type="button" class="fq-mode ${dd ? 'dis' : ''}" data-gmode="${k}">${badge(m.daily ? 'calendar' : m.time ? 'clock' : m.lives ? 'heart' : g.ico, m.daily ? 'violet' : m.time ? 'pink' : m.lives ? 'green' : g.tone)}<b>${m.t}</b><span class="small muted">${m.d}</span>${dd ? `<span class="fq-best small">Heute: ${S().daily.think.score}</span>` : best(k) ? `<span class="fq-best small">${best(k)}</span>` : ''}</button>`; }).join('')}</div>
     ${cur === 'think' ? '<p class="small muted" style="margin:12px 2px 0">Zahlen- und Buchstabenreihen, Regeln erkennen und „Was passt nicht?“, wie in IQ-Tests. Der Denk-Score ist ein Spielwert, kein echter IQ.</p>' : ''}
     ${cur === 'math' ? '<p class="small muted" style="margin:12px 2px 0">Tippe die Lösung über das Zahlenfeld. Richtig wird sofort erkannt.</p>' : ''}
@@ -668,9 +695,11 @@ export function render(el) {
   if (sub === 'word' && !W) sub = 'home';
   if (sub === 'target' && !Z) sub = 'home';
   if (sub === 'pairs' && !P) sub = 'home';
-  document.documentElement.classList.toggle('fq-playing', sub === 'play' || sub === 'word' || sub === 'target' || sub === 'pairs');
+  if (sub === 'sudoku' && !sudoku.ready()) sub = 'home';
+  document.documentElement.classList.toggle('fq-playing', sub === 'play' || sub === 'word' || sub === 'target' || sub === 'pairs' || sub in EXT);
   try {
-    el.innerHTML = sub === 'play' ? playHtml() : sub === 'done' ? doneHtml() : sub === 'setup' ? setupHtml() : sub === 'word' ? wordHtml() : sub === 'target' ? targetHtml() : sub === 'pairs' ? pairsHtml() : homeHtml();
+    el.innerHTML = sub === 'play' ? playHtml() : sub === 'done' ? doneHtml() : sub === 'setup' ? setupHtml() : sub === 'word' ? wordHtml() : sub === 'target' ? targetHtml() : sub === 'pairs' ? pairsHtml() : sub === 'sudsetup' ? sudoku.setupHtml() : EXT[sub] ? EXT[sub].html() : homeHtml();
+    EXT[sub]?.after(el);
   } catch (e) {
     // Notfall: nie eine leere Seite zeigen, beschädigten Spielstand von heute verwerfen
     console.error(e); stopTimers(); G = W = Z = P = null;
@@ -697,19 +726,23 @@ function typeNum(k) {
 function bind(el) {
   if (el.dataset.bound) return;
   el.dataset.bound = '1';
+  Object.values(EXT).forEach(x => x.bind(el));
   const setOpt = p => { S().opt = { ...opt(), ...p }; save({ touch: false }); draw(); };
   on(el, 'click', '[data-ghome]', () => goHome());
+  on(el, 'click', '[data-gsud]', () => { pushSub(); sub = 'sudsetup'; draw(); window.scrollTo(0, 0); });
+  on(el, 'click', '[data-sopen]', (e, t) => openExt('sudoku', t.dataset.sopen === 'daily' ? 'daily' : Number(t.dataset.sopen)));
+  on(el, 'click', '[data-gmerge]', () => openExt('merge'));
   on(el, 'click', '[data-gopen]', (e, t) => { cur = t.dataset.gopen; pushSub(); sub = 'setup'; draw(); window.scrollTo(0, 0); if (cur === 'shape') loadShapes().catch(() => {}); });
   on(el, 'click', '[data-ghref]', (e, t) => { location.hash = t.dataset.ghref; });
   on(el, 'click', '[data-greg]', (e, t) => setOpt({ region: t.dataset.greg }));
   on(el, 'click', '[data-glvl]', (e, t) => setOpt({ level: Number(t.dataset.glvl) }));
   on(el, 'click', '[data-gmode]', (e, t) => { start(cur, t.dataset.gmode); window.scrollTo(0, 0); });
-  on(el, 'click', '[data-gday]', (e, t) => { const k = t.dataset.gday; window.scrollTo(0, 0); if (k === 'word') wordStart(true); else if (k === 'target') targetStart(true); else { cur = 'think'; if (S().daily.think?.date === today()) { pushSub(); sub = 'setup'; draw(); } else start('think', 'daily'); } });
+  on(el, 'click', '[data-gday]', (e, t) => { const k = t.dataset.gday; window.scrollTo(0, 0); if (k === 'word') wordStart(true); else if (k === 'sudoku') openExt('sudoku', 'daily'); else if (k === 'target') targetStart(true); else { cur = 'think'; if (thinkToday()?.done) { pushSub(); sub = 'setup'; draw(); } else start('think', 'daily'); } });
   on(el, 'click', '[data-ga]', (e, t) => { if (G && !G.answered) answer(t.dataset.ga === G.q.ans, t.dataset.ga, t.textContent.trim()); });
   on(el, 'click', '[data-gk]', (e, t) => typeNum(t.dataset.gk));
   on(el, 'click', '[data-gskip]', () => { if (!G || G.answered) return; answer(false, G.typed || el.querySelector('#gm-in')?.value.trim() || ''); });
   on(el, 'click', '[data-ghint]', () => { if (!G || G.answered) return; const n = G.q.sol, fb = el.querySelector('.fq-fb'); if (fb) fb.innerHTML = `Tipp: beginnt mit <b>${esc(n[0])}</b>, ${n.replace(/[^A-Za-zÄÖÜäöüßéèáíóúãõâêôç]/g, '').length} Buchstaben`; });
-  on(el, 'click', '[data-gquit]', () => { if (G && G.total && sub === 'play' && !G.M.daily) finish(); else if (G?.M.daily && G.total) finish(); else { stopTimers(); sub = cur ? 'setup' : 'home'; draw(); } });
+  on(el, 'click', '[data-gquit]', () => { if (G && G.total && sub === 'play' && !G.M.daily) finish(); else { if (G?.M.daily && G.total) toast('Dein Stand ist gespeichert');  stopTimers(); sub = cur ? 'setup' : 'home'; draw(); } });
   on(el, 'click', '[data-gagain]', () => start(G.game, G.mode));
   on(el, 'click', '[data-glearn]', () => { const g = G.game; start(g, 'learn'); window.scrollTo(0, 0); });
   on(el, 'click', '[data-pc]', (e, t) => pairsTap(Number(t.dataset.pc)));
@@ -731,7 +764,7 @@ function bind(el) {
   on(el, 'click', '[data-zop]', (e, t) => { if (Z.sel == null) return; Z.op = Z.op === t.dataset.zop ? null : t.dataset.zop; drawZ(); });
   on(el, 'click', '[data-zundo]', () => { const h = Z.hist.pop(); if (!h) return; Z.nums = h.nums; Z.sel = null; Z.op = null; targetSave(); drawZ(); });
   on(el, 'click', '[data-zreset]', () => { if (!Z.hist.length) return; Z.nums = Z.hist[0].nums; Z.hist = []; Z.sel = null; Z.op = null; targetSave(); drawZ(); });
-  on(el, 'click', '[data-zgive]', () => { Z.done = true; Z.gaveUp = true; Z.xp0 = xpOf('games'); Z.gain = Z.best != null && Math.abs(Z.best - Z.target) <= 10 ? 15 : 5; addXp('games', Z.gain); if (Z.daily) markDay('target'); targetSave(); draw(); });
+  on(el, 'click', '[data-zgive]', () => { Z.done = true; Z.gaveUp = true; Z.xp0 = xpOf('games'); Z.gain = Z.best != null && Math.abs(Z.best - Z.target) <= 10 ? 15 : 5; addXp('games', Z.gain); if (Z.daily) markDay('target', Z.day); targetSave(); draw(); });
   on(el, 'click', '[data-zfree]', () => { targetStart(false); window.scrollTo(0, 0); });
 }
 
@@ -739,6 +772,8 @@ function bind(el) {
 addEventListener('keydown', e => {
   if (!viewEl?.isConnected || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target.closest?.('input, textarea')) return;
+  if (document.querySelector('.sheet-backdrop')) return;
+  if (EXT[sub]) { EXT[sub].key(e); return; }
   if (sub === 'word' && W && !W.done) {
     const k = e.key.toUpperCase();
     if (e.key === 'Enter') { e.preventDefault(); wordKey('enter'); } else if (e.key === 'Backspace') wordKey('del'); else if (/^[A-ZÄÖÜ]$/.test(k)) wordKey(k);
