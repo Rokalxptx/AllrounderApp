@@ -1,5 +1,5 @@
 // Schreibt Version und Dateiliste in sw.js und die Vorlade-Liste in index.html.
-//   node scripts/build-sw.mjs          nach jeder Änderung an js/, styles.css, index.html, icons/, img/ oder fonts/
+//   node scripts/build-sw.mjs          nach jeder Änderung an js/, styles.css, look.css, index.html, icons/, img/ oder fonts/
 //   node scripts/build-sw.mjs --check  nur prüfen, ob alles aktuell ist
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -26,7 +26,7 @@ for (const f of walk('js')) {
 const preload = [...graph].filter(f => f !== 'js/app.js').sort().map(f => `  <link rel="modulepreload" href="${f}">`).join('\n');
 const html = read('index.html').replace(/<!-- preload:start -->[\s\S]*?<!-- preload:end -->/, `<!-- preload:start -->\n${preload}\n  <!-- preload:end -->`);
 
-const files = ['index.html', 'styles.css', 'manifest.webmanifest', ...walk('js'), ...walk('fonts').filter(f => f.endsWith('.woff2')), ...walk('icons'), ...walk('img')];
+const files = ['index.html', 'styles.css', 'look.css', 'manifest.webmanifest', ...walk('js'), ...walk('fonts').filter(f => f.endsWith('.woff2')), ...walk('icons'), ...walk('img')];
 const hash = createHash('sha256');
 const sw = read('sw.js');
 hash.update(sw.replace(/\/\* build:start \*\/[\s\S]*?\/\* build:end \*\//, ''));

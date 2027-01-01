@@ -182,6 +182,7 @@ function miniTitle() {
 
 function navigate() {
   const name = routeName();
+  document.documentElement.dataset.area = name || 'start'; // Farbe und Planet des Bereichs (look.css)
   current = ROUTES[name];
   renderNav();
   // frisches Element, damit keine alten Event-Listener übrig bleiben
@@ -423,8 +424,10 @@ subscribe(updateBadge);
 updateBadge();
 
 // Was ist neu (einmal nach einem Update)
-const APP_VERSION = '2026.12.22b';
+const APP_VERSION = '2027.01.01a';
 const WHATS_NEW = [
+  ['sun', 'amber', 'Ein Himmel, der zu draußen passt', 'Die Startseite zeigt jetzt eine gezeichnete Landschaft mit echtem Sonnenstand, echter Mondphase, deinem Wetter und der Jahreszeit.'],
+  ['globe', 'violet', 'Jeder Bereich hat seinen Planeten', 'Oben auf jeder Seite und unter „Mehr“ siehst du die neue Welt des Bereichs, dazu farbige Wettersymbole. Lieber schlicht? Einstellungen > Design > Bilder > Aus.'],
   ['sparkle', 'amber', 'Flüssiger und schneller', 'Der Kartenstil „Glas“ ruckelt beim Scrollen nicht mehr, die App startet aus dem Speicher statt jede Datei neu abzufragen, und neue Kurse oder News laden erst nach, wenn du gerade nicht scrollst oder tippst.'],
   ['check', 'green', 'Anzeigefehler behoben', 'Farbflecken im Hintergrund laufen weicher aus, Prozentwerte bei Aktien werden nicht mehr abgeschnitten, Rot ist im Dunkelmodus besser lesbar, gewählte Tasten heben sich dort klarer ab, und mit großer Schrift läuft nichts mehr über den Rand. In den Suchfeldern springt der Cursor beim Tippen nicht mehr ans Ende.'],
   ['sparkle', 'violet', 'Alle Symbole neu gezeichnet', 'Jeder Bereich hat jetzt sein eigenes Symbol in zwei Tönen und seine eigene Farbe. In der Leiste unten ist das Symbol gefüllt, wo du gerade bist. Lieber dezenter? Einstellungen > Design > Symbol-Kacheln > Zart.'],

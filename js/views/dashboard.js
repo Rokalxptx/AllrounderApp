@@ -10,6 +10,7 @@ import { openSheet, longPress, actionMenu, toast } from '../ui.js';
 import { weekCard } from './review.js';
 import { briefingHtml } from './briefingCard.js';
 import { icon, badge } from '../icons.js';
+import { paintSky, sunAltitude, wxArt } from '../sky.js';
 import { openRecipe } from './meals.js';
 import { editEvent, eventMenu } from './calendar.js';
 import { toggleTodo, snoozeTodo } from './todos.js';
@@ -195,6 +196,7 @@ export function render(el) {
   const nextTxt = next ? (inMin <= 0 ? 'läuft gerade' : inMin < 60 ? `in ${inMin} Min.` : `in ${Math.floor(inMin / 60)} Std.${inMin % 60 >= 10 ? ` ${inMin % 60} Min.` : ''}`) : '';
   el.innerHTML = `
     <section class="hero">
+      <div class="sky" id="sky"></div>
       <div class="row nowrap" style="align-items:flex-start"><p class="sub">${esc(dateStr)}</p><span class="spacer"></span><div class="wx" id="wx"></div></div>
       <h1>${esc(greeting())}${s.name ? ', ' + esc(s.name) : ''}</h1>
       ${next ? `<button class="next-up" data-ev="${next.id}">${icon('clock', 15)} <span><b>${esc(next.title)}</b> · ${esc(next.time)} Uhr · ${nextTxt}</span></button>` : ''}
@@ -287,10 +289,25 @@ export function render(el) {
     <div class="row" style="justify-content:center;margin-top:16px"><button class="btn plain sm" data-customize>${icon('settings', 15)} Startseite anpassen</button></div>`;
 
   arrange(el);
+  drawSky(el);
   loadWeather(el);
   bind(el);
   setTimeout(maybeCelebrate, 250);
 }
+
+// Himmel im Kopf: nach Uhrzeit, Ort, Wetter und Jahreszeit
+function drawSky(el, code) {
+  if (document.documentElement.dataset.art === 'off') return;
+  const s = state.settings, at = s.lat == null ? {} : { lat: s.lat, lon: s.lon };
+  paintSky(el.querySelector('#sky'), { ...at, code, season: currentSeason() });
+}
+// Sonne und Farben wandern weiter, auch wenn die Startseite offen bleibt, und passen sich an, wenn das Handy gedreht wird
+const reSky = () => { const sky = document.getElementById('sky'); if (sky && !document.hidden) { const w = peekWeather(); drawSky(sky.parentElement, w ? wxNow(w) : undefined); } };
+setInterval(reSky, 5 * 60_000);
+addEventListener('resize', reSky);
+addEventListener('visibilitychange', reSky);
+// Wetter jetzt; bei einem älteren Stand die Vorhersage für heute
+function wxNow(w) { const d = fromToday(w); return w.stale && d.time.length ? d.weather_code[0] : w.data.current.weather_code; }
 
 async function loadWeather(el) {
   const box = el.querySelector('#wx');
@@ -312,13 +329,16 @@ function paintWeather(el, w) {
   const where = `${esc(w.city)}${usingDefault() ? ' · <a href="#/settings">Ort ändern</a>' : ''}`;
   const stand = w.stale ? `Stand ${timeAgo(w.at)}` : '';
   if (card && d.time.length) {
+    const hi = Math.max(...d.temperature_2m_max), lo = Math.min(...d.temperature_2m_min), span = Math.max(1, hi - lo);
     card.innerHTML = `<div class="card-head"><h2>${badge('cloudsun', 'cyan')}Wetter</h2><span class="muted small">${where}</span></div>
       <div class="fc">${d.time.map((x, i) => `<div class="fc-d"><div class="meta">${i === 0 ? 'Heute' : DOW[(new Date(x + 'T12:00').getDay() + 6) % 7]}</div>
-        ${icon(wxIcon(d.weather_code[i]), 26)}<div><b>${Math.round(d.temperature_2m_max[i])}°</b> <span class="muted">${Math.round(d.temperature_2m_min[i])}°</span></div>
+        ${wxArt(wxIcon(d.weather_code[i]), 36)}<b>${Math.round(d.temperature_2m_max[i])}°</b>
+        <span class="rg" aria-hidden="true"><i style="top:${Math.round((hi - d.temperature_2m_max[i]) / span * 100)}%;bottom:${Math.round((d.temperature_2m_min[i] - lo) / span * 100)}%"></i></span><span class="muted">${Math.round(d.temperature_2m_min[i])}°</span>
         <div class="meta">${icon('drop', 11)} ${d.precipitation_probability_max?.[i] ?? 0} %</div></div>`).join('')}</div>
       ${stand ? `<p class="small muted" style="margin:8px 0 0">${stand}, wird automatisch aktualisiert, sobald eine Verbindung besteht.</p>` : ''}`;
   }
-  const code = d.time.length ? (w.stale ? d.weather_code[0] : w.data.current.weather_code) : w.data.current.weather_code;
+  const code = wxNow(w);
+  drawSky(el, code);
   const bw = el.querySelector('#brief-wx');
   if (bw && d.time.length) {
     const i = new Date().getHours() >= 17 && d.time.length > 1 ? 1 : 0;
@@ -327,7 +347,7 @@ function paintWeather(el, w) {
   } else if (bw) bw.remove();
   const temp = w.stale && d.time.length ? Math.round(d.temperature_2m_max[0]) : Math.round(w.data.current.temperature_2m);
   box.innerHTML = `<a href="#/settings" style="color:#fff;text-decoration:none;display:block">
-    <div class="row nowrap" style="gap:8px;justify-content:flex-end">${icon(wxIcon(code), 24)}<span class="t">${temp}°</span></div>
+    <div class="row nowrap" style="gap:8px;justify-content:flex-end">${wxArt(code <= 1 && sunAltitude(new Date(), w.lat ?? 52.52, w.lon ?? 13.41).alt < -1 ? 'moon' : wxIcon(code), 34)}<span class="t">${temp}°</span></div>
     <div class="small" style="opacity:.8;white-space:nowrap">${esc(wxText(code))} · ${esc(w.city)}</div></a>`;
 }
 
